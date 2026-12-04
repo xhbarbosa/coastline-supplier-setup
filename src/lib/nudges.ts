@@ -3,23 +3,39 @@ import { ballWith, currentStep, daysIdle, lastNudge, minutesLeft } from '../stor
 import { stepMeta } from '../store/steps';
 import type { AppState, Nudge, Supplier } from '../store/types';
 
-export function nudgeMessage(s: Supplier): { subject: string; body: string; stepTitle: string; link: string } {
+export function nudgeMessage(s: Supplier): { subject: string; body: string; stepTitle: string; link: string; cta: string } {
   const step = currentStep(s);
   const owner = ballWith(s);
   const stepTitle = step ? stepMeta(step.id, s.connection?.method).title : 'your setup';
   const mins = minutesLeft(s);
   const first = owner?.name.split(' ')[0] ?? 'there';
   const link = `#/setup/${s.id}/${step?.id ?? ''}`;
+  const est = step ? stepMeta(step.id, s.connection?.method).est : mins;
+  const started = s.steps.some((x) => x.status === 'done');
+  const left = `about ${mins} minute${mins === 1 ? '' : 's'}`;
+  let middle: string;
+  if (s.stage === 'changes_requested' && s.changeRequest) {
+    middle = `I asked for one change in your Coastline Living setup, on "${stepTitle}". It should only take a few minutes.`;
+  } else if (step?.handOff) {
+    middle = `${s.primary.name.split(' ')[0]} sent you one step of ${s.name}'s Coastline Living setup: "${stepTitle}". It takes about ${est} minute${est === 1 ? '' : 's'}, and it's the only thing on your side.`;
+  } else if (!started) {
+    middle = `Your Coastline Living supplier setup is ready when you are. It takes ${left}, and you can stop and come back any time.`;
+  } else {
+    middle = `Just a friendly reminder: your Coastline Living supplier setup is waiting on "${stepTitle}". There's ${left} left in total.
+
+Everything you've done so far is saved, so you can pick up right where you left off.`;
+  }
   return {
-    subject: 'Quick nudge: your Coastline Living setup',
+    subject: step?.handOff ? `Quick nudge: one step for ${s.name}'s Coastline setup` : 'Quick nudge: your Coastline Living setup',
     stepTitle,
     link,
-    body:
-      `Hi ${first},\n\n` +
-      `Just a friendly reminder: your Coastline Living supplier setup is waiting on "${stepTitle}". ` +
-      `There's about ${mins} minute${mins === 1 ? '' : 's'} left in total.\n\n` +
-      `Everything you've done so far is saved, so you can pick up right where you left off.\n\n` +
-      `Thanks!\nDana Ruiz, Coastline Living`,
+    cta: !started && !step?.handOff ? 'Start your setup' : step?.handOff ? `Open this step: ${stepTitle}` : `Continue where you left off: ${stepTitle}`,
+    body: `Hi ${first},
+
+${middle}
+
+Thanks!
+Dana Ruiz, Coastline Living`,
   };
 }
 

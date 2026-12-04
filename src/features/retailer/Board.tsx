@@ -6,8 +6,9 @@ import { MethodLabel } from '../../components/domain/methodIcon';
 import { Avatar, Badge, Button, Card, Checkbox, OwnerChip, ProgressBar, StatusPill } from '../../components/ui';
 import { fmtDate, fmtIdle, relDay } from '../../lib/time';
 import {
-  ballWith, blockingCount, boardSummary, daysIdle, lastNudge, progress, warningCount,
+  ballWith, blockingCount, boardSummary, currentStep, daysIdle, lastNudge, progress, warningCount,
 } from '../../store/selectors';
+import { stepMeta } from '../../store/steps';
 import type { Supplier } from '../../store/types';
 import { useStore } from '../../store/useStore';
 import { InviteDrawer } from './InviteDrawer';
@@ -100,6 +101,10 @@ function Row({ s, now, onOpen, onNudge }: { s: Supplier; now: number; onOpen: ()
   const nudge = lastNudge(s);
   const ballIsSupplierSide = ball && ball.kind !== 'retailer';
   const idleMatters = ballIsSupplierSide;
+  const step = currentStep(s);
+  const ballNote = s.stage === 'submitted' ? 'To review and approve'
+    : ballIsSupplierSide && step ? `${step.handOff ? `Sent by ${s.primary.name.split(' ')[0]} · ` : 'On: '}${stepMeta(step.id, s.connection?.method).title}`
+      : undefined;
 
   return (
     <tr className="cursor-pointer hover:bg-slate-50" onClick={onOpen}>
@@ -125,6 +130,7 @@ function Row({ s, now, onOpen, onNudge }: { s: Supplier; now: number; onOpen: ()
       </td>
       <td className="px-3 py-3.5">
         {ball ? <OwnerChip party={ball} you={ball.kind === 'retailer'} /> : <span className="text-slate-400">–</span>}
+        {ballNote && <p className="mt-0.5 max-w-[240px] truncate pl-8 text-xs text-slate-400">{ballNote}</p>}
       </td>
       <td className="px-3 py-3.5">
         <span className={clsx(

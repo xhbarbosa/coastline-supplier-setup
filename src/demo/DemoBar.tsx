@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { FastForward, RotateCcw } from 'lucide-react';
 import { useStore } from '../store/useStore';
-import { fmtClock } from '../lib/time';
+import { DAY, fmtClock } from '../lib/time';
+import { runAutoNudges } from '../lib/nudges';
 import { useToast } from '../components/ui';
 
 const VIEWS = [
@@ -22,8 +23,10 @@ export function DemoBar() {
   const current = VIEWS.find((v) => (v.value === '/coastline' ? loc.pathname.startsWith('/coastline') : loc.pathname.startsWith(v.value)))?.value ?? '';
 
   const tick = (n: number) => {
+    const count = (st: typeof state) => st.suppliers.reduce((k, s) => k + s.nudges.length, 0);
+    const sent = count(runAutoNudges({ ...state, now: state.now + n * DAY })) - count(state);
     dispatch({ type: 'TICK_DAYS', n });
-    toast(`Skipped ahead ${n} day${n > 1 ? 's' : ''}. Auto-nudge rules ran.`, 'info');
+    toast(`Skipped ahead ${n} day${n > 1 ? 's' : ''}. ${sent ? `${sent} automatic nudge${sent > 1 ? 's' : ''} sent.` : 'No one needed a nudge.'}`, 'info');
   };
 
   return (

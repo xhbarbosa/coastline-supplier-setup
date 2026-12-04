@@ -42,7 +42,7 @@ export function NudgeModal({ supplier, onClose }: { supplier: Supplier | null; o
         <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm">
           <p className="text-xs text-slate-500">The email ends with a button that opens the exact step:</p>
           <span className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-medium text-white">
-            Continue where you left off <ArrowRight className="h-3.5 w-3.5" /> {msg.stepTitle}
+            {msg.cta} <ArrowRight className="h-3.5 w-3.5" />
           </span>
         </div>
       </div>
