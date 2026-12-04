@@ -68,7 +68,7 @@ export function SupplierDetail() {
       </div>
 
       {submitted && (
-        <Callout tone="info" className="mb-5" title={`${s.primary.name.split(' ')[0]} sent this for review ${s.minutesInFlow != null ? `after ${s.minutesInFlow} minutes in the setup` : ''}.`}>
+        <Callout tone="info" className="mb-5" title={`${s.primary.name.split(' ')[0]} sent this for review${s.minutesInFlow != null ? ` after ${s.minutesInFlow} minute${s.minutesInFlow === 1 ? '' : 's'} in the setup` : ''}.`}>
           Check what's connected and the sample products. Approve to start syncing, or send back one step with a note.
         </Callout>
       )}
@@ -127,7 +127,16 @@ function Connected({ s }: { s: Supplier }) {
     return (
       <Section title="What's connected">
         <p className="text-sm text-slate-600">
-          {m ? `${s.name} chose to connect by ${m === 'api' ? 'API' : m === 'edi' ? 'EDI' : 'a mix of methods'}. Their team gets exact specs; jobs appear here once they test.` : 'Nothing yet. The supplier hasn\'t chosen how to connect.'}
+          {!m ? 'Nothing yet. The supplier hasn\'t chosen how to connect.'
+            : m === 'edi' && s.edi?.lastResult && s.edi.lastResult.status !== 'rejected'
+              ? `${s.name} connects by EDI over SFTP. Next, their EDI team tests orders (850 → 855, 856, 810) with Flxpoint before going live.`
+              : `${s.name} chose to connect by ${m === 'api' ? 'API' : m === 'edi' ? 'EDI' : 'a mix of methods'}. Their team gets exact specs; jobs appear here once they test.`}
+          {m === 'edi' && s.edi?.lastResult && (
+            <span className={clsx('mt-2 block font-medium', s.edi.lastResult.status === 'rejected' ? 'text-red-700' : 'text-emerald-700')}>
+              Last 846 check: Flxpoint would import {s.edi.lastResult.importedItems} of {s.edi.lastResult.totalItems} items
+              {s.edi.lastResult.status === 'accepted_with_warnings' ? ` (${s.edi.lastResult.findings.filter((f) => f.level === 'warning').length} warnings)` : ''}.
+            </span>
+          )}
         </p>
       </Section>
     );
