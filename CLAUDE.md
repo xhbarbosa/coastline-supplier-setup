@@ -1,6 +1,11 @@
 # Supplier Onboarding Prototype (Flxpoint take-home)
 
-> **Build sessions: read `SDD.md` first.** It is the approved build spec and wins over this brief and `PLAN.md` where they differ. Start at SDD §10 phase 0 and stop after each phase for a browser check.
+> **Status (Dec 4, 2026): the build is complete.** All SDD §10 phases (0–7) are done, committed and deployed. Do not restart the build: we are now iterating on changes Gabriel asks for.
+> - Live: https://coastline-supplier-setup.vercel.app (Vercel project `coastline-supplier-setup`; every push to `master` on the private GitHub repo `xhbarbosa/coastline-supplier-setup` redeploys production).
+> - `SDD.md` is still the spec of record and `README.md` describes what exists; keep both true when changing behavior.
+> - Run: `npm run dev` (Node is in `C:\Program Files\nodejs`; in Bash prepend it to PATH). `npm test` (18 tests) and `npm run build` must pass before pushing.
+> - Code map: `src/features/retailer` (board, invite, detail), `src/features/supplier/steps` (one file per step), `src/store` (state, reducer, steps), `src/lib` (CSV/Shopify/EDI parsing and validation), `public/samples` (sample files). State lives in localStorage key `flx-onboarding-v1`; the demo bar resets it.
+> - Workflow: reply in Portuguese, UI copy in English; check changes in the browser before committing; commit only when Gabriel approves.
 
 This file is the full brief for this project. Read it completely before planning.
 
