@@ -1,11 +1,15 @@
 import { Hammer } from 'lucide-react';
 import type { ComponentType } from 'react';
 import { EmptyState } from '../../../components/ui';
-import { stepMeta } from '../../../store/steps';
+import { isFileMethod, stepMeta } from '../../../store/steps';
 import type { StepId } from '../../../store/types';
 import { useSetup } from '../SetupContext';
 import { StepFrame } from '../StepFrame';
+import { ConnectFile } from './ConnectFile';
 import { ConnectShopify } from './ConnectShopify';
+import { Issues } from './Issues';
+import { Mapping } from './Mapping';
+import { StockRules } from './StockRules';
 import { Method } from './Method';
 import { Orders } from './Orders';
 import { Price } from './Price';
@@ -31,6 +35,7 @@ function Placeholder() {
 function Connect() {
   const { supplier } = useSetup();
   if (supplier.connection?.method === 'shopify') return <ConnectShopify />;
+  if (isFileMethod(supplier.connection?.method)) return <ConnectFile />;
   return <Placeholder />;
 }
 
@@ -43,6 +48,9 @@ export const STEP_SCREENS: Partial<Record<StepId, ComponentType>> = {
   skuCheck: SkuCheck,
   price: Price,
   questions: Questions,
+  mapping: Mapping,
+  issues: Issues,
+  stockRules: StockRules,
   orders: Orders,
   shipping: Shipping,
   review: Review,

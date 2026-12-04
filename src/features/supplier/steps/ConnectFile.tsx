@@ -1,0 +1,224 @@
+import { useMemo, useState } from 'react';
+import { Download, FileSpreadsheet, FolderInput, Plug, Server, Wand2 } from 'lucide-react';
+import {
+  AssumptionTag, Button, Callout, Card, CopyField, Field, FileDrop, Input, RadioCards, SecurityNote, Select, Tabs, Tech, Textarea,
+} from '../../../components/ui';
+import { RIDGELINE_SERVER, testFtp, type FtpTestResult } from '../../../data/ftpScenario';
+import { loadSample } from '../../../lib/csv/parse';
+import type { Connection, FtpConfig, Method } from '../../../store/types';
+import { ingestFeed } from '../feed';
+import { useSetup } from '../SetupContext';
+import { StepFrame } from '../StepFrame';
+import { StepNumber } from './ConnectShopify';
+
+type Where = 'ftp_theirs' | 'ftp_hosted' | 'upload';
+const FREQ: { id: NonNullable<Connection['inventoryFrequency']>; label: string; rank: number }[] = [
+  { id: 'hourly', label: 'Every hour', rank: 3 },
+  { id: 'every4h', label: 'Every 4 hours', rank: 2 },
+  { id: 'daily', label: 'Once a day', rank: 1 },
+];
+const REQ_LABEL = { hourly: 'every hour', every4h: 'every 4 hours', daily: 'daily' } as const;
+
+const EMPTY_FTP: FtpConfig = { hostedByFlx: false, host: '', port: 22, username: '', password: '', auth: 'password', folder: '/', pattern: '*.csv' };
+
+export function ConnectFile() {
+  const { supplier, viewer, dispatch, complete, now } = useSetup();
+  const conn = supplier.connection!;
+  const where = conn.method as Where;
+  const [ftp, setFtp] = useState<FtpConfig>(conn.ftp ?? EMPTY_FTP);
+  const [result, setResult] = useState<FtpTestResult | undefined>(conn.ftp?.lastTest ? testFtp(conn.ftp) : undefined);
+  const [testing, setTesting] = useState(false);
+  const [error, setError] = useState<string>();
+  const [hostedSaved, setHostedSaved] = useState(false);
+  const hostedPassword = useMemo(() => `cl-${supplier.id.slice(0, 4)}-${Math.random().toString(36).slice(2, 8)}-${Math.random().toString(36).slice(2, 6)}`, [supplier.id]);
+
+  const freq = conn.inventoryFrequency ?? 'daily';
+  const minRank = FREQ.find((f) => f.id === supplier.requirements.minUpdateFrequency)!.rank;
+  const freqOk = FREQ.find((f) => f.id === freq)!.rank >= minRank;
+  const src = supplier.fileSource;
+  const serverOk = where !== 'ftp_theirs' || (result?.ok ?? false);
+  const ready = !!src && serverOk && freqOk;
+
+  const patchConn = (p: Partial<Connection>, activity = true) =>
+    dispatch({ type: 'UPDATE_SUPPLIER', id: supplier.id, patch: (s) => ({ connection: { ...s.connection!, ...p } }), activity });
+
+  const setWhere = (m: Where) => {
+    dispatch({ type: 'SET_METHOD', id: supplier.id, method: m as Method, who: viewer.name });
+    setError(undefined);
+  };
+
+  const runTest = (cfg: FtpConfig) => {
+    setTesting(true);
+    setFtp(cfg);
+    setTimeout(() => {
+      const r = testFtp(cfg);
+      setResult(r);
+      setTesting(false);
+      patchConn({ ftp: { ...cfg, lastTest: { ok: r.ok, code: r.code, at: now, detail: r.message } } });
+      dispatch({
+        type: 'UPDATE_SUPPLIER', id: supplier.id, patch: {},
+        event: { who: viewer.name, text: r.ok ? 'Test connection passed (SFTP)' : `Test connection failed: ${r.code === 'host' ? 'server not reachable' : r.code === 'auth' ? 'login rejected' : r.code === 'folder' ? 'folder not found' : 'no matching file'}` },
+      });
+    }, 900);
+  };
+
+  const ingest = async (getText: () => Promise<string>, name: string, from: 'server' | 'hosted' | 'upload') => {
+    try {
+      ingestFeed(supplier, dispatch, await getText(), name, from, viewer.name);
+      setError(undefined);
+    } catch {
+      setError("We couldn't find columns in that file. Is it a CSV with one product per row?");
+    }
+  };
+  const fetchFromServer = () => ingest(() => loadSample(RIDGELINE_SERVER.sample), RIDGELINE_SERVER.files[0]!.name, 'server');
+
+  const downloadCreds = () => {
+    const text = `Coastline Living · Flxpoint-hosted SFTP\nHost: sftp.flxpoint-demo.com\nPort: 22\nUser: coastline-${supplier.id}\nPassword: ${hostedPassword}\nFolders: /inventory /orders /tracking\n`;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
+    a.download = `coastline-sftp-${supplier.id}.txt`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+
+  return (
+    <StepFrame
+      title="Connect your file"
+      subtitle="Tell us where your product file lives. We'll test it and read a sample, so nothing is guessed."
+      onContinue={() => complete(`Connected the product file (${where === 'ftp_theirs' ? `SFTP ${ftp.host}${ftp.folder}` : where === 'ftp_hosted' ? 'Flxpoint-hosted folder' : 'upload'}, updates ${REQ_LABEL[freq]})`)}
+      continueDisabled={!ready}
+      continueHint={!serverOk ? 'Test the connection first' : !src ? 'Get a sample file' : !freqOk ? 'Update more often' : undefined}
+    >
+      <section className="space-y-3">
+        <StepNumber n={1} title="Where is the file?" done={serverOk && where !== undefined && (where !== 'ftp_theirs' || !!result?.ok)} />
+        <RadioCards<Where>
+          columns={3}
+          value={where}
+          onChange={setWhere}
+          options={[
+            { value: 'ftp_theirs', icon: <Server className="h-4 w-4" />, title: 'On our server', tech: 'SFTP / FTP', subtitle: 'Flxpoint picks it up from you.' },
+            { value: 'ftp_hosted', icon: <FolderInput className="h-4 w-4" />, title: 'In a folder Flxpoint hosts', tech: 'Hosted SFTP', subtitle: 'Your system drops it with us.' },
+            { value: 'upload', icon: <FileSpreadsheet className="h-4 w-4" />, title: 'Upload it here', tech: 'CSV / Excel', subtitle: 'For a spreadsheet you update by hand.' },
+          ]}
+        />
+        <p className="text-xs text-slate-500">SFTP = a secure way for two systems to exchange files on a schedule.</p>
+      </section>
+
+      {where === 'ftp_theirs' && (
+        <Card className="space-y-4 p-5">
+          <div className="grid gap-4 md:grid-cols-[1fr_100px]">
+            <Field label="Server address"><Input value={ftp.host} onChange={(e) => setFtp({ ...ftp, host: e.target.value })} /></Field>
+            <Field label="Port"><Input type="number" value={ftp.port} onChange={(e) => setFtp({ ...ftp, port: Number(e.target.value) || 22 })} /></Field>
+          </div>
+          <div className="grid gap-4 md:grid-cols-2">
+            <Field label="Username"><Input value={ftp.username} onChange={(e) => setFtp({ ...ftp, username: e.target.value })} /></Field>
+            <div>
+              <div className="mb-1.5 flex items-center justify-between">
+                <span className="text-sm font-medium text-slate-700">Sign in with</span>
+                <Tabs value={ftp.auth} onChange={(v) => setFtp({ ...ftp, auth: v })} tabs={[{ value: 'password', label: 'Password' }, { value: 'ssh', label: 'SSH key' }]} className="!p-0.5 [&>button]:!py-0.5" />
+              </div>
+              {ftp.auth === 'password'
+                ? <Input type="password" value={ftp.password ?? ''} onChange={(e) => setFtp({ ...ftp, password: e.target.value })} autoComplete="off" />
+                : <Textarea rows={2} placeholder="ssh-ed25519 AAAA… marcus@ridgeline" value={ftp.publicKey ?? ''} onChange={(e) => setFtp({ ...ftp, publicKey: e.target.value })} />}
+            </div>
+          </div>
+          {ftp.auth === 'ssh' && <Callout tone="warn">Paste your <b>public</b> key (it starts with ssh-). Never send the private key.</Callout>}
+          <div className="grid gap-4 md:grid-cols-2">
+            <Field label="Folder" hint="Where the file is dropped."><Input value={ftp.folder} onChange={(e) => setFtp({ ...ftp, folder: e.target.value })} /></Field>
+            <Field label="File name pattern" hint="* means anything, e.g. a date."><Input value={ftp.pattern} onChange={(e) => setFtp({ ...ftp, pattern: e.target.value })} /></Field>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <Button onClick={() => runTest(ftp)} loading={testing}><Plug className="h-4 w-4" /> Test connection</Button>
+            {ftp.auth === 'password' && ftp.password !== RIDGELINE_SERVER.password ? (
+              <button type="button" className="text-xs text-slate-400 underline hover:text-slate-600"
+                onClick={() => setFtp({ ...ftp, password: RIDGELINE_SERVER.password })}>
+                Demo: put the right password back
+              </button>
+            ) : (
+              <button type="button" className="text-xs text-slate-400 underline hover:text-slate-600"
+                onClick={() => runTest({ ...ftp, auth: 'password', password: 'Demo-Password' })}>
+                Demo: try a wrong password
+              </button>
+            )}
+          </div>
+          {result && !testing && (
+            <Callout tone={result.ok ? 'success' : result.code === 'folder' || result.code === 'nofile' ? 'warn' : 'error'} title={result.ok ? 'Connected' : 'Not quite yet'}
+              action={result.fix ? <Button size="sm" variant="secondary" onClick={() => runTest({ ...ftp, ...result.fix!.patch })}><Wand2 className="h-3.5 w-3.5" /> {result.fix.label}</Button>
+                : result.ok && !src ? <Button size="sm" onClick={fetchFromServer}>Use this as the sample</Button> : undefined}>
+              {result.message}
+            </Callout>
+          )}
+          <SecurityNote why="Passwords pasted into email or chat stay in inboxes forever. Here it goes straight to Flxpoint and is never shown again.">
+            Your password is stored encrypted and only used by Flxpoint to fetch the file. Coastline never sees it.
+          </SecurityNote>
+        </Card>
+      )}
+
+      {where === 'ftp_hosted' && (
+        <Card className="space-y-4 p-5">
+          <p className="font-medium text-slate-900">We created a private folder for you</p>
+          <div className="grid gap-3 md:grid-cols-2">
+            <CopyField label="Host" value="sftp.flxpoint-demo.com" />
+            <CopyField label="Username" value={`coastline-${supplier.id}`} />
+          </div>
+          {hostedSaved ? (
+            <Callout tone="info">Password hidden for good. Lost it? Reset it here and we'll show a new one once.</Callout>
+          ) : (
+            <div className="space-y-2">
+              <CopyField label="Password · shown once" value={hostedPassword} secret />
+              <div className="flex gap-2">
+                <Button size="sm" variant="secondary" onClick={downloadCreds}><Download className="h-3.5 w-3.5" /> Download as a file</Button>
+                <Button size="sm" variant="ghost" onClick={() => setHostedSaved(true)}>I've saved it</Button>
+              </div>
+            </div>
+          )}
+          <SecurityNote why="A password that is shown once can't be read later from this page, an email or a screenshot of Coastline's screen.">
+            We show this password once and store it encrypted. Don't email it.
+          </SecurityNote>
+          <div className="text-sm text-slate-600">
+            Folders: <code>/inventory</code> (you drop stock files) · <code>/orders</code> (we drop orders) · <code>/tracking</code> (you drop tracking){' '}
+            <span className="text-xs"><AssumptionTag note="Flxpoint sets up hosted folders per account; this layout is an example.">example layout</AssumptionTag></span>
+          </div>
+        </Card>
+      )}
+
+      <section className="space-y-3">
+        <StepNumber n={2} title="Get a sample file" done={!!src} />
+        {src ? (
+          <Callout tone="success" title={`Sample loaded: ${src.name}`}
+            action={<Button size="sm" variant="ghost" onClick={() => dispatch({ type: 'UPDATE_SUPPLIER', id: supplier.id, patch: { fileSource: undefined, mapping: [], issues: [], products: [] }, activity: false })}>Use a different file</Button>}>
+            {supplier.mapping.length} columns · {src.text.trim().split('\n').length - 1} rows. Next you'll check how we read the columns.
+          </Callout>
+        ) : (
+          <>
+            {where === 'ftp_theirs' && (
+              <Button variant="secondary" disabled={!result?.ok} onClick={fetchFromServer}>
+                <Server className="h-4 w-4" /> Fetch from your server {!result?.ok && <Tech>(test the connection first)</Tech>}
+              </Button>
+            )}
+            {where !== 'ftp_theirs' && (
+              <Button variant="secondary" onClick={() => ingest(() => loadSample(RIDGELINE_SERVER.sample), RIDGELINE_SERVER.files[0]!.name, where === 'upload' ? 'upload' : 'hosted')}>
+                <FileSpreadsheet className="h-4 w-4" /> Use Ridgeline's sample file
+              </Button>
+            )}
+            <FileDrop onFile={(f) => ingest(() => f.text(), f.name, where === 'ftp_theirs' ? 'server' : where === 'ftp_hosted' ? 'hosted' : 'upload')} hint="Or drop any CSV here. We read it in your browser." />
+            {error && <Callout tone="error">{error}</Callout>}
+          </>
+        )}
+      </section>
+
+      <section className="space-y-3">
+        <StepNumber n={3} title="How often will the file update?" done={freqOk} />
+        <div className="flex flex-wrap items-center gap-3">
+          <Select className="w-56" value={freq} onChange={(e) => patchConn({ inventoryFrequency: e.target.value as typeof freq })}>
+            {FREQ.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
+          </Select>
+          <span className={freqOk ? 'text-sm text-emerald-700' : 'text-sm text-amber-700'}>
+            Coastline needs at least {REQ_LABEL[supplier.requirements.minUpdateFrequency]} {freqOk ? '✓' : '. Please update more often.'}
+          </span>
+        </div>
+        <p className="text-xs text-slate-500">Flxpoint reads the newest file on this schedule. <Tech>Get Inventory [Primary] + [Secondary]</Tech></p>
+      </section>
+    </StepFrame>
+  );
+}

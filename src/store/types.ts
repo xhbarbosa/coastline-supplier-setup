@@ -116,6 +116,8 @@ export interface Supplier {
   teammates: Party[];
   /** Shopify path working state (price source, answers to catalog questions) */
   shopifyFlow?: Partial<ShopifyFlow>;
+  /** File path: the sample feed (raw text kept so parsing is always real) */
+  fileSource?: { name: string; text: string; from: 'server' | 'hosted' | 'upload' };
 }
 
 export interface AppState {

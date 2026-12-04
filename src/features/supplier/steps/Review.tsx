@@ -6,11 +6,13 @@ import { productStats } from '../../../lib/shopify/flow';
 import { isFileMethod, isPlaceholderMethod, METHOD_LABEL } from '../../../store/steps';
 import type { Product, StepId } from '../../../store/types';
 import { useSetup } from '../SetupContext';
+import { pickFilePreview } from './Mapping';
 import { StepFrame } from '../StepFrame';
 
 const CHANNEL_LABEL = { shopify: 'In your Shopify admin', email: 'By email', file: 'As a file in your folder', api: 'Through the API', edi: 'By EDI' } as const;
 
 export function pickPreview(products: Product[]): Product[] {
+  if (products.some((p) => p.sourceRow != null)) return pickFilePreview(products);
   const listed = products.filter((p) => !p.excluded);
   const a = listed.find((p) => p.quantity > 0 && !p.bundleOf?.length && !p.allowBackorders);
   const b = listed.find((p) => p.allowBackorders);
@@ -46,7 +48,7 @@ export function Review() {
   const stats = productStats(supplier.products);
   const loc = LOCATIONS.find((l) => l.id === conn?.shopify?.locationId)?.name;
   const rules = [
-    supplier.policies?.minPrice === 'msrp' && 'MAP = suggested retail',
+    supplier.policies?.minPrice === 'msrp' && (supplier.mapping.some((x) => x.target === 'map') ? 'MAP from your file' : 'MAP = suggested retail'),
     supplier.policies?.blockedMarketplaces.length && `not on ${supplier.policies.blockedMarketplaces.join(', ')}`,
     supplier.policies?.otherRule,
   ].filter(Boolean).join(' · ') || 'No rules';
@@ -77,6 +79,10 @@ export function Review() {
         <Summary title="Connect" step="connect" onEdit={goTo}>
           <Line label="How">{m ? METHOD_LABEL[m] : '–'}</Line>
           {conn?.shopify && <Line label="Store">{conn.shopify.storeUrl}{loc ? ` · stock from ${loc}` : ''}</Line>}
+          {m === 'ftp_theirs' && conn?.ftp && <Line label="Server">{conn.ftp.host}{conn.ftp.folder} · {conn.ftp.pattern}{conn.ftp.lastTest?.ok ? ' · test passed' : ''}</Line>}
+          {m === 'ftp_hosted' && <Line label="Folder">Flxpoint-hosted SFTP folder</Line>}
+          {supplier.fileSource && <Line label="Sample">{supplier.fileSource.name}</Line>}
+          {isFileMethod(m) && <Line label="Updates">{conn?.inventoryFrequency === 'hourly' ? 'Every hour' : conn?.inventoryFrequency === 'every4h' ? 'Every 4 hours' : 'Once a day'}</Line>}
           {m === 'shopify' && <Line label="SKUs">{supplier.shopifyFlow?.skusFixed ? 'All products have a SKU' : supplier.shopifyFlow?.skipMissingSku ? '3 without a SKU skipped for now' : '–'}</Line>}
         </Summary>
 
@@ -84,6 +90,7 @@ export function Review() {
           <Summary title="Products & prices" step={m === 'shopify' ? 'price' : isFileMethod(m) ? 'mapping' : 'connect'} onEdit={goTo}>
             <Line label="Products">{stats.total} products · {stats.listed} listed{stats.madeToOrder ? ` · ${stats.madeToOrder} made to order` : ''}{stats.bundles ? ` · ${stats.bundles} bundles` : ''}{stats.excluded ? ` · ${stats.excluded} left out` : ''}</Line>
             {supplier.priceList && <Line label="Your price">Wholesale from your price list ({supplier.priceList.matched} of {supplier.priceList.total} lines matched{supplier.priceList.inherited ? `, ${supplier.priceList.inherited} inherited` : ''})</Line>}
+            {isFileMethod(m) && <Line label="Columns">{supplier.mapping.filter((x) => x.target !== 'ignore').length} of {supplier.mapping.length} matched · {supplier.issues.filter((i) => i.severity === 'blocking').length} issues fixed by you, {supplier.issues.filter((i) => i.severity === 'auto').length} automatically</Line>}
             {supplier.shopifyFlow?.priceSource === 'discount' && <Line label="Your price">{supplier.shopifyFlow.discountPct}% off your Shopify price</Line>}
           </Summary>
         )}

@@ -36,13 +36,16 @@ export function Shipping() {
 
   const [biz, setBiz] = useState<Business>(supplier.business ?? { paymentTerms: 'net30' });
 
+  // a file with its own MAP column keeps those values; the checkbox only records the rule
+  const fileMap = supplier.mapping.some((m) => m.target === 'map');
+
   const toggle = (xs: string[], x: string) => (xs.includes(x) ? xs.filter((y) => y !== x) : [...xs, x]);
   const anyRule = noBelow || noAmazon || (other && otherText.trim());
   const rulesAnswered = !req.mapPolicyRequired || anyRule || noRules;
   const valid = carriers.length > 0 && days.length > 0 && rulesAnswered;
 
   const translation = [
-    noBelow && 'MAP = suggested retail on all products',
+    noBelow && (fileMap ? 'MAP enforced, using the MAP column in your file' : 'MAP = suggested retail on all products'),
     noAmazon && 'Amazon excluded',
     other && otherText.trim() && `Other: "${otherText.trim()}"`,
   ].filter(Boolean).join(' · ');
@@ -59,7 +62,7 @@ export function Shipping() {
       patch: (s) => ({
         shipping, policies,
         business: req.businessDocs ? biz : s.business,
-        products: s.products.map((p) => ({ ...p, map: noBelow ? p.msrp : undefined })),
+        products: fileMap ? s.products : s.products.map((p) => ({ ...p, map: noBelow ? p.msrp : undefined })),
       }),
     });
     complete(`Set shipping (${carriers.join(', ')}, ships ${days.join('/')}, ${handling}-day handling)${translation ? ` and selling rules (${translation})` : ''}`);

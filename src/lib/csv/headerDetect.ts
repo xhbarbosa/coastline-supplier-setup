@@ -23,7 +23,7 @@ export function detectHeaderRow(rows: string[][], scan = 10): number {
 export interface Table {
   headerRow: number;            // 0-based
   headers: string[];
-  rows: { cells: Record<string, string>; line: number }[];  // line = 1-based row in file
+  rows: { cells: Record<string, string>; raw: Record<string, string>; line: number }[];  // line = 1-based row in file; raw = untrimmed
   notes: string[];              // trailing footer lines (≤ 1 non-empty cell)
   skippedAbove: number;
 }
@@ -45,8 +45,9 @@ export function toTable(grid: string[][]): Table {
     const r = grid[i]!;
     if (r.every((c) => !c.trim())) continue;
     const cells: Record<string, string> = {};
-    headers.forEach((name, j) => { if (name) cells[name] = (r[j] ?? '').trim(); });
-    rows.push({ cells, line: i + 1 });
+    const raw: Record<string, string> = {};
+    headers.forEach((name, j) => { if (name) { raw[name] = r[j] ?? ''; cells[name] = raw[name]!.trim(); } });
+    rows.push({ cells, raw, line: i + 1 });
   }
   return { headerRow: h, headers: headers.filter(Boolean), rows, notes, skippedAbove: h };
 }
