@@ -1,0 +1,77 @@
+import clsx from 'clsx';
+import { AlertCircle, CheckCircle2, Circle, CircleDot, Clock } from 'lucide-react';
+import { Avatar, Tooltip } from '../../components/ui';
+import { minutesLeft, visibleSteps } from '../../store/selectors';
+import { GROUPS, stepMeta } from '../../store/steps';
+import type { Party, StepId, Supplier } from '../../store/types';
+
+export function Checklist({ supplier, activeId, viewer, onSelect }: {
+  supplier: Supplier; activeId: StepId; viewer: Party; onSelect: (id: StepId) => void;
+}) {
+  const steps = visibleSteps(supplier);
+  const method = supplier.connection?.method;
+  const firstOpen = steps.findIndex((s) => s.status !== 'done');
+  const reachable = (i: number) => firstOpen === -1 || i <= firstOpen || steps[i]!.status !== 'todo';
+  const mins = minutesLeft(supplier);
+
+  return (
+    <nav className="space-y-5" aria-label="Setup steps">
+      <div className="flex items-center gap-1.5 text-sm text-slate-500">
+        <Clock className="h-4 w-4" />
+        {mins > 0 ? <>About {mins} min left</> : <>All steps done</>}
+      </div>
+      {GROUPS.map((g, gi) => {
+        const inGroup = steps.filter((s) => s.group === g.id);
+        const allDone = inGroup.length > 0 && inGroup.every((s) => s.status === 'done');
+        return (
+          <div key={g.id}>
+            <p className={clsx('mb-1.5 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide', allDone ? 'text-emerald-700' : 'text-slate-400')}>
+              <span className={clsx('flex h-5 w-5 items-center justify-center rounded-full text-[11px]', allDone ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600')}>{gi + 1}</span>
+              {g.title}
+            </p>
+            {inGroup.length === 0 ? (
+              <p className="ml-7 text-xs text-slate-400">{g.id === 'products' ? 'Depends on how you connect' : 'Handled with your team'}</p>
+            ) : (
+              <ul className="space-y-0.5">
+                {inGroup.map((s) => {
+                  const idx = steps.indexOf(s);
+                  const can = reachable(idx);
+                  const active = s.id === activeId;
+                  const meta = stepMeta(s.id, method);
+                  const handedToOther = s.handOff && s.owner.email !== viewer.email;
+                  return (
+                    <li key={s.id}>
+                      <button
+                        type="button" disabled={!can} onClick={() => onSelect(s.id)}
+                        className={clsx(
+                          'flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm transition-colors',
+                          active ? 'bg-brand-50 font-medium text-brand-800' : can ? 'text-slate-700 hover:bg-slate-100' : 'cursor-default text-slate-400',
+                        )}
+                      >
+                        <StatusIcon status={s.status} active={active} />
+                        <span className="min-w-0 flex-1 truncate">{meta.title}</span>
+                        {s.handOff && (
+                          <Tooltip text={handedToOther ? `${s.owner.name} is working on this` : `Sent to you by a teammate`}>
+                            <Avatar name={s.owner.name} size={20} />
+                          </Tooltip>
+                        )}
+                        {s.status !== 'done' && !s.handOff && <span className="text-xs text-slate-400">{meta.est}m</span>}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+        );
+      })}
+    </nav>
+  );
+}
+
+function StatusIcon({ status, active }: { status: string; active: boolean }) {
+  if (status === 'done') return <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />;
+  if (status === 'needs_changes') return <AlertCircle className="h-4 w-4 shrink-0 text-amber-600" />;
+  if (active || status === 'in_progress') return <CircleDot className="h-4 w-4 shrink-0 text-brand-600" />;
+  return <Circle className="h-4 w-4 shrink-0 text-slate-300" />;
+}

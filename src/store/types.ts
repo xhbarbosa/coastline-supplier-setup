@@ -1,0 +1,121 @@
+export type SupplierId = string;
+export type Method = 'shopify' | 'ftp_theirs' | 'ftp_hosted' | 'upload' | 'api' | 'edi' | 'mixed';
+export type Channel = 'shopify' | 'email' | 'file' | 'api' | 'edi';
+export type PartyKind = 'supplier' | 'teammate' | 'retailer';
+export interface Person { name: string; email: string; title?: string }
+export interface Party extends Person { kind: PartyKind }
+
+export type FlxField =
+  | 'parentSku' | 'sku' | 'title' | 'brand' | 'description' | 'category'
+  | 'cost' | 'msrp' | 'map' | 'quantity' | 'upc' | 'mpn' | 'weight' | 'image'
+  | 'optionColor' | 'optionSize' | 'status' | 'lastUpdated';
+
+export interface Requirements {
+  requiredFields: FlxField[];
+  minUpdateFrequency: 'hourly' | 'every4h' | 'daily';
+  maxHandlingDays: number;
+  trackingRequired: boolean;
+  mapPolicyRequired: boolean;
+  madeToOrder: { allowed: boolean; maxLeadDays: number };
+  businessDocs: boolean;
+}
+
+export type GroupId = 'connect' | 'products' | 'orders' | 'shipping' | 'review';
+export type StepId =
+  | 'welcome' | 'team' | 'method'
+  | 'connect' | 'skuCheck'
+  | 'price' | 'mapping' | 'issues' | 'questions' | 'stockRules'
+  | 'orders'
+  | 'shipping'
+  | 'review';
+export type StepStatus = 'locked' | 'todo' | 'in_progress' | 'done' | 'needs_changes';
+export interface StepState {
+  id: StepId; group: GroupId; status: StepStatus;
+  owner: Party;
+  handOff?: { to: Party; at: number; expiresAt: number; note?: string };
+  activeMs: number;
+}
+
+export interface FtpConfig {
+  hostedByFlx: boolean; host: string; port: number; username: string; password?: string;
+  auth: 'password' | 'ssh'; folder: string; pattern: string; publicKey?: string;
+  lastTest?: { ok: boolean; code?: 'host' | 'auth' | 'folder' | 'nofile'; at: number; detail?: string };
+}
+export interface Connection {
+  method: Method;
+  shopify?: { storeUrl: string; installedAt?: number; locationId?: string; variantCount?: number; missingSku?: string[] };
+  ftp?: FtpConfig;
+  inventoryFrequency?: 'hourly' | 'every4h' | 'daily';
+  orders?: Channel; tracking?: Channel; ordersEmail?: string;
+  testOrder?: { status: 'idle' | 'running' | 'passed'; at?: number };
+  mixed?: { inventory: Channel; orders: Channel; tracking: Channel };
+}
+
+export interface FieldMapping { column: string; target: FlxField | 'ignore'; confidence: number; confirmed: boolean; sample: string[] }
+
+export type Severity = 'blocking' | 'warning' | 'auto';
+export interface IssueFix { id: string; label: string; needsInput?: 'number' | 'money' }
+export interface Issue {
+  id: string; code: string; severity: Severity;
+  title: string; detail: string; skus: string[];
+  fixes: IssueFix[]; chosenFixId?: string; input?: string;
+  exportTip?: string; ai?: boolean;
+}
+
+export interface Product {
+  sku: string; parentSku?: string; title: string; brand?: string;
+  cost?: number; msrp?: number; map?: number; quantity: number;
+  upc?: string; weight?: number; weightUnit?: 'lb'; image?: string;
+  options: Record<string, string>;
+  allowBackorders: boolean; leadDays?: number; restockDate?: string;
+  bundleOf?: { sku: string; qty: number }[]; shipsSeparately?: boolean;
+  excluded?: { reason: string }; lifecycle?: 'active' | 'discontinued' | 'backorder';
+  sourceRow?: number;
+}
+
+export interface Shipping { carriers: string[]; shipDays: string[]; handlingDays: number; separateSkus: string[] }
+export interface Policies { minPrice: 'none' | 'msrp' | 'custom'; blockedMarketplaces: string[]; rawNote?: string; otherRule?: string }
+export interface Business { paymentTerms?: 'net30' | 'net15' | 'prepaid'; w9Uploaded?: boolean; w9FileName?: string; returnsPolicy?: string }
+
+export interface TimelineEvent { at: number; who: string; text: string }
+export interface Nudge { at: number; auto: boolean; to: Party; stepId: StepId; message: string }
+
+export interface EdiFinding {
+  code: string; level: 'reject' | 'item' | 'warning' | 'pass';
+  segment: string; message: string; fix?: string;
+}
+export interface Edi846Result {
+  status: 'rejected' | 'accepted_with_warnings' | 'accepted';
+  importedItems: number; totalItems: number; findings: EdiFinding[];
+}
+
+export type Stage = 'invited' | 'in_progress' | 'submitted' | 'changes_requested' | 'live';
+export type Persona = 'small_brand' | 'mid_distributor' | 'large_distributor';
+export type ContactRole = 'catalog' | 'orders' | 'shipping' | 'billing';
+
+export interface Supplier {
+  id: SupplierId; name: string; initials: string; color: string;
+  persona: Persona;
+  contacts: Partial<Record<ContactRole, Party>>;
+  primary: Party; requirements: Requirements; inviteNote: string;
+  stage: Stage; steps: StepState[]; connection?: Connection;
+  mapping: FieldMapping[]; issues: Issue[]; products: Product[];
+  priceList?: { matched: number; total: number; inherited: number };
+  shipping?: Shipping; policies?: Policies; business?: Business;
+  edi?: { lastResult?: Edi846Result; restockDates?: Record<string, string> };
+  timeline: TimelineEvent[]; lastActivityAt: number; nudges: Nudge[];
+  changeRequest?: { stepId: StepId; message: string; at: number };
+  minutesInFlow?: number;
+  invitedAt: number;
+  liveAt?: number;
+  /** demo-only: summary numbers for seeded suppliers whose data we don't simulate */
+  seedSummary?: { products: number; warnings: string[] };
+  /** people the supplier side already knows (e.g. Theo, Marcus), offered in hand-off */
+  teammates: Party[];
+}
+
+export interface AppState {
+  now: number;
+  retailer: { name: 'Coastline Living'; user: Person; autoNudge: { enabled: boolean; afterDays: number } };
+  suppliers: Supplier[];
+}

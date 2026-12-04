@@ -1,0 +1,747 @@
+# SDD: Coastline Living Supplier Setup · Powered by Flxpoint
+
+**Software design document for the build sessions. Read this first, then CLAUDE.md (the brief).**
+PLAN.md holds the research and the reasoning; this file is the build spec. Where they differ, **this file wins**.
+
+- Status: approved for build (Dec 4, 2026). Deadline: **Mon Dec 7, 2026, 9:00 AM ET**.
+- Deliverables: a live Vercel link and a 5–10 min walkthrough video (recorded by Gabriel).
+- Locked decisions:
+  - Vite + React + TS + Tailwind on Vercel
+  - The supplier sees **5 step groups** (not 11)
+  - About 9 h of build, cut from the bottom of §10 if short
+  - All UI copy in English
+
+---
+
+## 1. Goal and success criteria
+
+A clickable prototype of the onboarding app a retailer (Coastline Living) sends to its suppliers so they connect themselves to Flxpoint in minutes, with no email back-and-forth afterwards.
+
+The prototype is done when:
+1. **Saltmarsh** (Shopify) can go from welcome → submit → Coastline approves → Live, entirely in the app.
+2. **Ridgeline** (FTP) shows a test-connection failure, then the real CSV is parsed with **all 18 issues** from §7.1 detected by rules (not hard-coded), and each fix changes the product preview.
+3. The **status board** shows who has the ball. Fast-forward triggers an auto-nudge.
+4. The **Summit** EDI test file is validated against Flxpoint's rules: "0 of 5 items" → corrected → "5 of 5".
+5. The API and Mixed screens exist. Reset returns everything to the seed state.
+6. It is deployed on Vercel, works in a fresh browser, and is desktop first (≥ 1280px is perfect; 1024px still works).
+
+Judged on: UX of streamlined workflows, product thinking, and honesty about what's left out. **Not** on architecture. Keep the code simple.
+
+---
+
+## 2. Facts from Flxpoint's docs that the UI relies on (don't contradict them)
+
+| Topic | Fact | Source |
+|---|---|---|
+| Shopify connect | Recommended source connection: **Shopify App (OAuth2)**. The store URL must be `*.myshopify.com`. Re-installing the app creates a new key and **disconnects existing integrations**. | help.flxpoint.com Shopify as a Source; Vendor guide to the Shopify app |
+| Shopify SKUs | Variants **without a SKU are skipped**. | Shopify as a Source |
+| Shopify location | Inventory and fulfillment jobs are scoped to **one Shopify Location**. | Shopify as a Source |
+| Shopify fields | Variant SKU → SKU, Available → Quantity, Variant Cost → Cost (optional), Compare-at price → MAP/MSRP (optional). | Shopify as a Source |
+| Shopify orders | **Send Fulfillment Requests** sends orders into the vendor's Shopify store. | Shopify as a Source |
+| Shopify tracking | **Get Shipments** pulls fulfillments **and tracking** created in the vendor's Shopify. | Shopify as a Source |
+| Flxpoint job names | Get Inventory [Primary], Get Inventory [Secondary], Send Fulfillment Requests, Get Shipments, Get Invoices. | How to add & configure a source |
+| Flxpoint field names | Primary: Parent SKU, SKU, Brand, Category 1, Title, Description, Cost, Quantity, Weight Unit, Dimension Unit. Secondary: SKU, Quantity, Cost, MSRP, MAP, Source List Price, Dropship Fee, Shipping Cost, Allow Backorders, Weight, Height, Length, Width. | CSV/XLSX File as a Source |
+| FTP | Supplier-hosted SFTP (host, port 22, user, password or SSH public key, folder). Flxpoint-hosted is stated in the brief. CSV or XLSX. | Vendor guide to SFTP; official brief |
+| EDI | X12 over **SFTP only** (no AS2, no VAN). `/in` (supplier → FLX) and `/out` (FLX → supplier: 850, 997). Docs: 846, 850, 855, 856, 810, 997. 004010VICS preferred (004010 accepted with a warning). Receiver `ZZ` / `FLXPOINT` unless agreed. **Test files are processed as live data.** Flxpoint's own validator is called **Flxpector**. Contact connect@flxpoint.com. | EDI Help Center (overview, 846, going-live, parser-rules) |
+| 846 parser rules | Allowed segments are only **BIA, REF, LIN, PID, CTP, QTY**. Any other segment rejects the whole file (FLX-846-008). `CTT` rejects the file (FLX-846-005). BIA01 = `00`, **BIA02 = `MM`**. REF01 = `IA` is mandatory. Loop order is LIN → [PID] → [CTP] → QTY. QTY01 = 33, QTY02 is a whole number, QTY03 = EA. CTP02 ∈ {WHL, UCP} with a numeric CTP03 (accepted, but "keep pricing in the price feed"). | parser-rules (updated Nov 10, 2026) |
+| API | Header `X-API-TOKEN` (Source token), 2 req/s. Flow: push inventory → poll `GET /fulfillment-requests` → `PATCH …/acknowledge` → `POST /shipments`. | apihelpcenter.flxpoint.com |
+| Terminology | In Flxpoint, "Reseller" means the retailer's **B2B customers**. | help center `/kb/resellers` |
+
+**Unconfirmed, so tag it in the UI/README as "Assumption":**
+- UPC is not in Flxpoint's CSV field tables. Show it as "UPC (assumed field name)" in the mapping tooltip.
+- Exact FTP order and tracking file templates. Flxpoint provides these per account, so show them as "example".
+
+---
+
+## 3. Copy rules (apply to every string)
+
+- Never write "reseller" in the UI. Say "Coastline Living", "Coastline", or "retailer". (README can quote the brief.)
+- Plain words first; the technical term follows, small and grey: "On my Shopify store", then "Shopify app · OAuth". "Daily stock & price update", then "Get Inventory [Secondary]".
+- Any jargon gets a one-line explanation the first time it appears (MAP, SKU, SFTP, EDI).
+- Messages say **what happened, why it matters, and what we'll do**, plus a button. No blame ("Excel rounded off…", not "You sent invalid data").
+- Numbers are always specific ("3 need you", "14 of 16 matched").
+- Tag every place an LLM would sit with an `AI suggestion` badge. A hover tooltip says "Rule-based in this prototype. In production, a language model reads messy headers and notes."
+- Security callouts use a 🔒 `SecurityNote` component (see §8.3).
+- Use only fictional companies and people (§6).
+
+---
+
+## 4. Tech stack and project setup
+
+- `npm create vite@latest . -- --template react-ts` in the project root. Keep `sample-files/`, `CLAUDE.md`, `PLAN.md` and `SDD.md` where they are.
+- Dependencies:
+  - `react-router-dom` (HashRouter, so deep links work on Vercel with no rewrites)
+  - `papaparse` + `@types/papaparse`
+  - `lucide-react`
+  - `clsx`
+  - Tailwind v3 (`tailwindcss postcss autoprefixer`)
+  - Dev: `vitest`
+- Font: Inter (Google Fonts link in `index.html`).
+- Copy the 4 sample files into `public/samples/` (byte-identical) and load them with `fetch('/samples/…')`. Also allow drag-and-drop of any CSV/EDI file into the same parsers.
+- No backend, no real network calls besides loading the static samples.
+- State: React context + `useReducer`, persisted to `localStorage` key `flx-onboarding-v1`, with try/catch around storage. Reset restores the seed.
+- Scripts: `dev`, `build`, `test` (vitest), `preview`.
+- Deploy: Vercel, framework preset Vite, output `dist`. Commit to git first (repo not initialised yet; `git init` in build session 1).
+
+### Folder layout
+```
+src/
+  main.tsx, App.tsx, routes.tsx
+  demo/DemoBar.tsx
+  store/
+    types.ts         # all domain types (§5)
+    seed.ts          # 7 suppliers + Coastline (§6)
+    reducer.ts       # actions (§5.3)
+    StoreProvider.tsx, useStore.ts, selectors.ts
+    clock.ts         # virtual "now" + fast-forward
+  data/
+    flxFields.ts             # Flxpoint target fields + synonyms
+    saltmarshShopify.ts      # mock catalog (§6.2)
+    ftpScenario.ts           # Ridgeline server mock (§8.6)
+    requirementTemplates.ts
+  lib/
+    csv/parse.ts, headerDetect.ts, normalize.ts (money, qty, dates, weight)
+    mapping/suggest.ts       # column → field with confidence
+    rules/                   # one file per rule family, index.ts runs all
+    pricelist/matchShopify.ts, readNotes.ts
+    edi/x12.ts, validate846.ts, fix846.ts
+    nudges.ts, time.ts
+  components/ui/             # §8.3
+  features/
+    retailer/ Board.tsx, InviteDrawer.tsx, SupplierDetail.tsx, NudgeModal.tsx
+    supplier/ SetupShell.tsx, Checklist.tsx, HandOffModal.tsx, steps/*.tsx
+  test/ ridgeline.test.ts, saltmarsh.test.ts, summit.test.ts
+```
+
+### Routes
+| Path | Screen |
+|---|---|
+| `/` | redirect → `/coastline` |
+| `/coastline` | Suppliers board (R1) |
+| `/coastline/invite` | Board + Invite drawer open (R2) |
+| `/coastline/suppliers/:id` | Supplier detail & approval (R3) |
+| `/setup/:supplierId` | redirect to the supplier's current step |
+| `/setup/:supplierId/:stepId` | Supplier step (§8.5) |
+
+---
+
+## 5. Domain model
+
+### 5.1 Types (`store/types.ts`)
+```ts
+export type SupplierId = string;
+export type Method = 'shopify' | 'ftp_theirs' | 'ftp_hosted' | 'upload' | 'api' | 'edi' | 'mixed';
+export type Channel = 'shopify' | 'email' | 'file' | 'api' | 'edi';
+export type PartyKind = 'supplier' | 'teammate' | 'retailer';
+export interface Person { name: string; email: string; title?: string }
+export interface Party extends Person { kind: PartyKind }
+
+export type FlxField =
+  | 'parentSku' | 'sku' | 'title' | 'brand' | 'description' | 'category'
+  | 'cost' | 'msrp' | 'map' | 'quantity' | 'upc' | 'mpn' | 'weight' | 'image'
+  | 'optionColor' | 'optionSize' | 'status' | 'lastUpdated';
+
+export interface Requirements {
+  requiredFields: FlxField[];                       // e.g. ['sku','title','cost','quantity','msrp','upc']
+  minUpdateFrequency: 'hourly' | 'every4h' | 'daily';
+  maxHandlingDays: number;                          // 3
+  trackingRequired: boolean;                        // true
+  mapPolicyRequired: boolean;                       // supplier must state a selling-rules answer
+  madeToOrder: { allowed: boolean; maxLeadDays: number };  // true, 7
+  businessDocs: boolean;                            // false by default
+}
+
+export type GroupId = 'connect' | 'products' | 'orders' | 'shipping' | 'review';
+export type StepId =
+  | 'welcome' | 'team' | 'method'                         // group: connect
+  | 'connect' | 'skuCheck'                                // connect
+  | 'price' | 'mapping' | 'issues' | 'questions' | 'stockRules' // products
+  | 'orders'                                              // orders (orders + tracking + test)
+  | 'shipping'                                            // shipping & rules (+ business)
+  | 'review';                                             // review
+export type StepStatus = 'locked' | 'todo' | 'in_progress' | 'done' | 'needs_changes';
+export interface StepState {
+  id: StepId; group: GroupId; status: StepStatus;
+  owner: Party;                          // who has the ball for this step
+  handOff?: { to: Party; at: number; expiresAt: number; note?: string };
+  activeMs: number;                      // real active time measured on this step
+}
+
+export interface FtpConfig {
+  hostedByFlx: boolean; host: string; port: number; username: string;
+  auth: 'password' | 'ssh'; folder: string; pattern: string;
+  lastTest?: { ok: boolean; code?: 'host' | 'auth' | 'folder' | 'nofile'; at: number; detail?: string };
+}
+export interface Connection {
+  method: Method;
+  shopify?: { storeUrl: string; installedAt?: number; locationId?: string; variantCount?: number; missingSku?: string[] };
+  ftp?: FtpConfig;
+  inventoryFrequency?: 'hourly' | 'every4h' | 'daily';
+  orders?: Channel; tracking?: Channel; ordersEmail?: string;
+  testOrder?: { status: 'idle' | 'running' | 'passed'; at?: number };
+  mixed?: { inventory: Channel; orders: Channel; tracking: Channel };
+}
+
+export interface FieldMapping { column: string; target: FlxField | 'ignore'; confidence: number; confirmed: boolean; sample: string[] }
+
+export type Severity = 'blocking' | 'warning' | 'auto';
+export interface IssueFix { id: string; label: string; needsInput?: 'number' | 'money' }
+export interface Issue {
+  id: string; code: string; severity: Severity;
+  title: string; detail: string; skus: string[];
+  fixes: IssueFix[]; chosenFixId?: string; input?: string;
+  exportTip?: string; ai?: boolean;
+}
+
+export interface Product {
+  sku: string; parentSku?: string; title: string; brand?: string;
+  cost?: number; msrp?: number; map?: number; quantity: number;
+  upc?: string; weight?: number; weightUnit?: 'lb'; image?: string;
+  options: Record<string, string>;
+  allowBackorders: boolean; leadDays?: number; restockDate?: string;
+  bundleOf?: { sku: string; qty: number }[]; shipsSeparately?: boolean;
+  excluded?: { reason: string }; lifecycle?: 'active' | 'discontinued' | 'backorder';
+  sourceRow?: number;
+}
+
+export interface Shipping { carriers: string[]; shipDays: string[]; handlingDays: number; separateSkus: string[] }
+export interface Policies { minPrice: 'none' | 'msrp' | 'custom'; blockedMarketplaces: string[]; rawNote?: string }
+export interface Business { paymentTerms?: 'net30' | 'net15' | 'prepaid'; w9Uploaded?: boolean; returnsPolicy?: string }
+
+export interface TimelineEvent { at: number; who: string; text: string }
+export interface Nudge { at: number; auto: boolean; to: Party; stepId: StepId; message: string }
+
+export type Stage = 'invited' | 'in_progress' | 'submitted' | 'changes_requested' | 'live';
+export interface Supplier {
+  id: SupplierId; name: string; initials: string; color: string;
+  persona: 'small_brand' | 'mid_distributor' | 'large_distributor';
+  contacts: Partial<Record<'catalog' | 'orders' | 'shipping' | 'billing', Party>>;
+  primary: Party; requirements: Requirements; inviteNote: string;
+  stage: Stage; steps: StepState[]; connection?: Connection;
+  mapping: FieldMapping[]; issues: Issue[]; products: Product[];
+  priceList?: { matched: number; total: number; inherited: number };
+  shipping?: Shipping; policies?: Policies; business?: Business;
+  edi?: { lastResult?: Edi846Result };
+  timeline: TimelineEvent[]; lastActivityAt: number; nudges: Nudge[];
+  changeRequest?: { stepId: StepId; message: string; at: number };
+  minutesInFlow?: number;               // frozen at submit
+}
+export interface AppState {
+  now: number;                          // virtual clock (ms)
+  retailer: { name: 'Coastline Living'; user: Person; autoNudge: { enabled: boolean; afterDays: number } };
+  suppliers: Supplier[];
+}
+```
+
+### 5.2 Derived values (`selectors.ts`)
+- `ballWith(s)` = the owner of the first non-done step. If the stage is `submitted`, it's the retailer (Dana). If the stage is `live`, there is none.
+- `daysIdle(s)` = `floor((now - lastActivityAt) / 1 day)`.
+- `progress(s)` = done steps / visible steps.
+- `blockingCount(s)` = issues with severity `blocking` and no fix chosen.
+- `visibleSteps(method)` (§8.5): Shopify hides `mapping`/`issues`/`stockRules`. FTP/upload hides `skuCheck`/`price`/`questions`. API/EDI/Mixed shows `welcome`/`team`/`method`/`connect`/`review` only.
+- `minutesLeft(s)` = sum of the estimate minutes (§8.5) of the remaining visible steps.
+
+### 5.3 Actions (reducer)
+`RESET` · `TICK_DAYS(n)` · `SEND_INVITE(draft)` · `START_STEP` · `COMPLETE_STEP` · `HAND_OFF(stepId, to, note)` · `TAKE_BACK(stepId)` · `SET_METHOD` · `SHOPIFY_INSTALL` · `SHOPIFY_SET_LOCATION` · `SHOPIFY_RECHECK_SKUS` · `FTP_UPDATE` · `FTP_TEST` · `LOAD_SAMPLE(rows)` · `SET_MAPPING` · `CHOOSE_FIX(issueId, fixId, input?)` · `APPLY_PRICE_LIST(result)` · `ANSWER_QUESTION` · `SET_ORDERS_CHANNEL` · `RUN_TEST_ORDER` · `SET_SHIPPING` · `SET_POLICIES` · `SET_BUSINESS` · `SUBMIT` · `APPROVE` · `REQUEST_CHANGES(stepId, msg)` · `NUDGE(supplierId, auto)` · `EDI_VALIDATED(result)` · `ADD_ACTIVE_MS(stepId, ms)` · `SET_AUTONUDGE`.
+
+Every supplier action updates `lastActivityAt = now` and appends a timeline event in plain English ("Theo connected the Shopify store").
+
+`TICK_DAYS` advances `now`, then runs `nudges.ts`. For each supplier not in `live`/`submitted` with `daysIdle ≥ autoNudge.afterDays`, and no nudge in the last 2 days, add an auto nudge to the ball owner with a deep link to that step.
+
+### 5.4 Time in flow
+`SetupShell` measures **real active time**: an interval adds elapsed ms to the current step while the tab is visible and the last input was under 60 s ago. Show "Time in this setup: N min" (rounded up, min 1). At submit, freeze `minutesInFlow`. The checklist shows estimates ("about 3 min") per step.
+
+---
+
+## 6. Seed data (`store/seed.ts`)
+
+`now` starts at **Dec 4, 2026, 9:00 AM ET**. Retailer: **Coastline Living**, user **Dana Ruiz, Ops Manager**. Auto-nudge on, after 2 days.
+
+Default Coastline requirements:
+- Required fields: sku, title, cost, quantity, msrp
+- Min update: daily
+- Max handling: 3 days, tracking required
+- Selling-rules answer required
+- Made to order allowed, max 7 days
+- Business docs off
+
+The Ridgeline/Summit invites also require `upc`.
+
+### 6.1 Suppliers
+| id | Name | Persona | Method | Stage | Steps state | Ball with | Last activity | Notes |
+|---|---|---|---|---|---|---|---|---|
+| saltmarsh | Saltmarsh Candle Co. | small_brand | – | invited | all todo | Jenna Morales (owner) | today | Contacts: Jenna (jenna@saltmarsh-example.com), Theo Morales (website, theo@saltmarsh-example.com). Invite note from Dana: "So excited to carry your candles! This replaces our email back-and-forth." |
+| ridgeline | Ridgeline Distribution | mid_distributor | ftp_theirs | in_progress | welcome/team/method done; `connect` handed off to Marcus Lee (IT, marcus@ridgeline-example.com) by Paula Grant (sales) | Marcus (teammate) | 1 day ago | The demo starts Marcus's part from S4b. |
+| summit | Summit National Supply | large_distributor | edi | in_progress | connect: in_progress | Priya Shah, EDI Coordinator | 4 days ago | `edi.lastResult` empty until validated |
+| tidewater | Tidewater Linen Co. | small_brand | upload | submitted | all done | Coastline (Dana) | 1 day ago | 22 products, 1 warning ("3 products missing images"), 11 min in flow |
+| mossbank | Mossbank Pet Supply | small_brand | shopify | live | all done | – | 6 days ago | 14 min in flow, live since Nov 30 |
+| bluefin | Bluefin Outdoor | mid_distributor | api | invited | all todo, never opened | Supplier | 6 days ago | 0 nudges yet → show "Nudge" CTA |
+| fernhollow | Fernhollow Kitchenware | mid_distributor | ftp_theirs | changes_requested | `mapping` needs_changes | Supplier (Owen Park) | 2 days ago | changeRequest: "The Cost column looks like retail prices (same as MSRP on 40 of 42 rows). Please map your wholesale column." |
+
+Give each supplier an avatar color and initials. Timelines are pre-filled with 2–5 plausible events.
+
+### 6.2 Mock Saltmarsh Shopify catalog (`data/saltmarshShopify.ts`), 31 variants, 2 locations
+Locations: `studio` "Studio (Portland, ME)" holds the stock below; `popup` "Pop-up shop" has qty 0 on everything except tins (5 each).
+Shopify `price` = retail. `cost per item` = the brand's own cost (present on candles only, about 30% of retail) and **must not** be used as Coastline's cost.
+
+| Product | Variants | SKU pattern | Price | Studio qty |
+|---|---|---|---|---|
+| Classic Jar Candle | Sea Salt & Driftwood / Fig & Cedar / Marsh Grass × 8 oz / 16 oz | `SMC-JAR-{SSD,FC,MG}-{08,16}` | 24 / 38 | SSD-08 34, SSD-16 20, FC-08 6, **FC-16 0** (back in Jan, not made to order), MG-08 28, MG-16 15 |
+| Travel Tin | SSD / FC / MG, 4 oz | `SMC-TIN-{SSD,FC,MG}` | 14 | 60, 45, 8 |
+| Reed Diffuser | SSD, FC, MG, Bayberry, Low Tide, Beach Rose, 100 ml | `SMC-RD-{SSD,FC,MG,BAY,LT,BR}` | 32 | **all 0** (made to order) |
+| Custom Label Candle | SSD, FC, MG, Bayberry × label Classic / Script, 8 oz | `SMC-CL-{SSD,FC,MG,BAY}-{C,S}` | 34 | **all 0** (made to order) |
+| Holiday Gift Set (3 tins) | Classic Trio (SSD+FC+MG), Sea Salt Trio (SSD×3), Fig Trio (FC×3) | `SMC-GS3-{CLS,SSD,FC}` | 36 | 0 in Shopify (bundle) |
+| Holiday Gift Set (2 jars) | Classic Duo (SSD-08+FC-08), Marsh Duo (MG-08×2), Driftwood Duo (SSD-08×2) | **no SKU** on all 3 (fixed by Re-check → `SMC-GS2-{CLS,MG,SSD}`) | 44 | 0 (bundle) |
+| Wick Trimmer | – | `SMC-ACC-TRIM` | 12 | 40 |
+| Candle Snuffer | – | `SMC-ACC-SNUF` | 12 | 25 |
+
+Totals: 6 + 3 + 6 + 8 + 3 + 3 + 2 = **31 variants**. **14 made to order at 0** (6 diffusers + 8 custom label). **6 bundles.** **3 missing SKUs.**
+The product type/tag for bundles is `bundle`, which drives the bundle detection.
+
+---
+
+## 7. Parsing and validation spec
+
+All detection is **generic** (pattern-based). Tests assert the expected outcome on each sample file. Never branch on a specific SKU string.
+
+### 7.1 Ridgeline CSV (`lib/rules/*`)
+Pipeline: parse → detect the header → suggest mapping → normalize each row (trim, money `$x.xx`, qty, dates, weight) → run rules → products = normalized rows with fixes applied.
+
+Mapping expectations (Ridgeline headers → field, confidence):
+- Item # → sku (0.95)
+- Description → title (0.9)
+- Mfr Part # → mpn (0.85)
+- Brand → brand (0.98)
+- Your Cost → cost (0.9)
+- MSRP → msrp (0.98)
+- MAP → map (0.98)
+- Qty Avail → quantity (0.9)
+- UPC → upc (0.98)
+- Wt (lbs) → weight (0.85)
+- Image URL → image (0.95)
+- Parent Item → parentSku (0.85)
+- Color → optionColor (0.9)
+- Size → optionSize (0.9)
+- **Status → ? (0.55, needs a decision; suggest "status")**
+- **Last Updated → ? (0.5; suggest "lastUpdated", used for duplicates)**
+
+Result: "14 of 16 matched automatically, check these 2."
+
+| # | Rule (code) | Detection | Severity | Title / detail | Fixes | Export tip |
+|---|---|---|---|---|---|---|
+| 1 | `UPC_SCI_NOTATION` | UPC matches `/^\d(\.\d+)?E\+\d+$/i` | blocking if upc is required, else warning | "Excel rounded off 2 UPCs" / "They show as `8.12346E+11`. The real 12 digits are lost and can't be rebuilt from this file." | `reupload` "I'll upload a corrected file" · `skipUpc` "Import without UPC for now (won't list until fixed)" | "Format the UPC column as Text before saving as CSV." |
+| 2 | `QTY_PLUS` | `/^\d+\+$/` | warning | "1 quantity has a plus sign" / "`50+` isn't a number. We'll read it as 50." | `accept` · `enter` (number) | "Send whole numbers only in Qty Avail." |
+| 3 | `QTY_TEXT_INSTOCK` | text like in stock/available/yes | blocking | "1 quantity says `In Stock`" / "How many should Coastline show?" | `fixed` (number, default 10) · `zero` | same |
+| 4 | `QTY_MISSING` | blank or N/A (on non-parent rows) | warning | "2 products have no quantity" / "We'll show them as out of stock so nothing oversells." | `accept` · `enter` | same |
+| 5 | `QTY_NEGATIVE` | < 0 | warning | "1 product shows -3 in stock" / "Negative stock usually means backorders. We'll show 0." | `accept` | "Send 0 instead of negative numbers." |
+| 6 | `DUPLICATE_SKU` | the same sku (case-insensitive, trimmed) twice | auto | "RD-10031 appears twice" / "Kept the newest row (Nov 28, qty 38). Ignored Nov 27 (qty 12)." | `undo` "Keep the Nov 27 row" | "Send one row per SKU." |
+| 7 | `PARENT_ROW` | a row referenced as parentSku by others, with empty cost/qty | auto | "RD-10020 is a product group" / "It groups 4 water bottle variants, so we'll use it as the parent, not a sellable product." | – | – |
+| 8 | `PARENT_MISSING` | parentSku not present as any row | warning | "2 Dry Bags point to a group that isn't in the file" / "`RD-10099` is missing." | `createParent` "Create group 'Dry Bag 20L'" (title = common prefix of the children) · `standalone` | "Include the parent row, or leave Parent Item empty." |
+| 9 | `COST_ABOVE_MSRP` | cost > msrp | blocking | "Cost is higher than the retail price" / "Dry Bag 20L Yellow costs $31.00 but sells for $24.99, so Coastline would lose money on every sale. The Blue one costs $7.80. Typo?" (sibling hint when a sibling with the same parent exists) | `useSibling` "Use $7.80" · `enter` (money) · `keep` "$31.00 is correct" | – |
+| 10 | `COST_MISSING` | cost empty on a sellable row | blocking (cost is always required) | "1 product has no cost" / "LED Lantern Rechargeable XL can't be priced without it." | `enter` (money) · `exclude` "Skip this product for now" | – |
+| 11 | `OPTIONAL_MISSING` | upc or image empty on a sellable row (only if upc is not already blocking) | warning | "2 products are missing a UPC or image" / "They'll import but may not list on marketplaces that need them." | `accept` "Add later" | – |
+| 12 | `SKU_CASE` | the SKU's case differs from the majority pattern | auto | "Fixed SKU capitalization" / "`rd-10045` → `RD-10045`. Use the same SKU on orders." | `undo` | "Keep SKUs in one case." |
+| 13 | `UNIT_IN_NUMBER` | weight like `1.2 lb` | auto | "Read `1.2 lb` as 1.2 lb" | – | "Numbers only in Wt (lbs)." |
+| 14 | `MIXED_DATES` | > 1 date format in a date column | auto | "Last Updated uses 3 date formats. We understood all of them." | – | "Pick one date format." |
+| 15 | `WHITESPACE` | leading/trailing spaces | auto | "Trimmed extra spaces in 1 product name" | – | – |
+| 16 | `MAP_PLACEHOLDER` | MAP is `N/A`, blank or 0 | auto | "MAP is `N/A` on 2 and empty on 2. Both read as no minimum price." (MAP = Minimum Advertised Price) | – | – |
+| 17 | `STATUS_DISCONTINUED` | status like DISC/discontinued | warning | "Trekking Poles (pair) is marked `DISC`" / "We'll treat it as discontinued and not list it." | `accept` · `active` "It's still active" | – |
+| 18 | `STATUS_BACKORDER` | `backorder` with an ETA date | auto | "Hammock Double is on backorder until Dec 15" / "We'll show 0 and keep the restock date." | – | "Put the ETA in its own column." |
+
+Summary line: **"3 need you · 6 warnings · 9 fixed automatically"**. Blocking = #1, #3, #9, #10 → 4 if UPC is required. Ridgeline's invite requires UPC, so the summary reads **"4 need you"**. The test asserts the counts the code produces; keep the UI string computed, never typed.
+
+Product preview (3 cards) defaults to RD-10021 (water bottle variant), RD-10050 (dry bag: shows the cost problem until fixed) and RD-10081 (backorder).
+
+### 7.2 Saltmarsh price list (`lib/pricelist/*`)
+- **Header detection:** for each of the first 10 rows, score = count of non-empty cells that are short and non-numeric, + 2 if the next row has ≥ 50% numeric/money cells. Pick the max, which should be **row 5** (1-based). Message: "Found your columns on row 5 and skipped the title rows above."
+- **Footer:** trailing rows with ≤ 1 non-empty cell become `notes[]`. Detect selling rules with `/amazon|below .*retail|MAP/i` → pre-fill `Policies` { minPrice: 'msrp', blockedMarketplaces: ['Amazon'], rawNote }.
+- **Matching to Shopify:** key = normalize(product) + normalize(scent) + normalize(size). Product titles map exactly; scent "Any" matches all scents; "Assorted" matches all set variants; size "3 x 4 oz"/"2 x 8 oz" maps to the gift set by title.
+  - Result: **16 of 16 lines matched → 31 variants priced**.
+  - The 4 diffuser scents not on the list (MG, Bayberry, Low Tide, Beach Rose) inherit the "Reed Diffuser" line ($14): "4 diffuser scents aren't on your list. Use $14 like the others?" [Yes].
+  - Show a confidence dot per row (exact = green, family = amber).
+- **Price sanity:** Wholesale < Suggested Retail on every line ✓. Suggested Retail equals the Shopify price → "Your Shopify prices are retail, so Wholesale is your price to Coastline."
+- **Notes column** (`readNotes.ts`, keyword rules, AI badge):
+  - `made to order (\d+)-(\d+) days` → leadDays
+  - `ships separately` → shipsSeparately
+  - `BUNDLE - pulls from (.+)` → bundle hint
+  - `back in (\w+)` → restock note
+  - `customer sends text` → personalization flag
+
+  The "In stock?" column is ignored ("Stock comes from Shopify").
+
+### 7.3 Shopify catalog questions (step `questions`)
+Generated from the catalog + notes:
+1. **Made to order:** variants with qty 0 that are not bundles and not flagged "back in" → 14 items, grouped by product. "Can Coastline sell these anyway?"
+   - Default: Yes → `allowBackorders: true`, `leadDays: 7`, shown as "ships in 5–7 days". Must be ≤ the requirement's maxLeadDays.
+   - Per-item untick.
+2. **Bundles:** 6 gift sets → show components (editable qty) and "Available when all parts are in stock (currently: Classic Trio 8, …)". Availability = min(component qty / count).
+3. **Personalization:** Custom Label Candle → "Needs text from the shopper, and Coastline's orders can't carry it yet." Default: **Leave out for now** (excluded with a reason). Option: List anyway.
+4. **Back in Jan:** FC-16 → "Shows 0 until your Shopify stock changes." Info only.
+
+### 7.4 Summit 846 (`lib/edi/*`)
+- `x12.ts`: read the element separator from ISA char 4, the sub-element separator from ISA16, and the segment terminator from the char after ISA16. Split into segments → `{ tag, elements[] }`.
+- `validate846.ts` returns `{ status: 'rejected' | 'accepted_with_warnings' | 'accepted', importedItems, totalItems, findings[] }`. Each finding: `{ code, level: 'reject' | 'item' | 'warning' | 'pass', segment, message, fix }`.
+
+| Check | Summit result | Level | Message |
+|---|---|---|---|
+| ISA06/ISA08 15 chars | pass | pass | "Sender and receiver IDs are padded correctly." |
+| Receiver `FLXPOINT` | pass | pass | "Receiver ID FLXPOINT (Flxpoint's default)." |
+| GS01 = IB with ST01 = 846 | pass | pass | |
+| GS06=GE02, ST02=SE02, SE01 = count | pass (27) | pass | |
+| GS08 version | `004010` | warning | "Accepted. Flxpoint prefers 004010VICS." |
+| BIA01=00 | pass | pass | |
+| BIA02=MM | `DD` | reject | "Flxpoint expects `MM` here (a Flxpoint rule, X12 allows DD)." |
+| REF*IA present | pass | pass | |
+| Allowed segments only | `DTM*405`, `DTM*018` | reject (FLX-846-008) | "Flxpoint's 846 accepts only BIA, REF, LIN, PID, CTP and QTY. Remove both DTM segments. The Dec 15 restock date can't travel in the 846, so add it in setup instead." |
+| No CTT | `CTT*5` | reject (FLX-846-005) | "Remove CTT and lower SE01 from 27 to 26." (after removing DTM too: 24) |
+| Loop grammar, QTY 33/EA whole | pass | pass | |
+| CTP WHL numeric | present | warning | "Accepted, but Flxpoint recommends sending prices in a separate price feed." |
+
+- Result: **"Flxpoint would import 0 of 5 items."** Note: if BIA02 is invalid, assume a whole-file reject (conservative; mark it "Flxpoint rule" in a tooltip).
+- `fix846.ts`: remove the DTM and CTT segments, set BIA02=MM, recompute SE01 (= 24), and keep everything else. Offer the download as `summit-846-corrected.edi`. Re-validate → "accepted with 2 warnings · 5 of 5 items · Cordless Impact Driver at 0".
+- The UI also captures the lost restock date: "Items coming back in stock: SN-448813 → Dec 15, 2026" (pre-filled from the removed DTM, editable).
+- Link: "Flxpoint's own validator: Flxpector" → `https://www.edihelpcenter.flxpoint.com/flxpector`.
+
+### 7.5 Tests (Vitest, `src/test`)
+- `ridgeline.test.ts`:
+  - header mapping gives 14 auto + 2 needs-decision
+  - each of the 18 rule codes fires with the expected SKUs
+  - applying `useSibling` sets RD-10050 cost to 7.80
+  - the duplicate keeps qty 38
+- `saltmarsh.test.ts`:
+  - header row = 5
+  - 16 of 16 matched
+  - 31 variants priced
+  - footer policy detected
+  - 14 made-to-order candidates
+  - 6 bundles
+  - 3 missing SKUs
+- `summit.test.ts`:
+  - status rejected, 0 of 5 imported
+  - 3 reject findings
+  - the fixed file is accepted, 5 of 5, SE01 = 24
+
+---
+
+## 8. UX spec
+
+### 8.1 Layout
+- **Retailer console:**
+  - Left sidebar 240px: Coastline logo mark (a wave icon in a teal square + "Coastline Living"), nav: Suppliers (active), plus Catalog, Orders and Settings (disabled, tooltip "Not part of this prototype").
+  - Header: page title + primary action.
+  - Content max-width 1200px.
+- **Supplier setup:**
+  - Top bar: "Coastline Living · Supplier Setup" left, "Powered by Flxpoint" small right, autosave chip "Saved · you can leave and come back".
+  - Left 280px checklist (5 groups, sub-steps with status icons, owner avatar on handed-off steps, "about N min left").
+  - Main column max-width 760px.
+  - Footer per step: Back · "Send this step to a teammate" (link) · primary Continue.
+- **Demo bar:** fixed bottom, 40px, dark slate, label "DEMO CONTROLS". Contents:
+  - View select: Coastline (Dana) · Saltmarsh (Jenna) · Ridgeline (Marcus) · Summit (Priya)
+  - `+1 day`, `+2 days`
+  - `Reset demo` (confirm dialog)
+  - Clock readout "Fri Dec 4, 9:00 AM"
+
+  Never styled like product UI.
+
+### 8.2 Visual tokens (Tailwind config)
+- Brand (Coastline): `brand-50 #F0FDFA`, `brand-100 #CCFBF1`, `brand-600 #0D9488`, `brand-700 #0F766E`, `brand-800 #115E59`.
+- Neutrals: Tailwind `slate`. Page background `slate-50`, cards white with `border-slate-200` and `rounded-xl` / `shadow-sm`.
+- Status colors: blocking `red-600`/`red-50`, warning `amber-600`/`amber-50`, auto/fixed `sky-600`/`sky-50`, success `emerald-600`/`emerald-50`.
+- Type: Inter, 14px base, headings 20/24/30 semibold, a lot of whitespace (section gap 32px).
+- Flxpoint mark: plain text "Powered by Flxpoint" in slate-400. Do not recreate Flxpoint's logo.
+
+### 8.3 Components (`components/ui`)
+- `Button` (primary/secondary/ghost/danger, sm/md, loading)
+- `Card`
+- `Badge` (tone)
+- `StatusPill` (stage)
+- `Input`, `Select`, `Toggle`, `Checkbox`, `RadioCards` (big choice cards with icon, title, subtitle, technical term, "Recommended" badge)
+- `Drawer`, `Modal`, `Tabs`, `Table`
+- `ProgressBar`
+- `Avatar` (initials + color), `OwnerChip` (avatar + "Marcus · teammate")
+- `Callout` (info/warn/success)
+- `SecurityNote` (🔒 + text + "Why this matters" expandable)
+- `AiBadge` (sparkle icon + "AI suggestion" + tooltip)
+- `AssumptionTag` (dotted underline + tooltip "Assumption: not confirmed in Flxpoint docs")
+- `ConfidenceDot`
+- `IssueCard` (§8.5 issues)
+- `ProductPreviewCard` (image or placeholder, title, SKU, cost/MSRP/MAP, qty or "Made to order · 5–7 days", badges)
+- `Stepper` for the test order
+- `EmptyState`
+- `CopyField` (masked secret, copy, "shown once")
+- `FileDrop`
+
+### 8.4 Retailer screens
+
+**R1 Suppliers board (`/coastline`)**
+- Header "Suppliers" + button **Invite supplier**.
+- Summary chips (computed): "1 waiting on you", "2 stalled (2+ days idle)", "1 live this week".
+- Table columns:
+  - Supplier (avatar, name, method icon + label)
+  - Stage (StatusPill)
+  - Progress (bar + "6 of 9")
+  - **Who has the ball** (OwnerChip; "You" in brand color when it's the retailer)
+  - Idle ("3 days", amber ≥ 2, red ≥ 5)
+  - Issues ("2 blocking" red / "1 warning")
+  - Action: **Nudge** (when the ball is with the supplier/teammate) / **Review** (when submitted) / **Open**
+- Row click → R3. Nudged rows show "Nudged automatically · today" under the idle value.
+- Auto-nudge settings line above the table: "Auto-nudge after [2] idle days ☑". It's editable.
+- **Nudge modal:** To (ball owner), subject "Quick nudge: your Coastline Living setup", body pre-filled with the step name, what's left ("about 6 minutes"), and a deep link "Continue where you left off → Fix issues". Send → toast "Nudge sent to Marcus (simulated)", timeline entry.
+- Acceptance: after `+2 days`, Ridgeline shows idle 3 days + "Nudged automatically", and Summit gets one too. Bluefin needs the manual nudge, because it was already over the threshold at seed time. Auto-nudge fires only on TICK, so the demo can show the manual one first.
+
+**R2 Invite drawer (`/coastline/invite`)**
+- Left form:
+  - Supplier company, contact name, email
+  - "What kind of supplier?" (helps the copy; optional)
+  - Requirements: required-field chips; update frequency select; max handling days; tracking required toggle; "Ask for selling rules (MAP)" toggle; made to order allowed + max lead days; business documents toggle
+  - Personal note
+- Right: live preview tabs, **Email** | **Welcome page**.
+- Send → creates the supplier (stage invited), toast, and the board row appears.
+- Prefill button "Use my usual template".
+- Security note: "The invite link is unique to this supplier and expires in 14 days."
+
+**R3 Supplier detail (`/coastline/suppliers/:id`)**
+- Header: name, StatusPill, ball owner, method, "Time in flow: 12 min".
+- Primary actions when submitted: **Approve & go live** and **Request changes**. Request changes opens a modal with a step select and a message, sets that step to needs_changes, and the stage to changes_requested.
+- Sections:
+  1. **What's connected:** one row per job: plain label, Flxpoint name in grey, schedule, status ✓. For example: "Products & stock · Get Inventory [Primary] · hourly", "Price & stock updates · Get Inventory [Secondary]", "Orders out · Send Fulfillment Requests · into Shopify", "Tracking back · Get Shipments · from Shopify fulfillments".
+  2. **Product preview:** 3 ProductPreviewCards + "31 products · 14 made to order · 6 bundles · 8 left out (custom label)".
+  3. **Shipping & rules** summary.
+  4. **Open warnings.**
+  5. **Timeline** (newest first).
+- Approve → stage live, toast "Saltmarsh Candle Co. is live. Products start syncing on the next scheduled run."
+
+### 8.5 Supplier steps
+Estimated minutes shown in the checklist are in brackets.
+
+| Group | Step id | Title | Shown for | Est. |
+|---|---|---|---|---|
+| Connect | welcome | Welcome | all | 1 |
+| Connect | team | Your team (optional) | all | 1 |
+| Connect | method | Where do your products live today? | all | 1 |
+| Connect | connect | Connect your store / Connect your file / Set up EDI / Set up the API / Set up a mix | all | 2–4 |
+| Connect | skuCheck | Check your products | shopify | 1 |
+| Products & prices | price | Your price to Coastline | shopify | 2 |
+| Products & prices | questions | A few questions about your products | shopify | 2 |
+| Products & prices | mapping | Match your columns | ftp/upload | 2 |
+| Products & prices | issues | Fix issues | ftp/upload | 3 |
+| Products & prices | stockRules | Stock rules | ftp/upload | 1 |
+| Orders & tracking | orders | Orders & tracking | shopify, ftp, upload | 2 |
+| Shipping & rules | shipping | Shipping & selling rules | shopify, ftp, upload | 2 |
+| Review | review | Review & submit | all | 1 |
+
+For API/EDI/Mixed: welcome, team, method, connect (the placeholder page), review ("Send to Coastline: we'll finish this with your team").
+
+**welcome**
+- Headline: "Hi Jenna, Coastline Living wants to sell your products."
+- Dana's note in a quote card.
+- "What you'll do" (5 groups with icons).
+- "Have handy: your Shopify login (if you use Shopify) and your wholesale price list."
+- "About 15 minutes · You can stop anytime, we save as you go."
+- CTA **Let's start**.
+- Small: "Why are we asking? Coastline uses Flxpoint to keep your stock in sync, send you orders and get tracking back."
+
+**team** (skippable)
+- 4 rows: Products & data / Orders / Shipping / Billing. Each has a select "That's me" (default) or "Someone else" → name + email.
+- Link "Skip, I'll do it all".
+- Explains: "Anyone you add only gets the steps you send them."
+
+**method**: RadioCards.
+- **On my Shopify store** (Shopify app) · "Recommended if you sell on Shopify: your products and stock sync automatically"
+- **In a spreadsheet** (CSV/Excel upload) · "Upload it here. We'll handle the format"
+- **A file from our system** (FTP / SFTP) · "Your system drops a file on a schedule"
+- **Our developers will connect** (Flxpoint API)
+- **We use EDI** (X12 EDI)
+- **A mix of these**
+
+Below them, an optional input: "Have a website? Paste it and we'll check." If it contains `myshopify.com` or matches `saltmarsh`, show "Looks like a Shopify store" and auto-select Shopify. Hand-off link: "Not sure? Send this question to a teammate."
+
+**connect (Shopify)**
+1. Store URL input, prefilled `saltmarsh-candle-co.myshopify.com`, validates `.myshopify.com` ("Use your .myshopify.com address. Find it in Shopify → Settings → Domains").
+2. **Install the Flxpoint app** → a modal styled as a *generic* Shopify-like consent screen. It is labelled "Simulated Shopify screen", uses neutral colors and no Shopify logo. It lists the permissions read products & inventory, read and write orders, and read fulfillments. **Install** → 1.5 s spinner → ✓.
+3. Location select (Studio / Pop-up shop) with the stock count per location → Studio.
+4. "We found 31 products."
+- SecurityNote: "No keys to copy or email. The connection goes straight from Shopify to Flxpoint, and you can remove it anytime in Shopify → Apps."
+- Warning callout: "Already connected Flxpoint for another retailer? Don't reinstall. It would disconnect them. [Use existing connection]" (that option is a no-op in the demo).
+- Hand-off: "Send this step to Theo" (prefilled from team).
+
+**skuCheck**
+- "28 of 31 products are ready. 3 have no SKU, and Flxpoint can't sync a product without one."
+- Lists the 3 gift-set variants.
+- How to fix (Shopify → Products → variant → SKU field).
+- Buttons: **I added them, re-check** (→ SKUs appear, ✓ "All 31 ready") · "Skip these 3 for now".
+
+**price**
+- Intro card "Three prices, one question":
+  - Shopify price $24 = what shoppers pay you (retail)
+  - Shopify 'cost per item' = what it costs you to make (we never share this)
+  - Your wholesale price = what Coastline pays you ← **this is what we need**
+- Two RadioCards:
+  - **Upload my price list** (FileDrop + "Use the list you emailed Dana" sample button)
+  - **A discount off my retail price** (% input, preview "Classic Jar 8 oz: $24 → $13.20")
+- After upload: parse summary (row 5, 16 of 16 matched, footer note found) + a match table (price-list line → Shopify variants, wholesale, confidence dot). Then the inherited-diffusers question. Continue applies the cost to products.
+
+**questions**: 3–4 cards from §7.3, each with a default answer pre-selected. One **Confirm all** button at the bottom. Each card shows the affected items collapsed ("14 items ▸").
+
+**connect (FTP: "Connect your file")**: RadioCards.
+- **On our server (SFTP/FTP)** · **In a folder Flxpoint hosts for you** · **Upload it here** (spreadsheet path).
+- Server form (Ridgeline prefilled, per §8.6). **Test connection** shows each result as a Callout with a plain message + suggested fix button.
+- Auth: Password | SSH key (shows "Paste your *public* key. Never send the private key.").
+- Hosted option: "We created a private folder for you", CopyField host `sftp.flxpoint-demo.com`, user `coastline-ridgeline`, password masked, **shown once** + "Download as a file". SecurityNote: "We show this password once and store it encrypted. Don't email it." Plus folders `/inventory`, `/orders`, `/tracking` (labelled "example layout").
+- Then **Get a sample file**: "Fetch from your server" (loads the Ridgeline sample) or drag a file.
+- Schedule: "How often will the file update?" select, with Coastline's requirement next to it ("Coastline needs at least daily ✓").
+
+**mapping**
+- Table: Your column → sample values (3) → Flxpoint field (select) → ConfidenceDot. Low-confidence rows are highlighted at the top: "14 of 16 matched automatically, check these 2."
+- Right: a sticky 3-card live preview. AiBadge on the suggestion column.
+- Hovering a field shows its Flxpoint name and the job it feeds.
+
+**issues**
+- Header counts (computed). Filter tabs: Needs you · Warnings · Fixed automatically.
+- IssueCard: icon by severity, title, detail, affected SKUs (chips; click → highlight the row in a mini table), fix buttons (the chosen one shows ✓ and Undo), inline input when needed, "💡 Next time: {exportTip}".
+- Continue is disabled until no unresolved blocking issues remain. A sticky banner says "2 left that need you".
+- Right rail: product preview updating live.
+
+**stockRules**
+- "Text quantities": a table of the values found (`50+` → 50, `In Stock` → {fix}, `N/A` → 0) as read-only results of the fixes.
+- "Discontinued → don't list" ✓.
+- "Backorder with a date → show 0, keep the date" ✓.
+- Update frequency recap.
+
+**orders** (orders + tracking + test)
+- "How should Coastline's orders reach you?" RadioCards differ by method:
+  - Shopify: **In my Shopify admin** (recommended: "They show up like your own website orders, tagged Coastline") · **By email** (email input).
+  - FTP: **As a file in my folder** (`/orders`, example CSV preview) · **By email**.
+- Preview of a sample order in the chosen channel: a Shopify-ish order card, or an email preview, or a CSV snippet. Labelled "Example".
+- "How does tracking come back?":
+  - Shopify: "Mark the order **fulfilled with the tracking number** in Shopify. Coastline gets it automatically. Fulfilled without a number? Nothing comes back, so always add it."
+  - Email: "Reply to the order email with the tracking number."
+  - FTP: "Drop a tracking file in `/tracking`" (example template).
+- **Send a test order**: Stepper animates 4 states over ~5 s:
+  1. Order #CL-TEST-1001 created at Coastline
+  2. Arrived in your Shopify
+  3. Fulfilled with USPS 9400 1000 0000 0000 0000 00
+  4. Tracking received by Coastline ✓
+
+  Done → "Test passed. Orders and tracking work." Required to continue.
+
+**shipping**
+- Carriers (chips: USPS, UPS, FedEx, DHL, Other).
+- Ship days (Mon–Fri toggles).
+- Handling time (select 1–5 business days; a warning if > Coastline's max 3).
+- "Items that ship in their own box" (pre-filled from notes: reed diffusers).
+- **Selling rules** (plain words), pre-filled from the price-list footer with an AiBadge "Found in your price list":
+  - ☑ "Don't advertise below my suggested retail price"
+  - ☑ "Don't sell on Amazon"
+  - ☐ "Other rule" (text)
+
+  Translation line: "For Coastline this means: MAP = suggested retail on all products · Amazon excluded."
+- Optional **Business details** section only if requirements.businessDocs: payment terms select, W-9 upload (fake, filename only, SecurityNote "Tax forms contain your EIN/SSN. In production this is stored encrypted and visible only to Coastline's billing team."), returns policy text.
+
+**review**
+- A summary card per group with Edit links.
+- "Your time in this setup: N min" (big).
+- Checkbox "I confirm this is correct".
+- **Send to Coastline Living** → success page: "Sent! Dana will review it, usually within a day. We'll email you when you're live. Nothing else needed from you." Stage submitted.
+
+**Placeholders (connect step for API / EDI / Mixed)**
+- **API:**
+  - "Your developers connect your system to Flxpoint's API."
+  - 4-step checklist with endpoint names (§2).
+  - "Your token is created after Coastline approves. It's never sent by email." (SecurityNote)
+  - Doc link `https://www.apihelpcenter.flxpoint.com/docs/guides/integrating-as-a-source`
+  - **Send to my developer** (HandOffModal).
+  - "Estimated: a few days of developer work."
+- **EDI:**
+  - Spec table: SFTP only, `/in` and `/out`, documents (846 you send hourly, 850 you receive, 855/856/810 you send, 997 both ways), version 004010VICS, receiver ZZ / FLXPOINT, delimiters `~ * >`, BIA02 = MM, no CTT/DTM in an 846.
+  - **Test your 846** (FileDrop + "Use Summit's sample file") → §7.4 result UI: big verdict, findings grouped Reject / Warning / Passed, "Download corrected file", restock-date capture, Flxpector link.
+  - Warning: "Test files are processed as real data. A test 846 changes live stock."
+  - Next steps (from Flxpoint's going-live page): email connect@flxpoint.com, test orders, go live.
+  - **Send to our EDI team**.
+- **Mixed:** a table, one row per job (Products & stock / Orders / Tracking), with a channel select each (Shopify, File, API, EDI, Email) and an owner select. A summary "3 people, 3 tasks" + "Send each task to its owner".
+
+### 8.6 FTP mock (`data/ftpScenario.ts`)
+Server: host `sftp.ridgeline-example.com`, port 22, user `flx_coastline`, password `demo-password`. Folders: `/outbound/inventory` (files `ridgeline_inventory_20261128.csv`, `ridgeline_inventory_20261127.csv`), `/outbound/archive`.
+
+The form is **prefilled with folder `/inventory`** and pattern `inventory_*.csv`, so the first test fails on purpose.
+
+| Condition (checked in order) | Code | Message | Suggested fix button |
+|---|---|---|---|
+| host doesn't end with `ridgeline-example.com` | host | "We couldn't reach `{host}`. Check the address, and that your firewall allows Flxpoint's IP addresses." | – |
+| password ≠ `demo-password` | auth | "The server rejected the username or password. Passwords are case-sensitive. Ask IT to reset it if needed." | – |
+| folder ≠ `/outbound/inventory` | folder | "Connected ✓ but the folder `{folder}` doesn't exist. Folders we can see: `/outbound/inventory`, `/outbound/archive`." | "Use /outbound/inventory" |
+| no file matches the pattern | nofile | "Connected ✓, folder found ✓, but no file matches `{pattern}`. Files there: `ridgeline_inventory_20261128.csv`, `…27.csv`." | "Use ridgeline_inventory_*.csv" |
+| ok | – | "Connected. Found 2 files. Newest: ridgeline_inventory_20261128.csv (Nov 28, 3 KB)." | "Use this as the sample" |
+
+A small "Demo: try a wrong password" link fills in a bad password.
+
+### 8.7 Hand-off
+- `HandOffModal`: who (from the team or new name/email), an optional note, and a preview of the email: "Paula asked you to finish one step of Ridgeline's Coastline Living setup: Connect your file. About 4 minutes. [Open this step]".
+- SecurityNote: "This link opens only this step and expires in 7 days."
+- On send, the step owner becomes the teammate, the checklist shows their avatar, the board's "ball" updates, and a timeline entry is added.
+- The supplier view for a handed-off step shows a banner: "Marcus is working on this · [Take it back]".
+
+---
+
+## 9. Demo script (target 7 min; build to make this smooth)
+
+1. (Before story, shown outside the app) The 17-day email thread.
+2. **Coastline board:** the ball column, Tidewater waiting on Dana, Bluefin stalled → manual nudge preview.
+3. **Invite:** open the drawer, show requirements + preview (Saltmarsh already invited; show the template).
+4. **Switch to Saltmarsh:** welcome → skip team → Shopify detected → install → location → SKU check → price list → questions → orders + test order → shipping (rules pre-filled) → review → "Your time: N min".
+5. **Coastline:** Saltmarsh "Waiting on you" → detail → Approve & go live.
+6. **Switch to Ridgeline (Marcus):** test-connection failures → fix → sample → mapping (2 to check) → Fix issues → orders → submit.
+7. **+2 days:** auto-nudges on the board.
+8. **Summit:** EDI "0 of 5" → corrected → 5 of 5. Quick look at API and Mixed.
+9. Close: what's left out (README).
+
+---
+
+## 10. Build phases (each ends with a browser checkpoint for Gabriel)
+
+| # | Phase | Est. | Done when |
+|---|---|---|---|
+| 0 | Scaffold (§4), Tailwind tokens, UI components needed now, store + seed + localStorage + Reset + clock, routes, DemoBar, retailer shell, supplier shell with checklist | 0:45 | Views switch, Reset works, the board lists 7 seeded suppliers with correct ball/idle values |
+| 1 | Shopify flow: welcome, team, method, connect, skuCheck, price (real parse §7.2), questions, orders + test, shipping, review. Saltmarsh tests | 2:45 | Saltmarsh runs welcome → submit with no dead ends, time readout works |
+| 2 | File flow: connect (3 options + FTP mock), sample, mapping, issues (all 18 rules), stockRules, orders (file/email). Ridgeline tests | 2:00 | All 18 issues appear with working fixes, counts are computed, previews update |
+| 3 | Board polish: nudges (manual + auto on tick), hand-off modal + banners, ball/idle styling | 0:50 | +2 days produces auto-nudges, and the hand-off shows on the board |
+| 4 | Invite drawer + supplier detail + approve / request changes | 1:00 | Approve flips Saltmarsh to Live; request changes reopens a step |
+| 5 | EDI placeholder + 846 validator + fixer. Summit tests | 0:45 | 0 of 5 → download corrected → 5 of 5 |
+| 6 | API + Mixed placeholders | 0:30 | Both reachable from method |
+| 7 | README.md + `git init` / commit + Vercel deploy + fresh-browser smoke test | 0:30 | Live URL works |
+
+**If time runs short, cut from the bottom of this list:**
+1. Mixed screen
+2. the invite drawer's live preview
+3. the Shopify location question
+4. the "+ discount off retail" option
+
+Never cut: the real parsing, the Fix issues screen, the test order, the ball column.
+
+---
+
+## 11. README.md contents (write in phase 7; Gabriel rewrites the voice)
+1. What it is + live link + "how to demo in 2 minutes" (demo bar).
+2. The problem in one paragraph (the 17-day thread) and the metric (supplier minutes, no back-and-forth).
+3. Flows (Shopify, File, EDI, API, Mixed, retailer board).
+4. How each email in the thread is removed (CLAUDE.md §2 table, 11 rows).
+5. Where AI would sit (mapping, notes, issue explanations, supplier Q&A). The prototype is rule-based.
+6. Security notes (no credentials by email, OAuth, show-once secrets, scoped expiring links, W-9).
+7. Assumptions vs confirmed facts (§2), plus a doc inconsistency we noticed: the API auth matrix lists `/shipments` under Account/Channel tokens while the source guide uses it with a Source token.
+8. **What I left out and why** (from PLAN.md §6).
+9. Run locally: `npm i && npm run dev`, `npm test`.
+
+---
+
+## 12. Out of scope (don't build)
+- Real Shopify, SFTP, email or EDI transport.
+- Real auth or user accounts.
+- Billing and plan limits.
+- Sales channels, pricing rules, routing.
+- Multi-language.
+- Mobile polish (just don't break at 1024px).
+- Persisting anything server-side.
+- Recreating Flxpoint's or Shopify's branding.
+
+## 13. First message to send in the next session
+> Read SDD.md fully (then CLAUDE.md for context). Start phase 0 of §10. Stop at the end of each phase so I can check it in the browser.

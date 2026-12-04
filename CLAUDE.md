@@ -1,0 +1,174 @@
+# Supplier Onboarding Prototype (Flxpoint take-home)
+
+> **Build sessions: read `SDD.md` first.** It is the approved build spec and wins over this brief and `PLAN.md` where they differ. Start at SDD §10 phase 0 and stop after each phase for a browser check.
+
+This file is the full brief for this project. Read it completely before planning.
+
+## 0. Context in one paragraph
+
+This is a take-home for the AI Implementation Specialist role at Flxpoint, given by the CEO (Travis Mariea). Flxpoint is a multi-source ecommerce operations platform: 300+ online retailers ("resellers") use it to sync catalogs and inventory from many suppliers, route orders to them, and bring tracking back. Before any of that works, each supplier has to be connected to the reseller's Flxpoint account as a "source". Today that takes **2 days to 3 weeks**, mostly lost to configuration issues, supplier questions and email back-and-forth. The task is a **working prototype** (not a full app) of an onboarding app the reseller sends to its suppliers, so suppliers get connected as fast as possible.
+
+What the evaluator cares about, in his words and from the call: **UX and design of streamlined workflows, not technical details or architecture**, product thinking, and **being explicit about what was left out and why**.
+
+**Deadline:** Monday, Dec 7, 2026, 9:00 AM ET. Earlier is fine.
+**Deliverables:** (1) a live link to the prototype, (2) a 5 to 10 minute walkthrough video explaining the user flows.
+**Time budget suggested by Flxpoint:** 6 to 8 hours.
+
+## 1. Requirements (from the assessment, complete)
+
+### Definition of done
+A supplier is onboarded when:
+- their **inventory feed is live and mapped** (products, cost, price, quantity), and
+- **how they receive orders** and **how tracking comes back** are both confirmed.
+
+Success metric: **time to value = supplier minutes spent in the flow, with no back-and-forth after.** Design every screen to reduce supplier minutes and eliminate follow-up questions.
+
+### Personas
+| Persona | Who | Needs |
+|---|---|---|
+| Reseller (Flxpoint's customer) | Ops or catalog manager at a retailer with 5 to 50 suppliers | Invite suppliers, set requirements, track status, approve |
+| Small brand supplier | Owner on spreadsheets, often Shopify, not technical | Plain language, no IT needed |
+| Mid-size distributor | IT person with FTP or an API; a sales rep often starts it | Route tasks to the right colleague, exact specs |
+| Large distributor | EDI team and a formal process | Exact identifiers, document types, test steps |
+
+### Connection methods
+| Method | What it looks like | Required depth |
+|---|---|---|
+| FTP/SFTP CSV files | Scheduled inventory files on their server or one Flxpoint hosts | **Full flow, end to end** |
+| Shopify | Supplier runs a Shopify store and installs the Flxpoint app | **Full flow, end to end** |
+| API | Wants to build to Flxpoint's API | Placeholder OK (bonus if built) |
+| EDI | Wants to build to Flxpoint's EDI standard | Placeholder OK (bonus if built) |
+| Mixed | e.g. inventory by API and tracking by emailed CSV | Placeholder OK (bonus if built) |
+
+### The flow must handle
+1. Reseller invites a supplier and sets requirements: fields, update frequency, shipping.
+2. Supplier provides contacts, connection details, sample feed, shipping, MAP policy.
+3. Jobs: catalog import, price and quantity updates, orders out, tracking back.
+4. Auto-suggested mapping from the supplier's data to Flxpoint fields, with a preview.
+5. Plain-English validation and fixes: bad files, missing columns, wrong credentials.
+6. Supplier hand-offs, nudges when a supplier stalls, and a reseller status view.
+7. Optional: a business step (payment terms, W-9, returns policy).
+
+### Out of scope (from Flxpoint)
+- Real APIs: mock everything. They judge understanding of the problem, not plumbing.
+- Real auth and security: just **note where it would matter** (e.g. credentials sent by email).
+- Billing and plan limits.
+- Sales channels, pricing rules, order routing (configured after a source is connected).
+- Multi-language.
+
+### Guidelines
+- Any stack. A Claude artifact is explicitly acceptable.
+- AI inside the product is encouraged but not required.
+- **Desktop first**; responsive is a bonus.
+- **Brand it as the reseller's app, with "Powered by Flxpoint".**
+- The existing Vendor Portal guides are context only. Design what works best.
+
+### Reference docs (read before designing the Shopify, FTP and order/tracking steps; do not copy their UI)
+- How to add and configure a source: https://help.flxpoint.com/kb/source-setup/how-to-add-configure-a-source
+- Vendor Portal guide for customers: https://help.flxpoint.com/kb/vendor-portal/vendor-portal-guide-for-customers
+- Vendor Portal guide for vendors: https://help.flxpoint.com/kb/vendor-portal/vendor-portal-guide
+- Vendor guide to setting up SFTP: https://help.flxpoint.com/kb/vendor-portal/vendor-s-guide-to-setting-up-sftp
+- Vendor guide to the Shopify app: https://help.flxpoint.com/kb/vendor-portal/vendor-s-guide-to-the-shopify-app
+- Integrating to FLX EDI: https://help.flxpoint.com/en_US/api-edi/integrating-to-flx-edi
+- EDI Help Center: https://www.edihelpcenter.flxpoint.com/docs/overview
+- Building to Flxpoint's API: https://www.apihelpcenter.flxpoint.com/docs/guides/integrating-as-a-source
+- Help Docs home: https://help.flxpoint.com/ and website https://flxpoint.com
+
+Things to confirm in those docs rather than assume: how a Shopify-connected supplier receives orders and returns tracking, how the Flxpoint-hosted FTP option works, and the names of Flxpoint's standard inventory fields.
+
+## 2. Sample data (in `sample-files/`, all fictional)
+
+- `saltmarsh-candle-co_email-thread.txt`: how onboarding goes today. 9 emails over 17 days, supplier still not live. **This is the "before" story of the video.**
+- `saltmarsh-candle-co_price-list_emailed.csv`: the small brand's Excel export.
+- `ridgeline-distribution_inventory-feed_ftp.csv`: a mid-size distributor's daily FTP file.
+- `summit-national_edi-846-sample.edi`: a large distributor's X12 846 inventory advice.
+
+The files contain deliberate mistakes. The prototype should parse the real files (client-side is fine) so the validation is genuine, not hard-coded text.
+
+### What goes wrong in the email thread, and the step that removes it
+| # | Friction in the thread | What the app does instead |
+|---|---|---|
+| 1 | Reseller asks for "FTP or API"; supplier doesn't know what FTP is | Ask "Where do your products live today?" in plain words; detect Shopify and recommend that path |
+| 2 | Price list has no SKUs | Shopify path pulls SKUs from the store; the price list is only used for wholesale cost, matched by product + variant |
+| 3 | Shopify access key sent by email | One-click app install inside the flow; credentials never travel by email (security callout) |
+| 4 | "What's MAP?" | Ask "Any rules on where or how low your products can be sold?" with plain options; translate to MAP = suggested retail + no Amazon |
+| 5 | Tech person away for a week | "Send this step to a teammate" link scoped to one step; reseller sees who has the ball |
+| 6 | 14 made-to-order items show qty 0 and won't list | Detect zero-qty items and ask "Are any of these made to order?"; set always-available with 5 to 7 day lead time |
+| 7 | 6 bundle SKUs don't match the gift sets | Detect bundles and confirm their components |
+| 8 | Shopify price is retail, not wholesale | Ask explicitly "Which price is what you charge us?" during mapping |
+| 9 | Carriers and ship days only come out on day 16 | Shipping step: carriers (USPS/UPS), ship days (Tue/Thu), handling time |
+| 10 | "We mark orders fulfilled in Shopify, is that enough?" | Answer it in the flow and confirm with a simulated test order |
+| 11 | Reseller has to "check with the Flxpoint team" | Reseller sets the rules in the invite (required fields, frequency, made-to-order policy), so the app resolves exceptions without a round trip |
+
+### Planted problems in the Ridgeline CSV (each should become a plain-English message with a suggested fix)
+- UPC in scientific notation (`8.12346E+11`, RD-10023/10024): digits destroyed by Excel, unrecoverable. Ask to re-export with UPC as text.
+- Non-numeric quantity: `50+`, `In Stock`, `N/A`, blank, and `-3`.
+- Duplicate SKU RD-10031 with two dates (11/28 and 11/27): keep the newest.
+- Parent row with no data (RD-10020) and a parent that does not exist (RD-10099).
+- Cost above MSRP on RD-10050 ($31.00 vs $24.99), likely a typo (the blue variant costs $7.80).
+- Missing cost (RD-10041), missing UPC and image on some rows.
+- Inconsistent formats: lowercase SKU `rd-10045`, weight `1.2 lb`, three date formats, trailing spaces, MAP `N/A` vs blank.
+- Status column mixing lifecycle and stock: `DISC`, `Backorder - ETA 12/15`.
+
+### Saltmarsh price list quirks
+Header on row 5 (title and notes above), footer with the MAP rule and contact, no SKUs, stock as text (`yes`, `low`, `no`, `made to order 5-7 days`), operational notes in a Notes column (`ships separately`, `back in Jan`, `BUNDLE - pulls from travel tins`), prices without cents.
+
+### Summit EDI 846
+Clean file: SKU + UPC per line, wholesale price (CTP WHL), available qty (QTY 33), availability date for the zero-stock item (DTM 018, Dec 15). For this persona the value is exact specs and a test-file validator, not data cleanup. Good cheap bonus: validate this 846 in the EDI placeholder.
+
+## 3. Product design
+
+### Framing
+- Two surfaces in one app: **Reseller console** (fictional reseller "Coastline Living", from the sample thread) and **Supplier setup** (what the supplier opens from the invite: "Coastline Living Supplier Setup · Powered by Flxpoint").
+- A small, unobtrusive **demo bar** to switch persona/view, reset state, and fast-forward time (to show nudges). Label it clearly as a demo control.
+- The supplier always sees: a short checklist of steps, estimated minutes left, autosave ("You can leave and come back"), and who owns each step.
+
+### Reseller screens
+1. **Invite supplier**: supplier name and contact; requirements template (required fields, minimum update frequency, shipping requirements, MAP required, business docs on/off, made-to-order policy); personal note; preview of the invite the supplier receives.
+2. **Supplier status board**: one row per supplier with stage, progress, **who has the ball** (supplier, supplier teammate, reseller), days idle, blocking issues, and a **Nudge** button (message preview). Auto-nudge rule (e.g. after 2 idle days). Seed it with several suppliers in different states, including Saltmarsh, Ridgeline and Summit.
+3. **Supplier detail and approval**: timeline of what happened, connection summary, mapping preview with sample products, open warnings, and Approve / Request changes / Go live.
+
+### Supplier flow (shared steps, method-specific middle)
+1. **Welcome**: who invited you, what you'll need, about how long it takes.
+2. **Your team**: contacts for catalog/data, orders, shipping, billing. Any step can be sent to a teammate.
+3. **"Where do your products live today?"**: Shopify / spreadsheet or file from our system (FTP/SFTP) / we'll build to your API / EDI / a mix. Plain words first, technical term second.
+4. **Connect** (method-specific)
+   - **Shopify**: "Install the Flxpoint app" (mocked OAuth), catalog pulled (Saltmarsh as Shopify variants with SKUs, retail prices, zeros on made-to-order, bundles). Then **"Your price to us"**: upload the price list CSV and auto-match to Shopify variants, or set a discount off retail.
+   - **FTP/SFTP**: choose "We host the file" (host, port, user, password or SSH key, folder, filename pattern, with **Test connection** returning plain-English failures: wrong password, folder not found, no file matching the pattern) or "Use a folder Flxpoint hosts for you" (credentials generated and shown once). Then upload or fetch a sample file and set the schedule.
+5. **Map your data**: auto-suggested column to Flxpoint field (SKU, title, cost, MSRP, MAP, quantity, UPC, brand, weight, image, parent SKU, variant options) with confidence; only low-confidence ones need a decision ("14 of 16 matched, check these 2"). Preview of 3 real products as the reseller will see them.
+6. **Fix issues**: grouped, plain-English problems with counts, one-click suggested fixes, blocking vs warning, and a "fix this in your export next time" tip.
+7. **Inventory rules**: made-to-order handling, how to read text quantities, update frequency (show the reseller's requirement).
+8. **Orders**: how you want to receive orders, with a preview of a sample order in that channel.
+9. **Tracking**: how tracking comes back (Shopify fulfillment, tracking file, etc.), confirmed by a **simulated test order** that goes out and comes back with tracking.
+10. **Shipping and policies**: carriers, ship days, handling time, items that ship separately; MAP and marketplace rules in plain language; optional business step (payment terms, W-9 upload, returns policy).
+11. **Review and submit**: summary, "supplier time in flow: N minutes", sent to the reseller for approval.
+
+### Placeholders (minimum)
+API, EDI and Mixed each get a real screen that says what would happen, gives exact specs links/IDs, and lets the supplier send it to the right teammate. Bonus if time allows: EDI 846 test-file validation using the Summit sample.
+
+### AI in the product (optional, keep it honest)
+Mapping suggestions, confidence, and plain-English issue explanations can be deterministic heuristics in the prototype. Mark in the UI or README where an LLM would sit in production (column mapping on messy headers, reading Notes columns like "BUNDLE - pulls from travel tins", answering supplier questions in context). Do not call real APIs.
+
+### Security notes to surface (out of scope, but call it out)
+- No credentials by email; Shopify via OAuth install; SFTP passwords stored encrypted, shown once; teammate links scoped to one step and expiring; W-9 handling as sensitive data.
+
+## 4. What I left out and why (draft; Gabriel will rewrite in his own words)
+Keep a running list while building. Starting points:
+- Real integrations and auth: out of scope by the brief; mocked with realistic failures instead.
+- Full API/EDI/Mixed flows: placeholders, because the two full flows cover the most common suppliers and the most pain.
+- Pricing rules, channels, routing: configured after the source is live, per the brief.
+- Mobile layout polish: desktop first, per the brief.
+- Multi-language: not needed to prove the concept.
+- Anything cut during the build for time: write it here with the reason.
+
+## 5. Build guidance
+
+- Suggested stack: Vite + React + TypeScript + Tailwind, all state client-side (in-memory + localStorage, with a Reset button). Parse the sample CSVs in the browser. Deploy to Vercel for the live link. (A single Claude artifact is also acceptable if the app stays small.)
+- Visual tone: calm, clean B2B SaaS. One reseller brand color, generous whitespace, plain language, no jargon without a one-line explanation.
+- Priority order if time runs short: (1) Shopify flow end to end with Saltmarsh, (2) FTP flow with Ridgeline and the Fix issues screen, (3) reseller status board with nudges, (4) invite and approval, (5) placeholders, (6) bonus EDI validator.
+- Before coding: produce a plan (screens, data model, component list, build order) and wait for approval.
+
+## 6. Constraints for anything written in the app, README or video
+- Don't invent facts about Flxpoint's product; when unsure, check the reference docs or mark it as an assumption.
+- Use only the fictional companies from the sample files (or other clearly fictional ones).
+- All UI copy in English.
