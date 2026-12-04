@@ -23,7 +23,7 @@ function globToRe(glob: string) {
   return new RegExp(`^${glob.trim().replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.')}$`, 'i');
 }
 
-/** Checked in order: host → auth → folder → files (plain-English results). */
+/** Checked in order: host → auth → folder + files together (plain-English results). */
 export function testFtp(c: FtpConfig): FtpTestResult {
   const s = RIDGELINE_SERVER;
   const host = c.host.trim().toLowerCase();
@@ -39,21 +39,31 @@ export function testFtp(c: FtpConfig): FtpTestResult {
         : 'The server rejected the username or password. Passwords are case-sensitive. Ask IT to reset it if needed.',
     };
   }
+  // Folder and file name are checked together, so the person fixes both in one go.
   const folder = c.folder.trim().replace(/\/$/, '');
-  if (folder !== '/outbound/inventory') {
+  const folderOk = folder === '/outbound/inventory';
+  const re = globToRe(c.pattern);
+  const matches = s.files.filter((f) => re.test(f.name));
+  const goodPattern = 'ridgeline_inventory_*.csv';
+  if (!folderOk && !matches.length) {
+    return {
+      ok: false, code: 'folder',
+      message: `Connected ✓, but two things don't match. The folder ${c.folder} doesn't exist (your files are in /outbound/inventory), and they're named like ${s.files[0]!.name}, not ${c.pattern}.`,
+      fix: { label: 'Fix both', patch: { folder: '/outbound/inventory', pattern: goodPattern } },
+    };
+  }
+  if (!folderOk) {
     return {
       ok: false, code: 'folder',
       message: `Connected ✓ but the folder ${c.folder} doesn't exist. Folders we can see: ${s.folders.join(', ')}.`,
       fix: { label: 'Use /outbound/inventory', patch: { folder: '/outbound/inventory' } },
     };
   }
-  const re = globToRe(c.pattern);
-  const matches = s.files.filter((f) => re.test(f.name));
   if (!matches.length) {
     return {
       ok: false, code: 'nofile',
       message: `Connected ✓, folder found ✓, but no file matches ${c.pattern}. Files there: ${s.files[0]!.name}, …27.csv.`,
-      fix: { label: 'Use ridgeline_inventory_*.csv', patch: { pattern: 'ridgeline_inventory_*.csv' } },
+      fix: { label: `Use ${goodPattern}`, patch: { pattern: goodPattern } },
     };
   }
   return { ok: true, message: `Connected. Found ${matches.length} files. Newest: ${matches[0]!.name} (${matches[0]!.date}, ${matches[0]!.size}).` };

@@ -3,6 +3,7 @@ import { FolderOpen, Mail, Play, ShoppingBag } from 'lucide-react';
 import {
   AssumptionTag, Badge, Button, Callout, Card, Field, Input, RadioCards, Stepper, Tech,
 } from '../../../components/ui';
+import { ProtoNote, useProtoNotes } from '../../../demo/protoNotes';
 import type { Channel } from '../../../store/types';
 import { useSetup } from '../SetupContext';
 import { StepFrame } from '../StepFrame';
@@ -17,6 +18,7 @@ export function Orders() {
   const [channel, setChannel] = useState<Channel>(conn.orders && channels.includes(conn.orders) ? conn.orders : channels[0]!);
   const [email, setEmail] = useState(conn.ordersEmail ?? supplier.contacts.orders?.email ?? supplier.primary.email);
   const test = conn.testOrder?.status === 'passed' && conn.orders === channel ? 'passed' : undefined;
+  const notes = useProtoNotes();
   const [running, setRunning] = useState(false);
   const [stage, setStage] = useState(0);
   const timer = useRef<ReturnType<typeof setInterval>>(undefined);
@@ -70,9 +72,9 @@ export function Orders() {
         <RadioCards<Channel>
           value={channel} onChange={pick}
           options={[
-            ...(isShopify ? [{ value: 'shopify' as Channel, icon: <ShoppingBag className="h-4 w-4" />, title: 'In my Shopify admin', recommended: true, tech: 'Send Fulfillment Requests', subtitle: 'They show up like your own website orders, tagged Coastline.' }] : []),
-            ...(!isShopify ? [{ value: 'file' as Channel, icon: <FolderOpen className="h-4 w-4" />, title: 'As a file in my folder', recommended: true, tech: 'Send Fulfillment Requests · CSV in /orders', subtitle: 'Your system picks up an order file, like it drops the stock file.' }] : []),
-            { value: 'email' as Channel, icon: <Mail className="h-4 w-4" />, title: 'By email', tech: 'Order email', subtitle: 'One email per order. Simple, but someone has to reply with tracking.' },
+            ...(isShopify ? [{ value: 'shopify' as Channel, icon: <ShoppingBag className="h-4 w-4" />, title: 'In my Shopify admin', recommended: true, tech: notes ? 'Send Fulfillment Requests' : undefined, subtitle: 'They show up like your own website orders, tagged Coastline.' }] : []),
+            ...(!isShopify ? [{ value: 'file' as Channel, icon: <FolderOpen className="h-4 w-4" />, title: 'As a file in my folder', recommended: true, tech: notes ? 'Send Fulfillment Requests · CSV in /orders' : 'CSV in /orders', subtitle: 'Your system picks up an order file, like it drops the stock file.' }] : []),
+            { value: 'email' as Channel, icon: <Mail className="h-4 w-4" />, title: 'By email', subtitle: 'One email per order. Simple, but someone has to reply with tracking.' },
           ]}
         />
         {channel === 'email' && (
@@ -118,14 +120,14 @@ CL-58213,2026-12-04,RD-10021,2,R. Alvarez,14 Harbor St,Mystic,CT,06355,Ground`}<
         <h2 className="font-semibold text-slate-900">How does tracking come back?</h2>
         {channel === 'shopify' && (
           <Callout tone="info">
-            Mark the order <b>fulfilled with the tracking number</b> in Shopify. Coastline gets it automatically. <Tech>Get Shipments</Tech>
+            Mark the order <b>fulfilled with the tracking number</b> in Shopify. Coastline gets it automatically. <ProtoNote><Tech>Get Shipments</Tech></ProtoNote>
             <br /><span className="text-slate-600">Fulfilled without a number? Nothing comes back, so always add it.</span>
           </Callout>
         )}
         {channel === 'email' && <Callout tone="info">Reply to the order email with the tracking number. We read it and send it to Coastline.</Callout>}
         {channel === 'file' && (
           <Callout tone="info">
-            Drop a tracking file in <code className="rounded bg-white px-1">/tracking</code>. <Tech>Get Shipments</Tech>
+            Drop a tracking file in <code className="rounded bg-white px-1">/tracking</code>. <ProtoNote><Tech>Get Shipments</Tech></ProtoNote>
             <pre className="mt-2 font-mono text-xs text-slate-600">PO Number,SKU,Qty,Carrier,Tracking Number,Ship Date</pre>
             <span className="text-xs text-slate-500"><AssumptionTag note="Flxpoint provides the exact tracking template per account.">Example layout</AssumptionTag></span>
           </Callout>

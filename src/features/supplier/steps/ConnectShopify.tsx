@@ -31,16 +31,19 @@ export function ConnectShopify() {
       event: event ? { who: viewer.name, text: event } : undefined,
     });
 
+  const stockAt = (id: LocationId) => SALTMARSH_CATALOG.reduce((a, v) => a + v.inventory[id], 0);
+  // pre-pick the location holding most of the stock; the supplier only changes it if it's wrong
+  const best = [...LOCATIONS].sort((a, b) => stockAt(b.id) - stockAt(a.id))[0]!;
+
   const install = () => {
     setInstalling(true);
     setTimeout(() => {
       setInstalling(false);
       setConsent(false);
-      patchShop({ storeUrl: url.trim(), installedAt: now, variantCount: SALTMARSH_CATALOG.length }, 'Connected the Shopify store (Flxpoint app installed)');
+      patchShop({ storeUrl: url.trim(), installedAt: now, variantCount: SALTMARSH_CATALOG.length, locationId: location ?? best.id }, 'Connected the Shopify store (Flxpoint app installed)');
     }, 1500);
   };
 
-  const stockAt = (id: LocationId) => SALTMARSH_CATALOG.reduce((a, v) => a + v.inventory[id], 0);
   const withStock = (id: LocationId) => SALTMARSH_CATALOG.filter((v) => v.inventory[id] > 0).length;
 
   return (
@@ -50,6 +53,7 @@ export function ConnectShopify() {
       onContinue={() => complete(`Chose the "${LOCATIONS.find((l) => l.id === location)?.name}" location for stock`)}
       continueDisabled={!installed || !location}
       continueHint={!installed ? 'Install the app first' : !location ? 'Pick a location' : undefined}
+      hideHandOff={!!theo}
     >
       <section className="space-y-3">
         <StepNumber n={1} title="Your store address" done={installed} />
@@ -81,10 +85,13 @@ export function ConnectShopify() {
           No keys to copy or email. The connection goes straight from Shopify to Flxpoint, and you can remove it anytime in Shopify → Apps.
         </SecurityNote>
         {!installed && (
-          <Callout tone="warn" title="Already connected Flxpoint for another retailer?">
-            Don't reinstall. It would disconnect them.{' '}
-            <button type="button" className="font-medium text-amber-800 underline" onClick={() => {}}>Use existing connection</button>
-          </Callout>
+          <details className="group text-sm text-slate-500">
+            <summary className="cursor-pointer list-none font-medium hover:text-slate-700">Already use Flxpoint with another retailer? <span className="text-slate-400 group-open:hidden">▸</span></summary>
+            <p className="mt-1.5 text-slate-600">
+              Don't install it again, that would disconnect the other retailer.{' '}
+              <button type="button" className="font-medium text-brand-700 underline" onClick={() => {}}>Use my existing connection</button>
+            </p>
+          </details>
         )}
       </section>
 
@@ -101,7 +108,10 @@ export function ConnectShopify() {
           onChange={(id) => patchShop({ locationId: id })}
         />
         {installed && location && (
-          <p className="flex items-center gap-1.5 text-sm text-emerald-700"><CheckCircle2 className="h-4 w-4" /> We found {SALTMARSH_CATALOG.length} products. Next we'll check that each one can sync.</p>
+          <p className="flex items-center gap-1.5 text-sm text-emerald-700">
+            <CheckCircle2 className="h-4 w-4" />
+            {location === best.id ? `We picked ${best.name}, where most of your stock is. ` : ''}Next we'll check that each product can sync.
+          </p>
         )}
       </section>
 

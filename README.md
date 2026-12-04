@@ -8,7 +8,7 @@ Everything runs in the browser. Integrations are mocked, but the sample files ar
 
 ## Demo in 2 minutes
 
-The dark **Demo controls** bar at the bottom is not part of the product. It switches who you are, resets the data, and moves the clock forward.
+The dark **Demo controls** bar at the bottom is not part of the product. It switches who you are, resets the data, and moves the clock forward. Its **prototype notes** checkbox shows the evaluator-facing annotations (Flxpoint job names, assumed field names, where an LLM would sit, demo shortcuts like "try a wrong password"). They are off by default so the supplier screens read like the real product.
 
 1. **Coastline (Dana)**: the supplier board. The "Who has the ball" column shows who has to act next. Bluefin has been idle 6 days, so click **Nudge**.
 2. **Saltmarsh (Jenna)**: a small candle brand on Shopify. Install the app (mocked), fix 3 missing SKUs, upload the emailed price list, answer the made-to-order and bundle questions, run a test order, then submit. The end screen shows the supplier's minutes in the flow.
@@ -113,7 +113,7 @@ Checked against Flxpoint's help center, EDI Help Center and API docs:
 - **Mixed owners on the board.** The board shows the owner of the step, not of each part of a mix.
 - **The API inventory endpoint path.** Described, not named, because it wasn't confirmed in the docs.
 - **Mobile polish and multi-language.** Desktop first; not needed to prove the concept.
-- **LLM calls.** Rule-based, marked where a model would sit.
+- **LLM calls.** Rule-based, marked where a model would sit (turn on prototype notes to see the markers).
 
 ## Run locally
 

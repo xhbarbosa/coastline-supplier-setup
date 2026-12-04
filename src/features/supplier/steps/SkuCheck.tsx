@@ -29,7 +29,7 @@ export function SkuCheck() {
       subtitle="Every product needs a SKU (your own product code) so stock and orders line up."
       onContinue={() => complete()}
       continueDisabled={!allReady && !flow.skipMissingSku}
-      continueHint={!allReady && !flow.skipMissingSku ? 'Fix or skip the 3 below' : undefined}
+      continueHint={!allReady && !flow.skipMissingSku ? 'Fix or skip the 3 above' : undefined}
     >
       {allReady ? (
         <Callout tone="success" title={`All ${total} ready`}>Every product has a SKU, so all of them can sync.</Callout>

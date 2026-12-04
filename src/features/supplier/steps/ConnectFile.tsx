@@ -3,6 +3,7 @@ import { Download, FileSpreadsheet, FolderInput, Plug, Server, Wand2 } from 'luc
 import {
   AssumptionTag, Button, Callout, Card, CopyField, Field, FileDrop, Input, RadioCards, SecurityNote, Select, Tabs, Tech, Textarea,
 } from '../../../components/ui';
+import { ProtoNote } from '../../../demo/protoNotes';
 import { RIDGELINE_SERVER, testFtp, type FtpTestResult } from '../../../data/ftpScenario';
 import { loadSample } from '../../../lib/csv/parse';
 import type { Connection, FtpConfig, Method } from '../../../store/types';
@@ -129,6 +130,7 @@ export function ConnectFile() {
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <Button onClick={() => runTest(ftp)} loading={testing}><Plug className="h-4 w-4" /> Test connection</Button>
+            <ProtoNote>
             {ftp.auth === 'password' && ftp.password !== RIDGELINE_SERVER.password ? (
               <button type="button" className="text-xs text-slate-400 underline hover:text-slate-600"
                 onClick={() => setFtp({ ...ftp, password: RIDGELINE_SERVER.password })}>
@@ -140,11 +142,11 @@ export function ConnectFile() {
                 Demo: try a wrong password
               </button>
             )}
+            </ProtoNote>
           </div>
           {result && !testing && (
             <Callout tone={result.ok ? 'success' : result.code === 'folder' || result.code === 'nofile' ? 'warn' : 'error'} title={result.ok ? 'Connected' : 'Not quite yet'}
-              action={result.fix ? <Button size="sm" variant="secondary" onClick={() => runTest({ ...ftp, ...result.fix!.patch })}><Wand2 className="h-3.5 w-3.5" /> {result.fix.label}</Button>
-                : result.ok && !src ? <Button size="sm" onClick={fetchFromServer}>Use this as the sample</Button> : undefined}>
+              action={result.fix ? <Button size="sm" variant="secondary" onClick={() => runTest({ ...ftp, ...result.fix!.patch })}><Wand2 className="h-3.5 w-3.5" /> {result.fix.label}</Button> : undefined}>
               {result.message}
             </Callout>
           )}
@@ -192,7 +194,7 @@ export function ConnectFile() {
         ) : (
           <>
             {where === 'ftp_theirs' && (
-              <Button variant="secondary" disabled={!result?.ok} onClick={fetchFromServer}>
+              <Button variant={result?.ok ? 'primary' : 'secondary'} disabled={!result?.ok} onClick={fetchFromServer}>
                 <Server className="h-4 w-4" /> Fetch from your server {!result?.ok && <Tech>(test the connection first)</Tech>}
               </Button>
             )}
@@ -217,7 +219,7 @@ export function ConnectFile() {
             Coastline needs at least {REQ_LABEL[supplier.requirements.minUpdateFrequency]} {freqOk ? '✓' : '. Please update more often.'}
           </span>
         </div>
-        <p className="text-xs text-slate-500">Flxpoint reads the newest file on this schedule. <Tech>Get Inventory [Primary] + [Secondary]</Tech></p>
+        <p className="text-xs text-slate-500">Flxpoint reads the newest file on this schedule. <ProtoNote><Tech>Get Inventory [Primary] + [Secondary]</Tech></ProtoNote></p>
       </section>
     </StepFrame>
   );

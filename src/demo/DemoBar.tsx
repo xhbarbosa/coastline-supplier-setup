@@ -5,6 +5,7 @@ import { useStore } from '../store/useStore';
 import { DAY, fmtClock } from '../lib/time';
 import { runAutoNudges } from '../lib/nudges';
 import { useToast } from '../components/ui';
+import { setProtoNotes, useProtoNotes } from './protoNotes';
 
 const VIEWS = [
   { value: '/coastline', label: 'Coastline (Dana)' },
@@ -20,6 +21,7 @@ export function DemoBar() {
   const loc = useLocation();
   const toast = useToast();
   const [confirming, setConfirming] = useState(false);
+  const notes = useProtoNotes();
   const current = VIEWS.find((v) => (v.value === '/coastline' ? loc.pathname.startsWith('/coastline') : loc.pathname.startsWith(v.value)))?.value ?? '';
 
   const tick = (n: number) => {
@@ -56,6 +58,11 @@ export function DemoBar() {
       ) : (
         <button onClick={() => setConfirming(true)} className="flex h-7 items-center gap-1 rounded border border-zinc-600 px-2 hover:bg-zinc-700"><RotateCcw className="h-3 w-3" /> Reset demo</button>
       )}
+      <span className="h-5 w-px bg-zinc-700" />
+      <label className="flex cursor-pointer items-center gap-1.5" title="Flxpoint job names, assumptions and where AI would sit in production">
+        <input type="checkbox" checked={notes} onChange={(e) => setProtoNotes(e.target.checked)} className="accent-yellow-400" />
+        prototype notes
+      </label>
       <span className="ml-auto text-zinc-400">🕘 {fmtClock(state.now)} ET</span>
     </div>
   );

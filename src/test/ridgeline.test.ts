@@ -98,8 +98,10 @@ describe('Ridgeline rules', () => {
 
 describe('Ridgeline SFTP mock', () => {
   const base = ridgeline.connection!.ftp!;
-  it('fails on the folder first, then the pattern, then connects', () => {
+  it('reports folder and pattern together, then each alone, then connects', () => {
     expect(testFtp(base).code).toBe('folder');
+    expect(testFtp(base).fix?.patch).toEqual({ folder: '/outbound/inventory', pattern: 'ridgeline_inventory_*.csv' });
+    expect(testFtp({ ...base, pattern: 'ridgeline_inventory_*.csv' }).fix?.patch).toEqual({ folder: '/outbound/inventory' });
     expect(testFtp({ ...base, folder: '/outbound/inventory' }).code).toBe('nofile');
     expect(testFtp({ ...base, folder: '/outbound/inventory', pattern: 'ridgeline_inventory_*.csv' }).ok).toBe(true);
     expect(testFtp({ ...base, password: 'nope' }).code).toBe('auth');

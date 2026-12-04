@@ -1,6 +1,7 @@
 import clsx from 'clsx';
 import { AlertTriangle, CheckCircle2, ChevronDown, Info, Lock, Sparkles, X } from 'lucide-react';
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import { useProtoNotes } from '../../demo/protoNotes';
 import { Tooltip } from './basics';
 
 // ---------- Callout ----------
@@ -48,8 +49,11 @@ export function SecurityNote({ children, why, className }: { children: ReactNode
 
 // ---------- AiBadge ----------
 export function AiBadge({ label = 'AI suggestion', className }: { label?: string; className?: string }) {
+  const notes = useProtoNotes();
   return (
-    <Tooltip text="Rule-based in this prototype. In production, a language model reads messy headers and notes.">
+    <Tooltip text={notes
+      ? 'Prototype note: rule-based here. In production, a language model reads messy headers and notes.'
+      : 'We filled this in from your data. Change it if it looks wrong.'}>
       <span className={clsx('inline-flex cursor-help items-center gap-1 rounded-full bg-violet-50 px-2 py-0.5 text-xs font-medium text-violet-700 ring-1 ring-inset ring-violet-200', className)}>
         <Sparkles className="h-3 w-3" /> {label}
       </span>
@@ -59,6 +63,7 @@ export function AiBadge({ label = 'AI suggestion', className }: { label?: string
 
 // ---------- AssumptionTag ----------
 export function AssumptionTag({ children, note }: { children: ReactNode; note?: string }) {
+  if (!useProtoNotes()) return <>{children}</>;
   return (
     <Tooltip text={note ?? 'Assumption: not confirmed in Flxpoint docs'}>
       <span className="cursor-help underline decoration-slate-400 decoration-dotted underline-offset-2">{children}</span>

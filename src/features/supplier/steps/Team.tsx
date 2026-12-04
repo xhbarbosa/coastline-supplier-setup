@@ -54,6 +54,7 @@ export function Team() {
       subtitle="Who handles what at your company? Anyone you add only gets the steps you send them."
       onContinue={save}
       continueDisabled={!valid}
+      continueHint={Object.values(rows).every((r) => r.mode === 'me') ? "All you? Just continue." : undefined}
       hideHandOff
     >
       <Card className="divide-y divide-slate-100">
@@ -77,9 +78,6 @@ export function Team() {
           </div>
         ))}
       </Card>
-      <button type="button" onClick={() => complete()} className="text-sm font-medium text-brand-700 hover:text-brand-800">
-        Skip, I'll do it all
-      </button>
     </StepFrame>
   );
 }

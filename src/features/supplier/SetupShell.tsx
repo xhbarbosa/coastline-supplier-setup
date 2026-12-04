@@ -1,4 +1,4 @@
-import { CheckCircle2, Cloud, Send, UserCheck } from 'lucide-react';
+import { CheckCircle2, Cloud, PartyPopper, Send, UserCheck } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { Avatar, Button, Callout } from '../../components/ui';
@@ -21,6 +21,8 @@ export function SetupShell() {
   const { state, dispatch } = useStore();
   const nav = useNavigate();
   const [handOffOpen, setHandOffOpen] = useState(false);
+  // the teammate who was sent one step finishes on a "done" screen, not on the next step
+  const [handOffDone, setHandOffDone] = useState<StepId>();
   const supplier = state.suppliers.find((s) => s.id === supplierId);
 
   const viewer: Party | undefined = useMemo(() => {
@@ -39,7 +41,7 @@ export function SetupShell() {
   }, [supplier?.id, step?.id, step?.status, dispatch]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // each step starts at the top of the page
-  useEffect(() => { window.scrollTo(0, 0); }, [stepId]);
+  useEffect(() => { window.scrollTo(0, 0); setHandOffDone(undefined); }, [stepId]);
 
   // SDD §5.4: measure real active time (tab visible + input in the last 60 s)
   const lastInput = useRef(Date.now());
@@ -69,12 +71,23 @@ export function SetupShell() {
   const activeMs = supplier.steps.reduce((a, s) => a + s.activeMs, 0);
   const minutesInFlow = supplier.minutesInFlow ?? Math.max(1, Math.ceil(activeMs / 60_000));
 
+  const meta = stepMeta(step.id, supplier.connection?.method);
+  const handedToOther = step.handOff && step.owner.email !== viewer.email;
+  const handedToMe = step.handOff && step.owner.email === viewer.email;
+  const delegator = supplier.primary.name.split(' ')[0];
+
   const ctx: SetupCtx = {
     supplier, step, viewer, now: state.now, dispatch, minutesInFlow,
     goTo,
     goBack: () => { const prev = steps[idx - 1]; if (prev) goTo(prev.id); },
     complete: (text) => {
       dispatch({ type: 'COMPLETE_STEP', id: supplier.id, stepId: step.id, who: viewer.name, text });
+      if (handedToMe) {
+        dispatch({ type: 'UPDATE_SUPPLIER', id: supplier.id, patch: {}, event: { who: viewer.name, text: `Finished "${meta.title}" and handed it back to ${delegator}` } });
+        setHandOffDone(step.id);
+        window.scrollTo(0, 0);
+        return;
+      }
       // the method step can change the visible list, so recompute from the method chosen
       const next = steps[idx + 1];
       if (next) goTo(next.id);
@@ -82,9 +95,6 @@ export function SetupShell() {
     openHandOff: () => setHandOffOpen(true),
   };
 
-  const meta = stepMeta(step.id, supplier.connection?.method);
-  const handedToOther = step.handOff && step.owner.email !== viewer.email;
-  const handedToMe = step.handOff && step.owner.email === viewer.email;
   const changeReq = supplier.changeRequest?.stepId === step.id && step.status === 'needs_changes' ? supplier.changeRequest : undefined;
 
   return (
@@ -134,7 +144,7 @@ export function SetupShell() {
                 </Button>
               </div>
             )}
-            {handedToMe && step.handOff && (
+            {handedToMe && step.handOff && handOffDone !== step.id && (
               <div className="mb-6 flex items-start gap-3 rounded-lg border border-brand-100 bg-brand-50 px-4 py-3 text-sm">
                 <Send className="mt-0.5 h-4 w-4 shrink-0 text-brand-700" />
                 <div className="text-slate-700">
@@ -143,10 +153,21 @@ export function SetupShell() {
                 </div>
               </div>
             )}
+            {handOffDone === step.id ? (
+              <div className="max-w-[640px] rounded-xl border border-emerald-200 bg-white p-8 text-center">
+                <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 text-emerald-600"><PartyPopper className="h-6 w-6" /></span>
+                <h1 className="mt-4 text-[22px] font-semibold text-slate-900">Thanks, {viewer.name.split(' ')[0]}. That's everything {delegator} needed from you.</h1>
+                <p className="mt-2 text-slate-600">We let {delegator} know that <b>{meta.title}</b> is done. They'll take the rest of the setup from here. You can close this page.</p>
+                <div className="mt-6 flex justify-center">
+                  <Button variant="secondary" onClick={() => setHandOffDone(undefined)}>Look over what I did</Button>
+                </div>
+              </div>
+            ) : (<>
             {step.status === 'done' && !submitted && step.id !== 'welcome' && (
               <p className="mb-4 inline-flex items-center gap-1.5 text-sm text-emerald-700"><CheckCircle2 className="h-4 w-4" /> Done. You can review or change it.</p>
             )}
             <StepScreen id={step.id} />
+            </>)}
           </main>
         </div>
       </div>

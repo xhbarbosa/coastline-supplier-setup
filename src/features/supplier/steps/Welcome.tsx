@@ -1,5 +1,6 @@
-import { ClipboardCheck, Package, Plug, Quote, Ruler, Truck } from 'lucide-react';
-import { Card } from '../../../components/ui';
+import { ArrowRight, ClipboardCheck, Clock, Package, Plug, Quote, Ruler, Truck } from 'lucide-react';
+import { Button, Card } from '../../../components/ui';
+import { minutesLeft } from '../../../store/selectors';
 import { DANA } from '../../../store/seed';
 import { useSetup } from '../SetupContext';
 import { StepFrame } from '../StepFrame';
@@ -25,9 +26,7 @@ export function Welcome() {
     <StepFrame
       title={<>Hi {first}, Coastline Living wants to sell your products.</>}
       subtitle="This setup connects your products, orders and tracking to Coastline, so there's no email back-and-forth afterwards."
-      continueLabel="Let's start"
-      onContinue={() => complete()}
-      hideHandOff
+      hideFooter
     >
       <Card className="relative p-5">
         <Quote className="absolute right-5 top-5 h-6 w-6 text-slate-200" />
@@ -35,30 +34,29 @@ export function Welcome() {
         <p className="mt-3 text-sm text-slate-500">{DANA.name}, {DANA.title} at Coastline Living</p>
       </Card>
 
+      {/* the first click of the journey sits above the fold */}
+      <div className="flex flex-wrap items-center gap-4">
+        <Button onClick={() => complete()} className="h-11 px-6 text-[15px]">Let's start <ArrowRight className="h-4 w-4" /></Button>
+        <span className="flex items-center gap-1.5 text-sm text-slate-600">
+          <Clock className="h-4 w-4 text-slate-400" /> About {minutesLeft(supplier)} minutes. You can stop anytime, we save as you go.
+        </span>
+      </div>
+
       <section>
         <h2 className="mb-3 font-semibold text-slate-900">What you'll do</h2>
-        <ol className="grid gap-3 md:grid-cols-2">
+        <ol className="space-y-3">
           {GROUPS.map(({ icon: Icon, title, text }, i) => (
-            <li key={title} className="flex gap-3 rounded-xl border border-slate-200 bg-white p-4">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-700"><Icon className="h-4 w-4" /></span>
-              <span>
-                <span className="block font-medium text-slate-900">{i + 1}. {title}</span>
-                <span className="text-sm text-slate-600">{text}</span>
-              </span>
+            <li key={title} className="flex items-center gap-3">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-50 text-brand-700"><Icon className="h-4 w-4" /></span>
+              <span className="text-sm text-slate-600"><span className="font-medium text-slate-900">{i + 1}. {title}</span> · {text}</span>
             </li>
           ))}
         </ol>
       </section>
 
-      <div className="grid gap-3 md:grid-cols-2">
-        <div className="rounded-xl bg-white p-4 text-sm text-slate-700 ring-1 ring-slate-200">
-          <p className="font-medium text-slate-900">Have handy</p>
-          <p className="mt-1">{HANDY[supplier.persona]}</p>
-        </div>
-        <div className="rounded-xl bg-white p-4 text-sm text-slate-700 ring-1 ring-slate-200">
-          <p className="font-medium text-slate-900">About 15 minutes</p>
-          <p className="mt-1">You can stop anytime, we save as you go.</p>
-        </div>
+      <div className="rounded-xl bg-white p-4 text-sm text-slate-700 ring-1 ring-slate-200">
+        <p className="font-medium text-slate-900">Have handy</p>
+        <p className="mt-1">{HANDY[supplier.persona]}</p>
       </div>
 
       <p className="text-xs text-slate-500">

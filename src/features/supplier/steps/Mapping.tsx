@@ -1,9 +1,10 @@
 import clsx from 'clsx';
-import { Check, FileWarning } from 'lucide-react';
+import { Check, ChevronDown, FileWarning } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import {
   AiBadge, AssumptionTag, Badge, Button, Callout, Card, ConfidenceDot, EmptyState, ProductPreviewCard, Select, Tech,
 } from '../../../components/ui';
+import { ProtoNote } from '../../../demo/protoNotes';
 import { AUTO_CONFIDENCE, FIELD, FLX_FIELDS } from '../../../data/flxFields';
 import { buildProducts } from '../../../lib/rules';
 import { mappingSummary } from '../../../lib/mapping/suggest';
@@ -34,6 +35,7 @@ export function Mapping() {
   const { supplier, viewer, dispatch, complete, goTo } = useSetup();
   const table = useMemo(() => feedTable(supplier), [supplier.fileSource]); // eslint-disable-line react-hooks/exhaustive-deps
   const [mapping, setMapping] = useState<FieldMapping[]>(supplier.mapping);
+  const [showAll, setShowAll] = useState(false);
 
   const preview = useMemo(() => (table ? buildProducts(table, mapping, supplier.requirements, supplier.issues) : []), [table, mapping, supplier.requirements, supplier.issues]);
 
@@ -53,6 +55,10 @@ export function Mapping() {
   const ordered = [...mapping].sort((a, b) => Number(a.confidence >= AUTO_CONFIDENCE) - Number(b.confidence >= AUTO_CONFIDENCE));
   const mapped = new Set(mapping.filter((m) => m.target !== 'ignore').map((m) => m.target));
   const missingRequired = supplier.requirements.requiredFields.filter((f) => !mapped.has(f));
+  // only the columns that need a human are shown by default; the confident ones fold away
+  const needsLook = (m: FieldMapping) => m.confidence < AUTO_CONFIDENCE || !m.confirmed;
+  const autoCount = mapping.filter((m) => !needsLook(m)).length;
+  const rows = showAll || missingRequired.length ? ordered : ordered.filter(needsLook);
 
   const setTarget = (column: string, target: FlxField | 'ignore') =>
     setMapping((ms) => ms.map((m) => (m.column === column ? { ...m, target, confirmed: true } : target !== 'ignore' && m.target === target ? { ...m, target: 'ignore' } : m)));
@@ -96,12 +102,12 @@ export function Mapping() {
             <tr>
               <th className="px-4 py-2.5 font-medium">Your column</th>
               <th className="px-3 py-2.5 font-medium">Sample values</th>
-              <th className="px-3 py-2.5 font-medium"><span className="flex items-center gap-2">Flxpoint field <AiBadge /></span></th>
+              <th className="px-3 py-2.5 font-medium"><span className="flex items-center gap-2">Goes to <AiBadge /></span></th>
               <th className="w-10 px-3 py-2.5"><span className="sr-only">Confidence</span></th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
-            {ordered.map((m) => {
+            {rows.map((m) => {
               const def = m.target !== 'ignore' ? FIELD[m.target] : undefined;
               const low = m.confidence < AUTO_CONFIDENCE;
               return (
@@ -125,7 +131,7 @@ export function Mapping() {
                     </div>
                     {def && (
                       <p className="mt-1 text-xs text-slate-400" title={def.help}>
-                        {def.assumption ? <AssumptionTag note={def.assumption}>{def.flx}</AssumptionTag> : def.flx} · <Tech>{def.job}</Tech>
+                        <ProtoNote>{def.assumption ? <AssumptionTag note={def.assumption}>{def.flx}</AssumptionTag> : def.flx} · <Tech>{def.job}</Tech></ProtoNote>
                         {low && def.help && <span className="block text-slate-500">{def.help}</span>}
                       </p>
                     )}
@@ -136,6 +142,12 @@ export function Mapping() {
             })}
           </tbody>
         </table>
+        {!missingRequired.length && autoCount > 0 && (
+          <button type="button" onClick={() => setShowAll((v) => !v)} className="flex w-full items-center justify-center gap-1.5 border-t border-slate-100 bg-slate-50 px-4 py-2.5 text-sm font-medium text-slate-600 hover:text-brand-700">
+            <ChevronDown className={clsx('h-4 w-4 transition-transform', showAll && 'rotate-180')} />
+            {showAll ? 'Hide the columns we matched automatically' : `Show the ${autoCount} columns we matched automatically`}
+          </button>
+        )}
       </Card>
     </StepFrame>
   );

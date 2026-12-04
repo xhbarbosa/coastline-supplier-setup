@@ -60,7 +60,7 @@ Judged on: UX of streamlined workflows, product thinking, and honesty about what
 - Any jargon gets a one-line explanation the first time it appears (MAP, SKU, SFTP, EDI).
 - Messages say **what happened, why it matters, and what we'll do**, plus a button. No blame ("Excel rounded off…", not "You sent invalid data").
 - Numbers are always specific ("3 need you", "14 of 16 matched").
-- Tag every place an LLM would sit with an `AI suggestion` badge. A hover tooltip says "Rule-based in this prototype. In production, a language model reads messy headers and notes."
+- Tag every place an LLM would sit with an `AI suggestion` badge. A hover tooltip says "Rule-based in this prototype. In production, a language model reads messy headers and notes." when the demo bar's **prototype notes** toggle is on (off by default, together with Flxpoint job names and assumed field names on supplier screens).
 - Security callouts use a 🔒 `SecurityNote` component (see §8.3).
 - Use only fictional companies and people (§6).
 
@@ -439,6 +439,7 @@ Generated from the catalog + notes:
   - View select: Coastline (Dana) · Saltmarsh (Jenna) · Ridgeline (Marcus) · Summit (Priya)
   - `+1 day`, `+2 days`
   - `Reset demo` (confirm dialog)
+  - `prototype notes` checkbox (off by default): shows job names, assumptions, LLM markers and demo shortcuts
   - Clock readout "Fri Dec 4, 9:00 AM"
 
   Never styled like product UI.

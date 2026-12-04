@@ -37,7 +37,7 @@ export function Issues() {
       subtitle={<>We checked every row of your file. <b className="text-slate-800">{summary}</b>.</>}
       onContinue={() => complete(`Resolved ${c.blocking} blocking issues and reviewed ${c.warnings} warnings`)}
       continueDisabled={unresolved > 0}
-      continueHint={unresolved ? `${unresolved} left that need you` : undefined}
+      continueHint={unresolved ? `${unresolved} to go` : undefined}
       aside={
         <div className="space-y-3">
           <p className="text-xs font-medium uppercase tracking-wide text-slate-400">Live preview · as Coastline sees it</p>
@@ -48,9 +48,18 @@ export function Issues() {
         </div>
       }
     >
-      {unresolved > 0 && (
-        <div className="sticky top-[64px] z-20 -mb-4 flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-sm font-medium text-red-800 shadow-sm">
-          <AlertOctagon className="h-4 w-4" /> {unresolved} left that need{unresolved === 1 ? 's' : ''} you before you can continue
+      {c.blocking > 0 && (
+        // neutral progress, not an alarm: the supplier is working through a short list
+        <div className="sticky top-[64px] z-20 -mb-4 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm shadow-sm">
+          <div className="flex items-center justify-between gap-3">
+            <span className="font-medium text-slate-800">
+              {unresolved ? <>{c.blocking - unresolved} of {c.blocking} decisions made</> : <span className="text-emerald-700">All {c.blocking} decisions made. You can continue.</span>}
+            </span>
+            {unresolved > 0 && <span className="text-slate-500">{unresolved} to go</span>}
+          </div>
+          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100">
+            <div className="h-full rounded-full bg-brand-600 transition-all" style={{ width: `${((c.blocking - unresolved) / c.blocking) * 100}%` }} />
+          </div>
         </div>
       )}
 

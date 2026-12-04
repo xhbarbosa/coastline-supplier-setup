@@ -1,6 +1,6 @@
 import clsx from 'clsx';
 import { useMemo, useState } from 'react';
-import { CheckCircle2, FileSpreadsheet, Percent, ScrollText } from 'lucide-react';
+import { CheckCircle2, ChevronDown, FileSpreadsheet, Percent, ScrollText } from 'lucide-react';
 import {
   AiBadge, Button, Callout, Card, ConfidenceDot, FileDrop, Input, RadioCards, Tech,
 } from '../../../components/ui';
@@ -70,7 +70,7 @@ export function Price() {
 
       <RadioCards<'list' | 'discount'>
         options={[
-          { value: 'list', icon: <FileSpreadsheet className="h-4 w-4" />, title: 'Upload my price list', subtitle: 'Any format. We match it to your Shopify products.' },
+          { value: 'list', icon: <FileSpreadsheet className="h-4 w-4" />, title: 'Upload my price list', subtitle: 'Your spreadsheet from Excel or Google Sheets. We match it to your Shopify products.' },
           { value: 'discount', icon: <Percent className="h-4 w-4" />, title: 'A discount off my retail price', subtitle: 'One percentage for everything.' },
         ]}
         value={flow.priceSource}
@@ -93,15 +93,21 @@ export function Price() {
 
       {flow.priceSource === 'list' && (
         <div className="space-y-4">
-          <div className="flex flex-wrap items-center gap-3">
-            <Button variant="secondary" onClick={() => loadSample(SAMPLE).then((t) => ingest(t, SAMPLE)).catch(() => setError('Could not load the sample.'))}>
-              <ScrollText className="h-4 w-4" /> Use the list you emailed Dana
-            </Button>
-            <span className="text-sm text-slate-400">or</span>
-          </div>
-          <FileDrop onFile={(f) => f.text().then((t) => ingest(t, f.name))} hint="CSV exported from Excel or Google Sheets. Title rows and notes are fine." />
+          {/* once a list is read, the uploader folds away so the result is what you see */}
+          {!result && (
+            <>
+              <div className="flex flex-wrap items-center gap-3">
+                <Button variant="secondary" onClick={() => loadSample(SAMPLE).then((t) => ingest(t, SAMPLE)).catch(() => setError('Could not load the sample.'))}>
+                  <ScrollText className="h-4 w-4" /> Use the list you emailed Dana
+                </Button>
+                <span className="text-sm text-slate-400">or</span>
+              </div>
+              <FileDrop onFile={(f) => f.text().then((t) => ingest(t, f.name))} hint="In Excel or Google Sheets: File → Download / Save as → CSV. Title rows and notes are fine." />
+            </>
+          )}
           {error && <Callout tone="error">{error}</Callout>}
-          {result && <MatchSummary r={result} fileName={fileName} acceptInherited={flow.acceptInherited} onInherit={(v) => setFlow({ acceptInherited: v })} priced={priced} />}
+          {result && <MatchSummary r={result} fileName={fileName} acceptInherited={flow.acceptInherited} onInherit={(v) => setFlow({ acceptInherited: v })} priced={priced}
+            onReplace={() => setFlow({ priceList: undefined })} />}
         </div>
       )}
     </StepFrame>
@@ -118,15 +124,19 @@ function PriceBox({ amount, label, text, muted, highlight }: { amount: string; l
   );
 }
 
-function MatchSummary({ r, fileName, acceptInherited, onInherit, priced }: {
-  r: PriceListResult; fileName?: string; acceptInherited: boolean; onInherit: (v: boolean) => void; priced: number;
+function MatchSummary({ r, fileName, acceptInherited, onInherit, priced, onReplace }: {
+  r: PriceListResult; fileName?: string; acceptInherited: boolean; onInherit: (v: boolean) => void; priced: number; onReplace: () => void;
 }) {
   const catalog = SALTMARSH_CATALOG;
   const inheritedCount = r.inherit.reduce((a, i) => a + i.variantKeys.length, 0);
-  const rows = useMemo(() => r.rows, [r]);
+  const [showAll, setShowAll] = useState(false);
+  // exact matches are folded away; only the lines worth a glance are listed by default
+  const unsure = useMemo(() => r.rows.filter((m) => m.confidence !== 'exact'), [r]);
+  const rows = showAll ? r.rows : unsure;
   return (
     <div className="space-y-4">
-      <Callout tone="success" title={`${r.matchedLines} of ${r.totalLines} lines matched → ${priced} of ${catalog.length} products priced`}>
+      <Callout tone="success" title={`${r.matchedLines} of ${r.totalLines} lines matched → ${priced} of ${catalog.length} products priced`}
+        action={<button type="button" onClick={onReplace} className="text-xs font-medium text-slate-500 underline hover:text-slate-800">Use a different file</button>}>
         <ul className="mt-1 space-y-0.5">
           {fileName && <li className="text-slate-500">{fileName}</li>}
           {r.skippedAbove > 0 && <li>Found your columns on row {r.headerRow} and skipped the title rows above.</li>}
@@ -157,7 +167,7 @@ function MatchSummary({ r, fileName, acceptInherited, onInherit, priced }: {
 
       <Card className="overflow-hidden">
         <div className="flex items-center justify-between border-b border-slate-200 px-4 py-2.5">
-          <p className="text-sm font-medium text-slate-800">How we matched your list</p>
+          <p className="text-sm font-medium text-slate-800">{showAll ? 'How we matched your list' : `Worth a quick look (${unsure.length})`}</p>
           <AiBadge />
         </div>
         <table className="w-full text-sm">
@@ -176,7 +186,7 @@ function MatchSummary({ r, fileName, acceptInherited, onInherit, priced }: {
                 <tr key={m.line.line}>
                   <td className="px-4 py-2">
                     <p className="text-slate-800">{m.line.product}</p>
-                    <p className="text-xs text-slate-400">{[m.line.scent, m.line.size].filter(Boolean).join(' · ') || '–'} <Tech>row {m.line.line}</Tech></p>
+                    <p className="text-xs text-slate-400">{[m.line.scent, m.line.size].filter(Boolean).join(' · ') || '–'} <Tech>row {m.line.line}</Tech>{m.confidence === 'family' && <span className="block text-amber-700">Same price for every variant. Right?</span>}</p>
                   </td>
                   <td className="px-3 py-2 text-slate-600">
                     {vs.length === 0 ? <span className="text-red-600">No match</span>
@@ -198,6 +208,10 @@ function MatchSummary({ r, fileName, acceptInherited, onInherit, priced }: {
             ))}
           </tbody>
         </table>
+        <button type="button" onClick={() => setShowAll((v) => !v)} className="flex w-full items-center justify-center gap-1.5 border-t border-slate-100 bg-slate-50 px-4 py-2.5 text-sm font-medium text-slate-600 hover:text-brand-700">
+          <ChevronDown className={clsx('h-4 w-4 transition-transform', showAll && 'rotate-180')} />
+          {showAll ? 'Show only the ones worth a look' : `Show all ${r.rows.length} lines (${r.rows.length - unsure.length} matched exactly)`}
+        </button>
         <p className="border-t border-slate-100 px-4 py-2 text-xs text-slate-500">
           {inheritedCount > 0 && !acceptInherited ? `${inheritedCount} products still need a price. ` : ''}
           The "In stock?" column is ignored: stock comes from Shopify.

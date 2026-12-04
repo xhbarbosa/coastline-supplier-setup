@@ -1,5 +1,6 @@
 import { CheckCircle2 } from 'lucide-react';
 import { Card, Tech } from '../../../components/ui';
+import { ProtoNote } from '../../../demo/protoNotes';
 import { isResolved } from '../../../lib/rules';
 import { feedTable } from '../feed';
 import { columnFor } from '../../../lib/mapping/suggest';
@@ -65,7 +66,7 @@ export function StockRules() {
         <Rule on={discOn} title="Discontinued → don't list" text={discOn ? 'Rows marked DISC or discontinued stay off Coastline.' : 'You said the discontinued item is still active, so it stays listed.'} />
         <Rule on title="Backorder with a date → show 0, keep the date" text={backorders.length ? backorders.map((p) => `${p.title}: 0 until ${p.restockDate}`).join(' · ') : 'None right now.'} />
         <Rule on title="Negative stock → 0" text="Nothing oversells." />
-        <Rule on title={`Your file updates ${FREQ[freq]}`} text={<>Coastline needs at least {FREQ[supplier.requirements.minUpdateFrequency]}. <Tech>Get Inventory [Secondary]</Tech></>} />
+        <Rule on title={`Your file updates ${FREQ[freq]}`} text={<>Coastline needs at least {FREQ[supplier.requirements.minUpdateFrequency]}. <ProtoNote><Tech>Get Inventory [Secondary]</Tech></ProtoNote></>} />
       </Card>
     </StepFrame>
   );
