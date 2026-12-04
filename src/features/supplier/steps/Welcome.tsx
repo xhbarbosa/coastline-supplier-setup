@@ -12,6 +12,12 @@ const GROUPS = [
   { icon: ClipboardCheck, title: 'Review', text: 'Check everything and send it to Coastline.' },
 ];
 
+const HANDY = {
+  small_brand: 'Your Shopify login (if you use Shopify) and your wholesale price list.',
+  mid_distributor: 'Your product file or server details. You can send any step to your IT person.',
+  large_distributor: 'Your EDI contact. We give them exact specs and a test file check.',
+} as const;
+
 export function Welcome() {
   const { supplier, viewer, complete } = useSetup();
   const first = viewer.name.split(' ')[0];
@@ -47,7 +53,7 @@ export function Welcome() {
       <div className="grid gap-3 md:grid-cols-2">
         <div className="rounded-xl bg-white p-4 text-sm text-slate-700 ring-1 ring-slate-200">
           <p className="font-medium text-slate-900">Have handy</p>
-          <p className="mt-1">Your Shopify login (if you use Shopify) and your wholesale price list.</p>
+          <p className="mt-1">{HANDY[supplier.persona]}</p>
         </div>
         <div className="rounded-xl bg-white p-4 text-sm text-slate-700 ring-1 ring-slate-200">
           <p className="font-medium text-slate-900">About 15 minutes</p>

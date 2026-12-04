@@ -5,6 +5,7 @@ import {
   AiBadge, Callout, Card, Checkbox, Field, Input, SecurityNote, Select, Textarea,
 } from '../../../components/ui';
 import type { Business, Policies, Shipping as Ship } from '../../../store/types';
+import { isFileMethod } from '../../../store/steps';
 import { useSetup } from '../SetupContext';
 import { StepFrame } from '../StepFrame';
 
@@ -37,7 +38,7 @@ export function Shipping() {
   const [biz, setBiz] = useState<Business>(supplier.business ?? { paymentTerms: 'net30' });
 
   // a file with its own MAP column keeps those values; the checkbox only records the rule
-  const fileMap = supplier.mapping.some((m) => m.target === 'map');
+  const fileMap = isFileMethod(supplier.connection?.method) || supplier.mapping.some((m) => m.target === 'map');
 
   const toggle = (xs: string[], x: string) => (xs.includes(x) ? xs.filter((y) => y !== x) : [...xs, x]);
   const anyRule = noBelow || noAmazon || (other && otherText.trim());

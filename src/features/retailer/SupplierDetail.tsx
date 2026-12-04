@@ -1,47 +1,271 @@
-import { ArrowLeft } from 'lucide-react';
+import clsx from 'clsx';
+import { AlertTriangle, ArrowLeft, CheckCircle2, Circle, ExternalLink, MessageSquareWarning, Rocket } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import { MethodLabel } from '../../components/domain/methodIcon';
-import { Avatar, Card, OwnerChip, StatusPill } from '../../components/ui';
-import { fmtDateTime } from '../../lib/time';
-import { ballWith } from '../../store/selectors';
-import { useSupplier } from '../../store/useStore';
+import {
+  Avatar, Button, Callout, Card, Field, Modal, OwnerChip, ProductPreviewCard, Select, StatusPill, Tech, Textarea, useToast,
+} from '../../components/ui';
+import { isResolved } from '../../lib/rules';
+import { productStats } from '../../lib/shopify/flow';
+import { fmtDate, fmtDateTime } from '../../lib/time';
+import { ballWith, visibleSteps } from '../../store/selectors';
+import { isPlaceholderMethod, stepMeta } from '../../store/steps';
+import type { StepId, Supplier } from '../../store/types';
+import { useStore, useSupplier } from '../../store/useStore';
+import { pickPreview } from '../supplier/steps/Review';
 
-/** Phase 4 adds connection summary, product preview, approve / request changes (SDD §8.4 R3). */
+const FREQ = { hourly: 'every hour', every4h: 'every 4 hours', daily: 'once a day' } as const;
+
 export function SupplierDetail() {
   const { id } = useParams();
   const { supplier: s } = useSupplier(id);
+  const { dispatch } = useStore();
+  const toast = useToast();
+  const [asking, setAsking] = useState(false);
   if (!s) return <Navigate to="/coastline" replace />;
+
   const ball = ballWith(s);
+  const submitted = s.stage === 'submitted';
+  const approve = () => {
+    dispatch({ type: 'APPROVE', id: s.id });
+    toast(`${s.name} is live. Products start syncing on the next scheduled run.`);
+  };
+
   return (
-    <div>
+    <div className="pb-10">
       <Link to="/coastline" className="mb-4 inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-800">
         <ArrowLeft className="h-4 w-4" /> Suppliers
       </Link>
-      <div className="mb-6 flex items-center gap-4">
-        <Avatar name={s.name} color={s.color} size={48} square />
-        <div>
-          <div className="flex items-center gap-3">
-            <h1 className="text-[24px] font-semibold text-slate-900">{s.name}</h1>
-            <StatusPill stage={s.stage} />
-          </div>
-          <div className="mt-1 flex items-center gap-4 text-sm text-slate-500">
-            <MethodLabel method={s.connection?.method} />
-            {ball && <span className="flex items-center gap-1.5">Ball with <OwnerChip party={ball} you={ball.kind === 'retailer'} /></span>}
-            {s.minutesInFlow != null && <span>Time in flow: {s.minutesInFlow} min</span>}
+
+      <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
+        <div className="flex items-center gap-4">
+          <Avatar name={s.name} color={s.color} size={48} square />
+          <div>
+            <div className="flex items-center gap-3">
+              <h1 className="text-[24px] font-semibold text-slate-900">{s.name}</h1>
+              <StatusPill stage={s.stage} />
+            </div>
+            <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-500">
+              <MethodLabel method={s.connection?.method} />
+              {ball && <span className="flex items-center gap-1.5">Ball with <OwnerChip party={ball} you={ball.kind === 'retailer'} /></span>}
+              {s.minutesInFlow != null && <span>Supplier time in flow: <b className="font-semibold text-slate-700">{s.minutesInFlow} min</b></span>}
+              {s.stage === 'live' && s.liveAt && <span className="text-emerald-700">Live since {fmtDate(s.liveAt)}</span>}
+            </div>
           </div>
         </div>
+        <div className="flex items-center gap-2">
+          <a href={`#/setup/${s.id}`} className="inline-flex items-center gap-1 rounded px-2 py-1 text-xs text-slate-400 hover:text-slate-700" title="Demo shortcut: see what the supplier sees">
+            <ExternalLink className="h-3.5 w-3.5" /> Open their setup (demo)
+          </a>
+          {submitted && (
+            <>
+              <Button variant="secondary" onClick={() => setAsking(true)}><MessageSquareWarning className="h-4 w-4" /> Request changes</Button>
+              <Button onClick={approve}><Rocket className="h-4 w-4" /> Approve &amp; go live</Button>
+            </>
+          )}
+        </div>
       </div>
-      <Card className="p-5">
-        <h2 className="mb-3 font-semibold text-slate-900">Timeline</h2>
-        <ol className="space-y-3">
-          {[...s.timeline].reverse().map((e, i) => (
-            <li key={i} className="flex gap-3 text-sm">
-              <span className="w-28 shrink-0 text-slate-400">{fmtDateTime(e.at)}</span>
-              <span><span className="font-medium text-slate-800">{e.who}</span> <span className="text-slate-600">{e.text}</span></span>
-            </li>
-          ))}
-        </ol>
-      </Card>
+
+      {submitted && (
+        <Callout tone="info" className="mb-5" title={`${s.primary.name.split(' ')[0]} sent this for review ${s.minutesInFlow != null ? `after ${s.minutesInFlow} minutes in the setup` : ''}.`}>
+          Check what's connected and the sample products. Approve to start syncing, or send back one step with a note.
+        </Callout>
+      )}
+      {s.stage === 'changes_requested' && s.changeRequest && (
+        <Callout tone="warn" className="mb-5" title={`You asked for a change on "${stepMeta(s.changeRequest.stepId, s.connection?.method).title}"`}>
+          "{s.changeRequest.message}" · {fmtDateTime(s.changeRequest.at)}. Only that step reopened; the rest stays done.
+        </Callout>
+      )}
+
+      <div className="grid gap-5 lg:grid-cols-[1fr_340px]">
+        <div className="space-y-5">
+          <Connected s={s} />
+          <ProductsSection s={s} />
+          <ShippingSection s={s} />
+          <Warnings s={s} />
+        </div>
+        <Card className="h-fit p-5">
+          <h2 className="mb-3 font-semibold text-slate-900">Timeline</h2>
+          <ol className="space-y-3">
+            {[...s.timeline].reverse().map((e, i) => (
+              <li key={i} className="border-l-2 border-slate-200 pl-3 text-sm">
+                <p className="text-xs text-slate-400">{fmtDateTime(e.at)}</p>
+                <p><span className="font-medium text-slate-800">{e.who}</span> <span className="text-slate-600">{e.text}</span></p>
+              </li>
+            ))}
+          </ol>
+        </Card>
+      </div>
+
+      {asking && <RequestChanges s={s} onClose={() => setAsking(false)} />}
     </div>
+  );
+}
+
+function Section({ title, children, aside }: { title: string; children: ReactNode; aside?: ReactNode }) {
+  return (
+    <Card className="p-5">
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <h2 className="font-semibold text-slate-900">{title}</h2>
+        {aside}
+      </div>
+      {children}
+    </Card>
+  );
+}
+
+/** One row per Flxpoint job, in plain words first (SDD §8.4 R3). */
+function Connected({ s }: { s: Supplier }) {
+  const m = s.connection?.method;
+  const c = s.connection;
+  const stepDone = (id: StepId) => s.steps.find((x) => x.id === id)?.status === 'done';
+  const freq = c?.inventoryFrequency ? FREQ[c.inventoryFrequency] : FREQ[s.requirements.minUpdateFrequency];
+  const testOk = c?.testOrder?.status === 'passed';
+
+  if (isPlaceholderMethod(m) || !m) {
+    return (
+      <Section title="What's connected">
+        <p className="text-sm text-slate-600">
+          {m ? `${s.name} chose to connect by ${m === 'api' ? 'API' : m === 'edi' ? 'EDI' : 'a mix of methods'}. Their team gets exact specs; jobs appear here once they test.` : 'Nothing yet. The supplier hasn\'t chosen how to connect.'}
+        </p>
+      </Section>
+    );
+  }
+
+  const source = m === 'shopify' ? `from ${c?.shopify?.storeUrl ?? 'their Shopify store'}`
+    : m === 'ftp_theirs' ? `from their SFTP${c?.ftp?.pattern ? ` (${c.ftp.pattern})` : ''}`
+      : m === 'ftp_hosted' ? 'from the Flxpoint-hosted folder' : 'from uploaded spreadsheets';
+  const ordersWay = c?.orders === 'shopify' ? 'into their Shopify admin' : c?.orders === 'email' ? `by email${c.ordersEmail ? ` to ${c.ordersEmail}` : ''}` : c?.orders === 'file' ? 'as a file in /orders' : 'not chosen yet';
+  const trackWay = c?.tracking === 'shopify' || c?.orders === 'shopify' ? 'from Shopify fulfillments' : c?.tracking === 'email' || c?.orders === 'email' ? 'from email replies' : c?.tracking === 'file' || c?.orders === 'file' ? 'from tracking files in /tracking' : 'not chosen yet';
+
+  const rows = [
+    { label: 'Products & stock', job: 'Get Inventory [Primary]', how: source, ok: stepDone('connect') },
+    { label: 'Price & stock updates', job: 'Get Inventory [Secondary]', how: freq, ok: stepDone('connect') },
+    { label: 'Orders out', job: 'Send Fulfillment Requests', how: ordersWay, ok: stepDone('orders') },
+    { label: 'Tracking back', job: 'Get Shipments', how: trackWay, ok: stepDone('orders') && testOk },
+  ];
+  return (
+    <Section title="What's connected" aside={testOk ? <span className="text-xs text-emerald-700">Test order passed {c?.testOrder?.at ? fmtDate(c.testOrder.at) : ''}</span> : undefined}>
+      <ul className="divide-y divide-slate-100">
+        {rows.map((r) => (
+          <li key={r.label} className="flex items-center gap-3 py-2.5 text-sm">
+            {r.ok ? <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" /> : <Circle className="h-4 w-4 shrink-0 text-slate-300" />}
+            <span className="w-44 shrink-0 font-medium text-slate-800">{r.label}</span>
+            <Tech className="w-52 shrink-0">{r.job}</Tech>
+            <span className={clsx('min-w-0 truncate', r.ok ? 'text-slate-600' : 'text-slate-400')}>{r.how}</span>
+          </li>
+        ))}
+      </ul>
+    </Section>
+  );
+}
+
+function ProductsSection({ s }: { s: Supplier }) {
+  if (!s.products.length && !s.seedSummary) return null;
+  const st = productStats(s.products);
+  const line = s.seedSummary
+    ? `${s.seedSummary.products} products`
+    : [`${st.total} products`, `${st.listed} listed`, st.madeToOrder && `${st.madeToOrder} made to order`, st.bundles && `${st.bundles} bundles`, st.excluded && `${st.excluded} left out`].filter(Boolean).join(' · ');
+  const preview = pickPreview(s.products);
+  return (
+    <Section title="How products will look on Coastline" aside={<span className="text-sm text-slate-500">{line}</span>}>
+      {preview.length ? (
+        <div className="grid gap-3 md:grid-cols-3">
+          {preview.map((p) => <ProductPreviewCard key={p.sku} p={p} compact />)}
+        </div>
+      ) : <p className="text-sm text-slate-500">No sample products yet.</p>}
+      {s.products.some((p) => p.excluded) && (
+        <p className="mt-3 text-xs text-slate-500">
+          Left out: {Object.entries(s.products.filter((p) => p.excluded).reduce<Record<string, number>>((acc, p) => ({ ...acc, [p.excluded!.reason]: (acc[p.excluded!.reason] ?? 0) + 1 }), {}))
+            .map(([r, n]) => `${n} · ${r.toLowerCase()}`).join(', ')}
+        </p>
+      )}
+    </Section>
+  );
+}
+
+function ShippingSection({ s }: { s: Supplier }) {
+  if (!s.shipping && !s.policies) return null;
+  const rules = [
+    s.policies?.minPrice === 'msrp' && (s.mapping.some((x) => x.target === 'map') ? 'MAP from their file' : 'MAP = suggested retail'),
+    s.policies?.blockedMarketplaces.length && `Not on ${s.policies.blockedMarketplaces.join(', ')}`,
+    s.policies?.otherRule,
+  ].filter(Boolean).join(' · ') || 'No selling rules';
+  const slow = s.shipping && s.shipping.handlingDays > s.requirements.maxHandlingDays;
+  return (
+    <Section title="Shipping & rules">
+      <dl className="space-y-1.5 text-sm">
+        {s.shipping && <Row label="Shipping">{s.shipping.carriers.join(', ')} · ships {s.shipping.shipDays.join(', ')} · <span className={slow ? 'font-medium text-amber-700' : ''}>{s.shipping.handlingDays}-day handling{slow ? ` (you asked for ${s.requirements.maxHandlingDays})` : ''}</span></Row>}
+        {s.shipping?.separateSkus.length ? <Row label="Own box">{s.shipping.separateSkus.join(', ')}</Row> : null}
+        <Row label="Selling rules">{rules}</Row>
+        {s.policies?.rawNote && <Row label="Their words">"{s.policies.rawNote}"</Row>}
+        {s.business && s.requirements.businessDocs && (
+          <Row label="Business">{[s.business.paymentTerms?.toUpperCase().replace('NET', 'Net '), s.business.w9Uploaded && 'W-9 on file', s.business.returnsPolicy && 'returns policy added'].filter(Boolean).join(' · ') || '–'}</Row>
+        )}
+      </dl>
+    </Section>
+  );
+}
+
+function Row({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex gap-3">
+      <dt className="w-28 shrink-0 text-slate-500">{label}</dt>
+      <dd className="text-slate-800">{children}</dd>
+    </div>
+  );
+}
+
+function Warnings({ s }: { s: Supplier }) {
+  const open = [
+    ...s.issues.filter((i) => i.severity === 'warning' && !isResolved(i)).map((i) => i.title),
+    ...(s.issues.length ? [] : s.seedSummary?.warnings ?? []),
+  ];
+  const blocking = s.issues.filter((i) => i.severity === 'blocking' && !isResolved(i)).length;
+  if (!open.length && !blocking) return null;
+  return (
+    <Section title="Open warnings" aside={<span className="text-xs text-slate-500">They don't stop going live</span>}>
+      {blocking > 0 && <Callout tone="error" className="mb-3" title={`${blocking} blocking issue${blocking > 1 ? 's' : ''} still open on their side`} />}
+      <ul className="space-y-1.5 text-sm">
+        {open.map((w) => (
+          <li key={w} className="flex items-start gap-2 text-slate-700"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" /> {w}</li>
+        ))}
+      </ul>
+    </Section>
+  );
+}
+
+function RequestChanges({ s, onClose }: { s: Supplier; onClose: () => void }) {
+  const { dispatch } = useStore();
+  const toast = useToast();
+  const steps = visibleSteps(s).filter((x) => !['welcome', 'team', 'method', 'review'].includes(x.id));
+  const [stepId, setStepId] = useState<StepId>(steps.find((x) => x.id === 'shipping')?.id ?? steps[0]!.id);
+  const [msg, setMsg] = useState('');
+  const owner = s.steps.find((x) => x.id === stepId)?.owner ?? s.primary;
+  const send = () => {
+    dispatch({ type: 'REQUEST_CHANGES', id: s.id, stepId, message: msg.trim() });
+    toast(`Sent to ${owner.name.split(' ')[0]}. Only "${stepMeta(stepId, s.connection?.method).title}" reopens.`);
+    onClose();
+  };
+  return (
+    <Modal
+      open onClose={onClose} title="Request changes" width={520}
+      footer={<><Button variant="ghost" onClick={onClose}>Cancel</Button><Button onClick={send} disabled={!msg.trim()}>Send to {owner.name.split(' ')[0]}</Button></>}
+    >
+      <div className="space-y-4">
+        <Field label="Which step?" hint="Only this step reopens. Everything else stays done.">
+          <Select value={stepId} onChange={(e) => setStepId(e.target.value as StepId)}>
+            {steps.map((x) => <option key={x.id} value={x.id}>{stepMeta(x.id, s.connection?.method).title}</option>)}
+          </Select>
+        </Field>
+        <Field label="What should change?">
+          <Textarea rows={4} value={msg} onChange={(e) => setMsg(e.target.value)} placeholder="e.g. We need orders shipped within 2 business days. Can you check your handling time?" />
+        </Field>
+        <p className="text-xs text-slate-500">
+          {owner.name} gets an email that opens this step, with your note on top.
+        </p>
+      </div>
+    </Modal>
   );
 }

@@ -24,7 +24,7 @@ export function Avatar({ name, color, size = 28, square, className }: { name: st
   );
 }
 
-const KIND_LABEL: Record<Party['kind'], string> = { supplier: 'supplier', teammate: 'teammate', retailer: 'Coastline' };
+const KIND_LABEL: Record<Party['kind'], string> = { supplier: 'Main contact', teammate: 'Teammate', retailer: 'Coastline' };
 
 export function OwnerChip({ party, you, className }: { party: Party; you?: boolean; className?: string }) {
   if (you) {

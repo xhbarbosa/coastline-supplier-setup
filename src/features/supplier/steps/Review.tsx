@@ -17,7 +17,12 @@ export function pickPreview(products: Product[]): Product[] {
   const a = listed.find((p) => p.quantity > 0 && !p.bundleOf?.length && !p.allowBackorders);
   const b = listed.find((p) => p.allowBackorders);
   const c = listed.find((p) => p.bundleOf?.length);
-  return [a, b, c].filter(Boolean) as Product[];
+  const picks = [...new Set([a, b, c].filter(Boolean) as Product[])];
+  for (const p of listed) {
+    if (picks.length >= 3) break;
+    if (!picks.includes(p)) picks.push(p);
+  }
+  return picks;
 }
 
 export function Review() {
@@ -88,9 +93,9 @@ export function Review() {
 
         {!placeholder && (
           <Summary title="Products & prices" step={m === 'shopify' ? 'price' : isFileMethod(m) ? 'mapping' : 'connect'} onEdit={goTo}>
-            <Line label="Products">{stats.total} products · {stats.listed} listed{stats.madeToOrder ? ` · ${stats.madeToOrder} made to order` : ''}{stats.bundles ? ` · ${stats.bundles} bundles` : ''}{stats.excluded ? ` · ${stats.excluded} left out` : ''}</Line>
+            <Line label="Products">{supplier.seedSummary ? `${supplier.seedSummary.products} products` : <>{stats.total} products · {stats.listed} listed{stats.madeToOrder ? ` · ${stats.madeToOrder} made to order` : ''}{stats.bundles ? ` · ${stats.bundles} bundles` : ''}{stats.excluded ? ` · ${stats.excluded} left out` : ''}</>}</Line>
             {supplier.priceList && <Line label="Your price">Wholesale from your price list ({supplier.priceList.matched} of {supplier.priceList.total} lines matched{supplier.priceList.inherited ? `, ${supplier.priceList.inherited} inherited` : ''})</Line>}
-            {isFileMethod(m) && <Line label="Columns">{supplier.mapping.filter((x) => x.target !== 'ignore').length} of {supplier.mapping.length} matched · {supplier.issues.filter((i) => i.severity === 'blocking').length} issues fixed by you, {supplier.issues.filter((i) => i.severity === 'auto').length} automatically</Line>}
+            {isFileMethod(m) && supplier.mapping.length > 0 && <Line label="Columns">{supplier.mapping.filter((x) => x.target !== 'ignore').length} of {supplier.mapping.length} matched · {supplier.issues.filter((i) => i.severity === 'blocking').length} issues fixed by you, {supplier.issues.filter((i) => i.severity === 'auto').length} automatically</Line>}
             {supplier.shopifyFlow?.priceSource === 'discount' && <Line label="Your price">{supplier.shopifyFlow.discountPct}% off your Shopify price</Line>}
           </Summary>
         )}
