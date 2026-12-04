@@ -2,7 +2,7 @@
 
 A working prototype of the onboarding app a retailer sends to its suppliers so they get connected to Flxpoint fast, with no email back-and-forth afterwards.
 
-**Live:** _link added after deploy_
+**Live:** https://coastline-supplier-setup.vercel.app
 
 Everything runs in the browser. Integrations are mocked, but the sample files are parsed and validated for real.
 
