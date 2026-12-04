@@ -2,6 +2,7 @@ import type { ShopifyFlow } from '../lib/shopify/flow';
 
 export type SupplierId = string;
 export type Method = 'shopify' | 'ftp_theirs' | 'ftp_hosted' | 'upload' | 'api' | 'edi' | 'mixed';
+export type MixedJob = 'inventory' | 'orders' | 'tracking';
 export type Channel = 'shopify' | 'email' | 'file' | 'api' | 'edi';
 export type PartyKind = 'supplier' | 'teammate' | 'retailer';
 export interface Person { name: string; email: string; title?: string }
@@ -50,7 +51,7 @@ export interface Connection {
   inventoryFrequency?: 'hourly' | 'every4h' | 'daily';
   orders?: Channel; tracking?: Channel; ordersEmail?: string;
   testOrder?: { status: 'idle' | 'running' | 'passed'; at?: number };
-  mixed?: { inventory: Channel; orders: Channel; tracking: Channel };
+  mixed?: { inventory: Channel; orders: Channel; tracking: Channel; owners?: Partial<Record<MixedJob, Party>>; sentAt?: number };
 }
 
 export interface FieldMapping { column: string; target: FlxField | 'ignore'; confidence: number; confirmed: boolean; sample: string[] }

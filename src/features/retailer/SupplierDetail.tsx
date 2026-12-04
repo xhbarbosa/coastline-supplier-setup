@@ -131,6 +131,17 @@ function Connected({ s }: { s: Supplier }) {
             : m === 'edi' && s.edi?.lastResult && s.edi.lastResult.status !== 'rejected'
               ? `${s.name} connects by EDI over SFTP. Next, their EDI team tests orders (850 → 855, 856, 810) with Flxpoint before going live.`
               : `${s.name} chose to connect by ${m === 'api' ? 'API' : m === 'edi' ? 'EDI' : 'a mix of methods'}. Their team gets exact specs; jobs appear here once they test.`}
+          {m === 'mixed' && c?.mixed && (
+            <span className="mt-3 block space-y-1.5">
+              {([['inventory', 'Products & stock'], ['orders', 'Orders'], ['tracking', 'Tracking']] as const).map(([k, label]) => (
+                <span key={k} className="flex items-center gap-3">
+                  <span className="w-36 font-medium text-slate-800">{label}</span>
+                  <span className="w-20 uppercase text-xs tracking-wide text-slate-500">{c.mixed![k]}</span>
+                  {c.mixed!.owners?.[k] && <OwnerChip party={c.mixed!.owners[k]!} />}
+                </span>
+              ))}
+            </span>
+          )}
           {m === 'edi' && s.edi?.lastResult && (
             <span className={clsx('mt-2 block font-medium', s.edi.lastResult.status === 'rejected' ? 'text-red-700' : 'text-emerald-700')}>
               Last 846 check: Flxpoint would import {s.edi.lastResult.importedItems} of {s.edi.lastResult.totalItems} items

@@ -5,7 +5,9 @@ import { isFileMethod, stepMeta } from '../../../store/steps';
 import type { StepId } from '../../../store/types';
 import { useSetup } from '../SetupContext';
 import { StepFrame } from '../StepFrame';
+import { ConnectApi } from './ConnectApi';
 import { ConnectEdi } from './ConnectEdi';
+import { ConnectMixed } from './ConnectMixed';
 import { ConnectFile } from './ConnectFile';
 import { ConnectShopify } from './ConnectShopify';
 import { Issues } from './Issues';
@@ -38,6 +40,8 @@ function Connect() {
   if (supplier.connection?.method === 'shopify') return <ConnectShopify />;
   if (isFileMethod(supplier.connection?.method)) return <ConnectFile />;
   if (supplier.connection?.method === 'edi') return <ConnectEdi />;
+  if (supplier.connection?.method === 'api') return <ConnectApi />;
+  if (supplier.connection?.method === 'mixed') return <ConnectMixed />;
   return <Placeholder />;
 }
 

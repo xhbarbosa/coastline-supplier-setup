@@ -83,6 +83,13 @@ export function Review() {
       <div className="space-y-3">
         <Summary title="Connect" step="connect" onEdit={goTo}>
           <Line label="How">{m ? METHOD_LABEL[m] : '–'}</Line>
+          {m === 'mixed' && conn?.mixed && (
+            <Line label="Parts">
+              {([['inventory', 'Products & stock'], ['orders', 'Orders'], ['tracking', 'Tracking']] as const)
+                .map(([k, label]) => `${label} by ${conn.mixed![k] === 'api' || conn.mixed![k] === 'edi' ? conn.mixed![k].toUpperCase() : conn.mixed![k]}${conn.mixed!.owners?.[k] && conn.mixed!.owners[k]!.email !== supplier.primary.email ? ` (${conn.mixed!.owners[k]!.name.split(' ')[0]})` : ''}`)
+                .join(' · ')}
+            </Line>
+          )}
           {conn?.shopify && <Line label="Store">{conn.shopify.storeUrl}{loc ? ` · stock from ${loc}` : ''}</Line>}
           {m === 'ftp_theirs' && conn?.ftp && <Line label="Server">{conn.ftp.host}{conn.ftp.folder} · {conn.ftp.pattern}{conn.ftp.lastTest?.ok ? ' · test passed' : ''}</Line>}
           {m === 'ftp_hosted' && <Line label="Folder">Flxpoint-hosted SFTP folder</Line>}
