@@ -38,6 +38,9 @@ export function SetupShell() {
     if (supplier && step && step.status === 'todo') dispatch({ type: 'START_STEP', id: supplier.id, stepId: step.id });
   }, [supplier?.id, step?.id, step?.status, dispatch]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // each step starts at the top of the page
+  useEffect(() => { window.scrollTo(0, 0); }, [stepId]);
+
   // SDD §5.4: measure real active time (tab visible + input in the last 60 s)
   const lastInput = useRef(Date.now());
   useEffect(() => {

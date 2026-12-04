@@ -1,0 +1,77 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { SALTMARSH_CATALOG, effectiveSku } from '../data/saltmarshShopify';
+import { parseCsv } from '../lib/csv/parse';
+import { detectHeaderRow } from '../lib/csv/headerDetect';
+import { allPrices, matchPriceList } from '../lib/pricelist/matchShopify';
+import { bundleAvailability, catalogQuestions, deriveShopifyProducts } from '../lib/shopify/flow';
+import { makeSeed } from '../store/seed';
+
+const csv = readFileSync(new URL('../../sample-files/saltmarsh-candle-co_price-list_emailed.csv', import.meta.url), 'utf8');
+
+function saltmarshWithPriceList() {
+  const s = makeSeed().suppliers.find((x) => x.id === 'saltmarsh')!;
+  const priceList = matchPriceList(csv, SALTMARSH_CATALOG);
+  return { ...s, connection: { method: 'shopify' as const, shopify: { storeUrl: 'x.myshopify.com', locationId: 'studio' } }, shopifyFlow: { priceSource: 'list' as const, priceList } };
+}
+
+describe('Saltmarsh price list', () => {
+  it('finds the header on row 5', () => {
+    expect(detectHeaderRow(parseCsv(csv)) + 1).toBe(5);
+    expect(matchPriceList(csv, SALTMARSH_CATALOG).headerRow).toBe(5);
+  });
+
+  it('matches 16 of 16 lines and prices all 31 variants with inheritance', () => {
+    const r = matchPriceList(csv, SALTMARSH_CATALOG);
+    expect(r.totalLines).toBe(16);
+    expect(r.matchedLines).toBe(16);
+    expect(Object.keys(r.prices)).toHaveLength(27);
+    expect(r.inherit).toHaveLength(1);
+    expect(r.inherit[0]!.variantKeys).toHaveLength(4);
+    expect(r.inherit[0]!.wholesale).toBe(14);
+    expect(Object.keys(allPrices(r, true))).toHaveLength(31);
+  });
+
+  it('detects the selling-rules footer', () => {
+    const r = matchPriceList(csv, SALTMARSH_CATALOG);
+    expect(r.policy).toMatchObject({ minPrice: 'msrp', blockedMarketplaces: ['Amazon'] });
+    expect(r.wholesaleBelowRetail).toBe(true);
+    expect(r.retailEqualsShopify).toBe(true);
+  });
+});
+
+describe('Saltmarsh Shopify catalog', () => {
+  it('has 31 variants, 3 without SKU', () => {
+    expect(SALTMARSH_CATALOG).toHaveLength(31);
+    expect(SALTMARSH_CATALOG.filter((v) => !effectiveSku(v, false))).toHaveLength(3);
+    expect(SALTMARSH_CATALOG.filter((v) => !effectiveSku(v, true))).toHaveLength(0);
+  });
+
+  it('asks about 14 made-to-order items, 6 bundles, 8 personalized and 1 back-in-stock', () => {
+    const q = catalogQuestions(saltmarshWithPriceList());
+    expect(q.madeToOrder).toHaveLength(14);
+    expect(q.bundles).toHaveLength(6);
+    expect(q.personalized).toHaveLength(8);
+    expect(q.backIn.map((v) => v.sku)).toEqual(['SMC-JAR-FC-16']);
+    expect(q.leadHint).toEqual({ min: 5, max: 7 });
+  });
+
+  it('guesses bundle components and availability', () => {
+    const q = catalogQuestions(saltmarshWithPriceList());
+    const avail = (key: string) => bundleAvailability(q.bundleParts[key]!, q.catalog, 'studio');
+    expect(q.bundleParts['gs3-cls']).toEqual([{ key: 'tin-ssd', qty: 1 }, { key: 'tin-fc', qty: 1 }, { key: 'tin-mg', qty: 1 }]);
+    expect(q.bundleParts['gs2-mg']).toEqual([{ key: 'jar-mg-08', qty: 2 }]);
+    expect(avail('gs3-cls')).toBe(8);
+    expect(avail('gs3-ssd')).toBe(20);
+    expect(avail('gs2-cls')).toBe(6);
+  });
+
+  it('builds products: wholesale as cost, 8 custom labels left out by default', () => {
+    const products = deriveShopifyProducts(saltmarshWithPriceList());
+    const jar = products.find((p) => p.sku === 'SMC-JAR-SSD-08')!;
+    expect(jar.cost).toBe(11);
+    expect(jar.msrp).toBe(24);
+    expect(products.filter((p) => p.excluded?.reason.includes('label'))).toHaveLength(8);
+    expect(products.filter((p) => p.allowBackorders)).toHaveLength(14);
+  });
+});

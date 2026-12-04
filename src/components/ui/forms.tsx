@@ -63,7 +63,7 @@ export function Toggle({ checked, onChange, label, className }: { checked: boole
 
 export function Checkbox({ checked, onChange, label, className, disabled }: { checked: boolean; onChange: (v: boolean) => void; label?: ReactNode; className?: string; disabled?: boolean }) {
   return (
-    <label className={clsx('inline-flex items-start gap-2.5', disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer', className)}>
+    <label className={clsx('flex items-start gap-2.5', disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer', className)}>
       <input type="checkbox" className="sr-only" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
       <span className={clsx('mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border transition-colors', checked ? 'border-brand-600 bg-brand-600 text-white' : 'border-slate-300 bg-white')}>
         {checked && <Check className="h-3 w-3" strokeWidth={3} />}

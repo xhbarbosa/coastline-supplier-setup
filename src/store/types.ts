@@ -1,3 +1,5 @@
+import type { ShopifyFlow } from '../lib/shopify/flow';
+
 export type SupplierId = string;
 export type Method = 'shopify' | 'ftp_theirs' | 'ftp_hosted' | 'upload' | 'api' | 'edi' | 'mixed';
 export type Channel = 'shopify' | 'email' | 'file' | 'api' | 'edi';
@@ -112,6 +114,8 @@ export interface Supplier {
   seedSummary?: { products: number; warnings: string[] };
   /** people the supplier side already knows (e.g. Theo, Marcus), offered in hand-off */
   teammates: Party[];
+  /** Shopify path working state (price source, answers to catalog questions) */
+  shopifyFlow?: Partial<ShopifyFlow>;
 }
 
 export interface AppState {

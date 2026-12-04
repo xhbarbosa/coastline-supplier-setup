@@ -5,6 +5,16 @@ import { stepMeta } from '../../../store/steps';
 import type { StepId } from '../../../store/types';
 import { useSetup } from '../SetupContext';
 import { StepFrame } from '../StepFrame';
+import { ConnectShopify } from './ConnectShopify';
+import { Method } from './Method';
+import { Orders } from './Orders';
+import { Price } from './Price';
+import { Questions } from './Questions';
+import { Review } from './Review';
+import { Shipping } from './Shipping';
+import { SkuCheck } from './SkuCheck';
+import { Team } from './Team';
+import { Welcome } from './Welcome';
 
 function Placeholder() {
   const { step, supplier } = useSetup();
@@ -18,10 +28,27 @@ function Placeholder() {
   );
 }
 
+function Connect() {
+  const { supplier } = useSetup();
+  if (supplier.connection?.method === 'shopify') return <ConnectShopify />;
+  return <Placeholder />;
+}
+
 /** Step id → screen. Later phases replace placeholders with real screens. */
-export const STEP_SCREENS: Partial<Record<StepId, ComponentType>> = {};
+export const STEP_SCREENS: Partial<Record<StepId, ComponentType>> = {
+  welcome: Welcome,
+  team: Team,
+  method: Method,
+  connect: Connect,
+  skuCheck: SkuCheck,
+  price: Price,
+  questions: Questions,
+  orders: Orders,
+  shipping: Shipping,
+  review: Review,
+};
 
 export function StepScreen({ id }: { id: StepId }) {
   const C = STEP_SCREENS[id] ?? Placeholder;
-  return <C />;
+  return <C key={id} />;
 }

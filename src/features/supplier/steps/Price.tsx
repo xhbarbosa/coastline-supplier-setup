@@ -1,0 +1,208 @@
+import clsx from 'clsx';
+import { useMemo, useState } from 'react';
+import { CheckCircle2, FileSpreadsheet, Percent, ScrollText } from 'lucide-react';
+import {
+  AiBadge, Button, Callout, Card, ConfidenceDot, FileDrop, Input, RadioCards, Tech,
+} from '../../../components/ui';
+import { SALTMARSH_CATALOG, variantLabel } from '../../../data/saltmarshShopify';
+import { loadSample } from '../../../lib/csv/parse';
+import { fmtMoney } from '../../../lib/csv/normalize';
+import { allPrices, matchPriceList, type PriceListResult } from '../../../lib/pricelist/matchShopify';
+import { deriveShopifyProducts, flowOf } from '../../../lib/shopify/flow';
+import { useSetup } from '../SetupContext';
+import { StepFrame } from '../StepFrame';
+
+const SAMPLE = 'saltmarsh-candle-co_price-list_emailed.csv';
+
+export function Price() {
+  const { supplier, viewer, dispatch, complete } = useSetup();
+  const flow = flowOf(supplier);
+  const [error, setError] = useState<string>();
+  const [fileName, setFileName] = useState<string | undefined>(flow.priceList ? SAMPLE : undefined);
+  const result = flow.priceList;
+  const catalog = SALTMARSH_CATALOG;
+  const jar = catalog.find((v) => v.key === 'jar-ssd-08')!;
+
+  const setFlow = (p: Partial<typeof flow>, text?: string) =>
+    dispatch({ type: 'UPDATE_SUPPLIER', id: supplier.id, patch: (s) => ({ shopifyFlow: { ...s.shopifyFlow, ...p } }), event: text ? { who: viewer.name, text } : undefined });
+
+  const ingest = (text: string, name: string) => {
+    try {
+      const r = matchPriceList(text, catalog);
+      if (!r.totalLines) throw new Error('empty');
+      setError(undefined);
+      setFileName(name);
+      setFlow({ priceSource: 'list', priceList: r, acceptInherited: true }, `Uploaded the price list (${r.matchedLines} of ${r.totalLines} lines matched)`);
+    } catch {
+      setError("We couldn't read prices from that file. Is it a CSV with product names and a wholesale column?");
+    }
+  };
+
+  const priced = result ? Object.keys(allPrices(result, flow.acceptInherited)).length : 0;
+  const ready = flow.priceSource === 'discount' ? flow.discountPct > 0 && flow.discountPct < 100
+    : !!result && result.matchedLines > 0;
+
+  const finish = () => {
+    const products = deriveShopifyProducts({ ...supplier, shopifyFlow: flow });
+    const pl = result ? { matched: result.matchedLines, total: result.totalLines, inherited: flow.acceptInherited ? result.inherit.reduce((a, i) => a + i.variantKeys.length, 0) : 0 } : undefined;
+    const policies = result?.policy && !supplier.policies ? { ...result.policy } : supplier.policies;
+    dispatch({ type: 'UPDATE_SUPPLIER', id: supplier.id, patch: { products, priceList: pl, policies } });
+    complete(flow.priceSource === 'discount' ? `Set Coastline's price as ${flow.discountPct}% off retail` : `Confirmed wholesale prices for ${priced} products`);
+  };
+
+  return (
+    <StepFrame
+      title="Your price to Coastline"
+      subtitle="Shopify knows what shoppers pay. We need what Coastline pays you."
+      onContinue={finish}
+      continueDisabled={!ready}
+      continueHint={!ready ? 'Upload your list or set a discount' : undefined}
+    >
+      <Card className="p-5">
+        <h2 className="font-semibold text-slate-900">Three prices, one question</h2>
+        <div className="mt-3 grid gap-3 md:grid-cols-3">
+          <PriceBox amount={fmtMoney(jar.price).replace('.00', '')} label="Shopify price" text="What shoppers pay you (retail)" />
+          <PriceBox amount={fmtMoney(jar.costPerItem).replace('.00', '')} label="Shopify 'cost per item'" text="What it costs you to make. We never share this." muted />
+          <PriceBox amount="?" label="Your wholesale price" text="What Coastline pays you. This is what we need." highlight />
+        </div>
+        <p className="mt-3 text-xs text-slate-500">Example: {variantLabel(jar)}.</p>
+      </Card>
+
+      <RadioCards<'list' | 'discount'>
+        options={[
+          { value: 'list', icon: <FileSpreadsheet className="h-4 w-4" />, title: 'Upload my price list', subtitle: 'Any format. We match it to your Shopify products.' },
+          { value: 'discount', icon: <Percent className="h-4 w-4" />, title: 'A discount off my retail price', subtitle: 'One percentage for everything.' },
+        ]}
+        value={flow.priceSource}
+        onChange={(v) => setFlow({ priceSource: v })}
+      />
+
+      {flow.priceSource === 'discount' && (
+        <Card className="space-y-3 p-5">
+          <div className="flex items-center gap-3">
+            <span className="text-sm text-slate-700">Coastline pays</span>
+            <Input type="number" min={1} max={90} className="w-24" value={flow.discountPct}
+              onChange={(e) => setFlow({ discountPct: Math.max(0, Math.min(95, Number(e.target.value) || 0)) })} />
+            <span className="text-sm text-slate-700">% off my Shopify price</span>
+          </div>
+          <p className="text-sm text-slate-600">
+            Preview: {variantLabel(jar)}: <b>{fmtMoney(jar.price)}</b> → <b className="text-brand-700">{fmtMoney(jar.price * (1 - flow.discountPct / 100))}</b>
+          </p>
+        </Card>
+      )}
+
+      {flow.priceSource === 'list' && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center gap-3">
+            <Button variant="secondary" onClick={() => loadSample(SAMPLE).then((t) => ingest(t, SAMPLE)).catch(() => setError('Could not load the sample.'))}>
+              <ScrollText className="h-4 w-4" /> Use the list you emailed Dana
+            </Button>
+            <span className="text-sm text-slate-400">or</span>
+          </div>
+          <FileDrop onFile={(f) => f.text().then((t) => ingest(t, f.name))} hint="CSV exported from Excel or Google Sheets. Title rows and notes are fine." />
+          {error && <Callout tone="error">{error}</Callout>}
+          {result && <MatchSummary r={result} fileName={fileName} acceptInherited={flow.acceptInherited} onInherit={(v) => setFlow({ acceptInherited: v })} priced={priced} />}
+        </div>
+      )}
+    </StepFrame>
+  );
+}
+
+function PriceBox({ amount, label, text, muted, highlight }: { amount: string; label: string; text: string; muted?: boolean; highlight?: boolean }) {
+  return (
+    <div className={clsx('rounded-lg p-3', highlight ? 'bg-brand-50 ring-2 ring-brand-600' : 'bg-slate-50')}>
+      <p className={clsx('text-2xl font-semibold', highlight ? 'text-brand-700' : muted ? 'text-slate-400' : 'text-slate-900')}>{amount}</p>
+      <p className="mt-1 text-sm font-medium text-slate-800">{label}</p>
+      <p className="text-xs text-slate-500">{text}</p>
+    </div>
+  );
+}
+
+function MatchSummary({ r, fileName, acceptInherited, onInherit, priced }: {
+  r: PriceListResult; fileName?: string; acceptInherited: boolean; onInherit: (v: boolean) => void; priced: number;
+}) {
+  const catalog = SALTMARSH_CATALOG;
+  const inheritedCount = r.inherit.reduce((a, i) => a + i.variantKeys.length, 0);
+  const rows = useMemo(() => r.rows, [r]);
+  return (
+    <div className="space-y-4">
+      <Callout tone="success" title={`${r.matchedLines} of ${r.totalLines} lines matched → ${priced} of ${catalog.length} products priced`}>
+        <ul className="mt-1 space-y-0.5">
+          {fileName && <li className="text-slate-500">{fileName}</li>}
+          {r.skippedAbove > 0 && <li>Found your columns on row {r.headerRow} and skipped the title rows above.</li>}
+          {r.notes.length > 0 && <li>Found {r.notes.length} note{r.notes.length > 1 ? 's' : ''} at the bottom{r.policy ? ', including a selling rule. We filled it in for the shipping step.' : '.'}</li>}
+          {r.wholesaleBelowRetail && <li>Wholesale is below suggested retail on every line ✓</li>}
+          {r.retailEqualsShopify && <li>Your Shopify prices are retail, so Wholesale is your price to Coastline.</li>}
+        </ul>
+      </Callout>
+
+      {r.inherit.map((inh) => (
+        <Card key={inh.product} className="flex flex-wrap items-center gap-3 p-4">
+          <div className="flex-1 text-sm">
+            <p className="font-medium text-slate-900">
+              {inh.variantKeys.length} {inh.product.toLowerCase()} scents aren't on your list. Use {fmtMoney(inh.wholesale).replace('.00', '')} like the others?
+            </p>
+            <p className="text-xs text-slate-500">{inh.variantKeys.map((k) => catalog.find((v) => v.key === k)?.options.Scent).join(', ')}</p>
+          </div>
+          {acceptInherited ? (
+            <span className="flex items-center gap-2 text-sm text-emerald-700">
+              <CheckCircle2 className="h-4 w-4" /> Yes, {fmtMoney(inh.wholesale)}
+              <button className="text-xs text-slate-500 underline" onClick={() => onInherit(false)}>Undo</button>
+            </span>
+          ) : (
+            <Button size="sm" onClick={() => onInherit(true)}>Yes</Button>
+          )}
+        </Card>
+      ))}
+
+      <Card className="overflow-hidden">
+        <div className="flex items-center justify-between border-b border-slate-200 px-4 py-2.5">
+          <p className="text-sm font-medium text-slate-800">How we matched your list</p>
+          <AiBadge />
+        </div>
+        <table className="w-full text-sm">
+          <thead className="bg-slate-50 text-left text-xs text-slate-500">
+            <tr>
+              <th className="px-4 py-2 font-medium">Your price list</th>
+              <th className="px-3 py-2 font-medium">Shopify products</th>
+              <th className="px-3 py-2 text-right font-medium">Wholesale</th>
+              <th className="px-4 py-2 font-medium"><span className="sr-only">Match</span></th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {rows.map((m) => {
+              const vs = m.variantKeys.map((k) => catalog.find((v) => v.key === k)!);
+              return (
+                <tr key={m.line.line}>
+                  <td className="px-4 py-2">
+                    <p className="text-slate-800">{m.line.product}</p>
+                    <p className="text-xs text-slate-400">{[m.line.scent, m.line.size].filter(Boolean).join(' · ') || '–'} <Tech>row {m.line.line}</Tech></p>
+                  </td>
+                  <td className="px-3 py-2 text-slate-600">
+                    {vs.length === 0 ? <span className="text-red-600">No match</span>
+                      : vs.length === 1 ? <span className="font-mono text-xs">{vs[0]!.sku ?? '(no SKU yet)'}</span>
+                        : <span>{vs.length} variants <span className="text-xs text-slate-400">({m.line.scent || 'all'})</span></span>}
+                  </td>
+                  <td className="px-3 py-2 text-right font-medium text-slate-800">{fmtMoney(m.line.wholesale)}</td>
+                  <td className="px-4 py-2"><ConfidenceDot value={m.confidence === 'exact' ? 0.95 : m.confidence === 'family' ? 0.7 : 0.3} /></td>
+                </tr>
+              );
+            })}
+            {acceptInherited && r.inherit.map((inh) => (
+              <tr key={`inh-${inh.product}`} className="bg-amber-50/40">
+                <td className="px-4 py-2 text-slate-500">(same as {inh.product})</td>
+                <td className="px-3 py-2 text-slate-600">{inh.variantKeys.length} more scents</td>
+                <td className="px-3 py-2 text-right font-medium text-slate-800">{fmtMoney(inh.wholesale)}</td>
+                <td className="px-4 py-2"><ConfidenceDot value={0.7} /></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p className="border-t border-slate-100 px-4 py-2 text-xs text-slate-500">
+          {inheritedCount > 0 && !acceptInherited ? `${inheritedCount} products still need a price. ` : ''}
+          The "In stock?" column is ignored: stock comes from Shopify.
+        </p>
+      </Card>
+    </div>
+  );
+}
