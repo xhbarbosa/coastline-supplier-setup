@@ -1,0 +1,127 @@
+# Coastline Living Supplier Setup · Powered by Flxpoint
+
+A working prototype of the onboarding app a retailer sends to its suppliers so they get connected to Flxpoint fast, with no email back-and-forth afterwards.
+
+**Live:** _link added after deploy_
+
+Everything runs in the browser. Integrations are mocked, but the sample files are parsed and validated for real.
+
+## Demo in 2 minutes
+
+The dark **Demo controls** bar at the bottom is not part of the product. It switches who you are, resets the data, and moves the clock forward.
+
+1. **Coastline (Dana)**: the supplier board. The "Who has the ball" column shows who has to act next. Bluefin has been idle 6 days, so click **Nudge**.
+2. **Saltmarsh (Jenna)**: a small candle brand on Shopify. Install the app (mocked), fix 3 missing SKUs, upload the emailed price list, answer the made-to-order and bundle questions, run a test order, then submit. The end screen shows the supplier's minutes in the flow.
+3. **Back on Coastline**: open Saltmarsh and click **Approve & go live**, or **Request changes** to reopen a single step.
+4. **Ridgeline (Marcus)**: a distributor's IT person on SFTP. Test the connection (it fails, then gets a one-click fix), load the sample file, check 2 column matches, and resolve the issues found in the real CSV.
+5. **+2 days**: automatic nudges go to whoever is stalled.
+6. **Summit (Priya)**: an EDI team. Test the 846 (0 of 5 items would import), click **Fix it for me** (5 of 5), and see the restock date that the 846 can't carry.
+
+**Reset demo** puts everything back.
+
+## The problem
+
+Today, connecting one supplier takes 2 days to 3 weeks. The sample email thread with Saltmarsh Candle Co. runs 9 emails over 17 days, and the supplier is still not live at the end. Typical problems:
+
+- Questions in jargon ("FTP or API?").
+- A price list with no SKUs.
+- A Shopify key sent by email.
+- "What's MAP?"
+- A tech person on vacation.
+- Made-to-order items stuck at 0 stock.
+- Carriers and ship days only showing up on day 16.
+
+**Metric:** supplier minutes spent in the flow, with no back-and-forth afterwards. Every screen asks for something once, in plain words, and checks it right there.
+
+## Flows
+
+| Flow | Who | Depth |
+|---|---|---|
+| Shopify | Small brand (Saltmarsh) | Full: install, SKU check, price list matched to variants, catalog questions, orders and tracking with a test order, shipping and rules, review |
+| File / SFTP | Mid-size distributor (Ridgeline) | Full: their server or a Flxpoint-hosted folder or upload, test connection with plain-English failures, column mapping with confidence, Fix issues (18 rules on the real CSV), stock rules, orders, review |
+| EDI | Large distributor (Summit) | Specs + a real 846 validator and fixer |
+| API | Distributor with developers (Bluefin) | Specs, the 4 calls to build, send to developer |
+| Mixed | Anyone | Pick a channel and an owner per job; each person gets only their part |
+| Retailer console | Coastline (Dana) | Invite with requirements and a live preview; board with ball owner, idle days, nudges (manual and automatic); detail page with approve / request changes |
+
+## How each problem from the email thread is removed
+
+| # | In the thread | In the app |
+|---|---|---|
+| 1 | "FTP or API?" to someone who doesn't know what FTP is | "Where do your products live today?" in plain words; Shopify is detected and recommended |
+| 2 | Price list has no SKUs | SKUs come from Shopify; the price list only supplies wholesale cost, matched by product + variant |
+| 3 | Shopify key sent by email | App install inside the flow; credentials never travel by email |
+| 4 | "What's MAP?" | "Any rules on where or how low your products can be sold?" with plain options, translated to MAP |
+| 5 | Tech person away for a week | "Send this step to a teammate", scoped to one step; the retailer sees who has the ball |
+| 6 | Made-to-order items at qty 0 won't list | Zero-stock items are detected: "Are any of these made to order?" → always available, 5–7 day lead time |
+| 7 | Bundles don't match the gift sets | Bundles are detected from the notes and their components confirmed |
+| 8 | Shopify price is retail, not wholesale | "Which price is what you charge us?" asked during setup |
+| 9 | Carriers and ship days come out on day 16 | Shipping step: carriers, ship days, handling time, items that ship separately |
+| 10 | "We mark orders fulfilled in Shopify, is that enough?" | Answered in the flow and proven with a simulated test order |
+| 11 | Retailer has to "check with the Flxpoint team" | The retailer sets the rules in the invite, so the app resolves exceptions on the spot |
+
+## Where AI would sit
+
+The prototype is **rule-based**. Suggestions carry an "AI suggestion" badge to show where a model would sit in production:
+
+- **Column mapping** on messy headers (synonyms + confidence today).
+- **Reading free-text notes** such as "BUNDLE - pulls from travel tins" or "made to order 5-7 days" (regex today).
+- **Plain-English explanations** of file problems (templates today).
+- **Answering supplier questions in context**, e.g. "is marking fulfilled in Shopify enough?" (not built).
+
+No real model is called.
+
+## Security notes (out of scope, called out in the UI)
+
+- No credentials by email. Shopify connects through an OAuth app install.
+- SFTP passwords are stored encrypted. Flxpoint-hosted passwords are shown once.
+- API tokens are created after approval and never emailed.
+- Teammate links open one step only and expire in 7 days. Invite links expire in 14 days.
+- The W-9 is handled as sensitive data.
+
+## Confirmed facts vs assumptions
+
+Checked against Flxpoint's help center, EDI Help Center and API docs:
+
+- **Shopify:**
+  - Connects through the Shopify App (OAuth). Variants without a SKU are skipped.
+  - Inventory and orders are tied to one location.
+  - Send Fulfillment Requests pushes orders into Shopify; Get Shipments pulls fulfillments with tracking.
+- **Job names:** Get Inventory [Primary] / [Secondary], Send Fulfillment Requests, Get Shipments.
+- **EDI:**
+  - X12 over SFTP only, version 004010VICS (004010 accepted with a warning), receiver ZZ / FLXPOINT.
+  - 846 rules: BIA02 = MM, REF*IA required, only BIA/REF/LIN/PID/CTP/QTY allowed (FLX-846-008), no CTT (FLX-846-005).
+  - Test files are processed as live data.
+- **API:** `X-API-TOKEN` (Source token), 2 requests per second, `GET /fulfillment-requests` → `PATCH …/acknowledge` → `POST /shipments`.
+
+**Assumptions, tagged in the UI:**
+
+- The UPC, MPN, image and variant-option field names, which are not in Flxpoint's CSV field tables.
+- The exact FTP order and tracking file templates, which Flxpoint provides per account. They are shown as examples.
+- That delimiters are read from the ISA envelope.
+
+**A doc inconsistency noticed while planning:** the API auth matrix lists `/shipments` under Account/Channel tokens, while the source integration guide uses it with a Source token.
+
+## What I left out and why
+
+- **Real integrations and auth.** Mocked per the brief, with realistic failures (wrong password, folder not found, no matching file) so the error UX is real.
+- **Full API and Mixed flows.** Specs, the calls to build and hand-offs only. The two full flows (Shopify, file) cover the most common suppliers and the most pain. EDI got a real 846 validator because that is that persona's actual pain.
+- **Exact FTP order/tracking templates.** Flxpoint provides them per account, so they are previews, not claimed specs.
+- **Pricing rules, sales channels, order routing.** These are configured after the source is live, per the brief.
+- **Real emails.** Invites, nudges and hand-offs are previews marked "simulated".
+- **Multiple users.** One browser plays everyone; the demo bar switches who you are.
+- **Mixed owners on the board.** The board shows the owner of the step, not of each part of a mix.
+- **The API inventory endpoint path.** Described, not named, because it wasn't confirmed in the docs.
+- **Mobile polish and multi-language.** Desktop first; not needed to prove the concept.
+- **LLM calls.** Rule-based, marked where a model would sit.
+
+## Run locally
+
+```bash
+npm install
+npm run dev      # http://localhost:5173
+npm test         # Saltmarsh, Ridgeline and Summit parsing/validation tests
+npm run build
+```
+
+Stack: Vite, React, TypeScript, Tailwind. State lives in the browser (localStorage). The sample files are in `sample-files/` (copied to `public/samples/`). All companies and people are fictional.
