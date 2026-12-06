@@ -1,14 +1,36 @@
 # Supplier Onboarding Prototype (Flxpoint take-home)
 
-> **Status (Dec 6, 2026): the build is complete.** All SDD §10 phases (0–7) are done, committed and deployed. Do not restart the build: we are now iterating on changes Gabriel asks for.
+> **Status (Dec 7, 2026): the build is complete.** All SDD §10 phases (0–7) are done, committed and deployed. Do not restart the build: we are now iterating on changes Gabriel asks for.
 > - Live: https://coastline-supplier-setup.vercel.app (Vercel project `coastline-supplier-setup`; every push to `master` on the private GitHub repo `xhbarbosa/coastline-supplier-setup` redeploys production).
 > - `SDD.md` is still the spec of record and `README.md` describes what exists; keep both true when changing behavior.
 > - Run: `npm run dev` (Node is in `C:\Program Files\nodejs`; in Bash prepend it to PATH). `npm test` (18 tests) and `npm run build` must pass before pushing.
 > - Code map: `src/features/retailer` (board, invite, detail), `src/features/supplier/steps` (one file per step), `src/store` (state, reducer, steps), `src/lib` (CSV/Shopify/EDI parsing and validation), `public/samples` (sample files). State lives in Supabase (project `coastline-supplier-setup`, ref `fdrgmlulbizknbrqudmf`): `workspaces` + `suppliers` tables, RLS per reseller, `get_invite`/`save_invite` RPCs for the supplier link `/invite/<token>`. `src/store/StoreProvider.tsx` loads, saves (debounced) and polls. Routes: `/login`, `/coastline/*` (auth), `/invite/:token/*` (no auth). `api/invite.ts` emails the invite via Resend (env `RESEND_API_KEY`, `EMAIL_FROM`, set in Vercel production only; not in local `.env.local`, so locally emails fall back to showing the link). `api/test-order.ts` sends the real test order (email or webhook). `vite.config.ts` serves both `api/*` files in dev. Demo login: dana@coastline-example.com / coastline-demo.
 > - Workflow: reply in Portuguese, UI copy in English; check changes in the browser before committing; commit only when Gabriel approves. Gabriel often batches feedback ("segura o commit e push, vamos fazer todas as mudanças de uma vez"): keep working uncommitted until he says commit/push.
 > - **Read "Session log" below first.** It records what Gabriel tested, what he asked for and what is still open.
+> - **Every removal Gabriel asks for gets a line in README "What I left out and why" (and the SDD) with its reason, in the same change.** He checks this.
 
 ## Session log
+
+### Dec 7, 2026 (commits `2ce3d13`, `f81a0cd`, both pushed and live)
+Gabriel invited a new test supplier ("TESTE V2", his Hotmail) and walked the file path as the supplier (SFTP demo server → Review your products → Orders by email and by webhook → Review & submit). He called Review & submit and Products & prices "perfect". His feedback → what changed:
+- Invite drawer: "What they receive" with Email/Welcome page tabs → **Supplier's email preview** only. "What kind of supplier?" removed (`Supplier.persona` is now optional; Welcome shows a generic "Have handy"). "Use my usual template" has a hover saying it can be changed in Settings (Settings not built).
+- Required product info: chips **one per line**; **+ Add other info** lets the reseller type their own field (`Requirements.customFields`). The supplier must answer each one (a column of their file or one value for every product): in Review your products (file path) or as a card in A few questions (Shopify). Stored in `Supplier.extraInfo`; shown on Review and on the reseller's supplier page (`src/features/supplier/ExtraInfo.tsx`). **Not yet walked end to end by Gabriel.**
+- **Stock update frequency and max handling days removed as invite requirements**: the reseller can't enforce them (a supplier can tick "once a day" and not do it), and the reseller needs the supplier more than the other way round. The supplier states their own; the reseller judges at approval. All "Coastline needs at least…" checks/warnings removed from Connect your file, Review your products, Shipping, API/EDI specs and the detail page.
+- Made-to-order toggle explained ("made only after an order comes in, so their stock shows 0", "days to make and ship").
+- "Where do your products live today?": **"What's your website?" removed** (it pulled the eye from the cards).
+- Review your products: matched columns list **open by default**; sheet colors are **per row** (row = color of its worst finding; red decision, amber default, green settled; auto-fixed rows stay white); **"Rules for every file you send from now on" card removed** (it restated the sheet, and storing rules per supplier was our assumption).
+- Orders: **Add tracking opens its own page** `/invite/<token>/track/<PO>` (`src/features/supplier/TrackOrder.tsx`): only the order (items, ship-to) and carrier + tracking number, no setup UI. `testOrder.order` keeps the order details; old `/orders?test=` links redirect.
+- Verified in production: real test-order email (CL-TEST-1386 reached Hotmail; one earlier send was held by Microsoft, Resend shows "sent" not "delivered") and **real webhook POST** (webhook.site, HTTP 200).
+- Local preview: `.claude/launch.json` has `dev-alt` (vite with `--bypass-lock`) for when Gabriel's own `npm run dev` holds 5173.
+
+Video plan Gabriel stated: start with an **empty board**, log in, invite the suppliers live, one per required path (see "Next session" below). Reset not done yet: it means deleting the rows in `suppliers` for Dana's workspace in Supabase (keep the `workspaces` row, or the app re-seeds the 9 demo suppliers on next login). Ask before deleting; Gabriel's own test suppliers ("TESTE V2", "Fake supplier", "Driftwood Home Goods") are there too.
+
+### Next session: supplier test plan (do these on production, as the supplier, with a fresh invite each)
+1. **Shopify (Saltmarsh, small brand)**: invite "Saltmarsh Candle Co." with a custom field (e.g. "Country of origin") → On my Shopify store → install (mocked OAuth, Saltmarsh catalog) → SKU check (3 without SKU) → Your price to Coastline: upload `saltmarsh-candle-co_price-list_emailed.csv` (header on row 5, no SKUs; matched by product + variant) → A few questions (14 made-to-order, 6 bundles, 8 personalized, the custom field card) → Orders "In my Shopify admin" (simulated) → Shipping (USPS/UPS, Tue/Thu, reed diffusers ship separately, MAP from footer) → Review. Not re-walked since the Dec 6 layout change.
+2. **File / SFTP (Ridgeline, mid-size distributor)**: done on Dec 7 with TESTE V2. Re-check only the custom field row in Review your products, and try the SFTP Test connection failures (wrong password, wrong folder, wrong file pattern).
+3. **EDI (Summit, large distributor)**: We use EDI → Use Summit's sample file → 846 validator findings → send to the EDI teammate → Review.
+4. **Reseller side after each**: board ("who has the ball", idle, Nudge with preview), supplier detail (timeline, connection, products, custom field answers, warnings) → Request changes → supplier sees it and fixes → Approve → Go live.
+5. Optional: API and Mixed placeholders (specs + hand-off), "Send this step to a teammate" on one step, leave mid-flow and reopen the link.
 
 ### Dec 6, 2026 (commits `141d771`, `70ba9c0`, both pushed and live)
 Gabriel walked the whole flow himself as a supplier (Driftwood Home Goods test supplier, Ridgeline CSV via "Connect your file" → "Fetch from your server" with the **Fill in demo server** button) and gave feedback screen by screen. Everything below was built, checked in the browser at 1440px, and deployed.
@@ -30,12 +52,8 @@ Done in `70ba9c0` (his feedback → what changed):
 - Layout: step list on the left was too big and the center too small, nothing grew on his ultrawide → sidebar narrower/compact, all sizes in rem, root font scales with viewport (`src/index.css`: 14px at 1440 up to 20px).
 - Too much repeated "this replaces the email back-and-forth" copy → removed from invite note, email and Welcome.
 
-Not yet verified:
-- ~~Real test-order email~~ and ~~real webhook POST~~: both verified in production on Dec 7 (supplier "TESTE V2": webhook.site got HTTP 200; test email CL-TEST-1386 delivered to Hotmail). One earlier send (CL-TEST-2620) stayed "sent" in Resend and never reached Hotmail: a Microsoft delivery issue, not the app.
-- Shopify path (Saltmarsh) was not re-walked after the layout/rem changes.
-
-Open / next:
-- Gabriel will re-test everything above in a new session and ask **which other scenarios to test**. Good candidates: Shopify path end to end (Saltmarsh: SKU check, price list match, made-to-order/bundle questions); reseller side (invite with custom requirements, board "who has the ball", nudge, detail page, Request changes → supplier sees it → Approve/Go live); hand-off of one step to a teammate; API / EDI (Summit 846 validator) / Mixed placeholders; SFTP "Test connection" failures (wrong password, folder, pattern); uploading a different CSV; leaving mid-flow and resuming from the link.
+Open / next (still true on Dec 7):
+- Test plan for the next session is above ("Next session").
 - **Visual redesign**: he finds the UI "looks made by AI" and wants a redesign pass across all screens, possibly using UX/design skills. Not started.
 - Ideas raised, not built: per-token rate limit and HMAC signing for test orders (noted in README "What I left out").
 
