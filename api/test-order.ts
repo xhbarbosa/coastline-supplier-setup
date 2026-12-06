@@ -3,7 +3,7 @@
  *
  * Sends a real test order from the supplier's setup, so "Send a test order" is not just an animation:
  * - email:   a real email (Resend) with the order and an "Add tracking" button that opens the setup at
- *            /invite/<token>/orders?test=<PO>, where the supplier enters tracking and the test passes.
+ *            /invite/<token>/track/<PO>: a page with only the order and a tracking form and the test passes.
  * - webhook: a real HTTPS POST of the order as JSON to the supplier's URL; we report the status code.
  *
  * Guard rails (a public page can call this, so keep it boring):
@@ -49,14 +49,14 @@ export async function POST(request: Request): Promise<Response> {
 
   const order = sampleOrder(s);
   const origin = process.env.APP_URL ?? new URL(request.url).origin;
-  const trackingLink = `${origin}/invite/${token}/orders?test=${order.po}`;
+  const trackingLink = `${origin}/invite/${token}/track/${order.po}`;
 
   if (channel === 'email') {
     const addr = to.trim();
     if (!EMAIL_RE.test(addr)) return json({ error: 'Enter a valid email.' }, 400);
     const apiKey = process.env.RESEND_API_KEY;
     const from = process.env.EMAIL_FROM;
-    if (!apiKey || !from) return json({ sent: false, reason: 'email_not_configured', po: order.po, trackingLink });
+    if (!apiKey || !from) return json({ sent: false, reason: 'email_not_configured', po: order.po, trackingLink, order: details(order) });
     const { subject, html, text } = orderEmail(s, order, trackingLink, origin);
     const fromAddr = from.match(/<([^>]+)>/)?.[1] ?? from.trim();
     const send = await fetch('https://api.resend.com/emails', {
@@ -68,7 +68,7 @@ export async function POST(request: Request): Promise<Response> {
       console.error('Resend error', send.status, await send.text());
       return json({ sent: false, reason: 'send_failed', po: order.po, trackingLink }, 502);
     }
-    return json({ sent: true, po: order.po, trackingLink });
+    return json({ sent: true, po: order.po, trackingLink, order: details(order) });
   }
 
   // ---------- webhook ----------
@@ -95,11 +95,14 @@ export async function POST(request: Request): Promise<Response> {
 // ---------- the sample order ----------
 interface Order { po: string; date: string; lines: { sku: string; title: string; qty: number }[]; shipTo: { name: string; address1: string; city: string; state: string; zip: string } }
 
+/** what the supplier's tracking page shows (mirrors TestOrderDetails in src/store/types.ts) */
+const details = (o: Order) => ({ date: o.date, shipMethod: 'Ground', lines: o.lines, shipTo: o.shipTo });
+
 function sampleOrder(s: SupplierRow): Order {
   const listed = (s.products ?? []).filter((p) => p.sku && !p.excluded);
   const picks = listed.slice(0, 2);
   const lines = picks.length
-    ? picks.map((p, i) => ({ sku: p.sku, title: [p.title, ...Object.values(p.options ?? {})].join(' · '), qty: i === 0 ? 2 : 1 }))
+    ? picks.map((p, i) => ({ sku: p.sku, title: [p.title, ...Object.values(p.options ?? {}).filter((v) => !p.title.includes(v))].join(' · '), qty: i === 0 ? 2 : 1 }))
     : [{ sku: 'SAMPLE-SKU', title: 'Sample product', qty: 1 }];
   const po = `CL-TEST-${Math.floor(1000 + Math.random() * 9000)}`;
   return { po, date: new Date().toISOString().slice(0, 10), lines, shipTo: { name: 'R. Alvarez', address1: '14 Harbor St', city: 'Mystic', state: 'CT', zip: '06355' } };

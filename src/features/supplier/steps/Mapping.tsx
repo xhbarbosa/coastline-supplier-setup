@@ -54,8 +54,9 @@ function toneOf(i: Issue): Tone {
 }
 const RANK: Record<NonNullable<Tone>, number> = { red: 4, amber: 3, green: 2, sky: 1 };
 const worst = (ts: Tone[]) => ts.reduce<Tone>((a, t) => (t && (!a || RANK[t] > RANK[a]) ? t : a), undefined);
-const CELL_BG: Record<NonNullable<Tone>, string> = {
-  red: 'bg-red-50 ring-1 ring-inset ring-red-200', amber: 'bg-amber-50', sky: 'bg-sky-50/60', green: 'bg-emerald-50',
+/** The whole row takes the color of its worst finding; rows only fixed for you stay white. */
+const ROW_BG: Record<NonNullable<Tone>, string> = {
+  red: 'bg-red-50', amber: 'bg-amber-50', green: 'bg-emerald-50/60', sky: '',
 };
 
 /**
@@ -65,7 +66,7 @@ const CELL_BG: Record<NonNullable<Tone>, string> = {
 export function Mapping() {
   const { supplier, viewer, dispatch, complete, goTo } = useSetup();
   const table = useMemo(() => feedTable(supplier), [supplier.fileSource]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [showCols, setShowCols] = useState(false);
+  const [showCols, setShowCols] = useState(true);
   const [focus, setFocus] = useState<string>();
   const [onlyProblems, setOnlyProblems] = useState(false);
 
@@ -274,15 +275,14 @@ export function Mapping() {
         <Legend />
       </Section>
 
-      {/* 4. handled for you + rules for future files */}
-      <Section n={4} title="Handled for you" hint="Nothing to do. Undo anything that looks wrong.">
-        <div className="grid gap-4 lg:grid-cols-2">
+      {/* 4. handled for you */}
+      {autos.length > 0 && (
+        <Section n={4} title="Handled for you" hint="Nothing to do. Undo anything that looks wrong.">
           <Card className="divide-y divide-slate-100">
             {autos.map((i) => <AutoFix key={i.id} issue={i} onUndo={(undo) => chooseFix(i, undo ? 'undo' : undefined)} onSku={jump} />)}
           </Card>
-          <StockRulesCard />
-        </div>
-      </Section>
+        </Section>
+      )}
     </StepFrame>
   );
 }
@@ -476,7 +476,7 @@ function Sheet({ products, feedRows, bySku, edits, focus, onEdit }: {
             const changedMoney = (r: string | undefined, v: number | undefined) => !!r && parseMoney(r) !== v;
             return (
               <tr key={key + (p.sourceRow ?? '')} id={`row-${key}`}
-                className={clsx('border-b border-slate-100 align-top transition-colors', focus === key && 'bg-brand-50/60', p.excluded && 'text-slate-400')}>
+                className={clsx('border-b border-slate-100 align-top transition-colors', focus === key ? 'bg-brand-50/60' : rowTone && ROW_BG[rowTone], p.excluded && 'text-slate-400')}>
                 <td className={clsx('w-1 p-0', rowTone === 'red' ? 'bg-red-500' : rowTone === 'amber' ? 'bg-amber-400' : rowTone === 'green' ? 'bg-emerald-400' : '')} />
                 <Cell tone={cellTone('sku')} tip={tip('sku')} before={raw && (raw.v.sku ?? '').trim() !== p.sku ? raw.v.sku : undefined}>
                   <span className="font-mono text-xs">{p.sku}</span>
@@ -541,7 +541,7 @@ function Cell({ tone, tip, before, className, children }: { tone?: Tone; tip?: s
     </>
   );
   return (
-    <td className={clsx('px-2.5 py-2', tone && CELL_BG[tone], className)}>
+    <td className={clsx('px-2.5 py-2', tone === 'red' && 'font-medium text-red-800', className)}>
       {tip ? <Tooltip text={tip}><span className="block">{body}</span></Tooltip> : body}
     </td>
   );
@@ -595,36 +595,7 @@ function Legend() {
       {dot('bg-red-200', 'Needs your decision')}
       {dot('bg-amber-200', 'Default applied, check it')}
       {dot('bg-emerald-200', 'Settled')}
-      {dot('bg-sky-200', 'Fixed for you')}
+      <span className="text-sky-700">Blue notes: fixed for you, nothing to do</span>
     </div>
-  );
-}
-
-// ---------- rules that apply to every file from now on ----------
-const FREQ = { hourly: 'every hour', every4h: 'every 4 hours', daily: 'once a day' } as const;
-
-function StockRulesCard() {
-  const { supplier } = useSetup();
-  const disc = supplier.issues.find((i) => i.code === 'STATUS_DISCONTINUED');
-  const discOn = disc ? disc.chosenFixId !== 'active' : true;
-  const freq = supplier.connection?.inventoryFrequency ?? 'daily';
-  const rules: [boolean, string, ReactNode][] = [
-    [discOn, 'Discontinued → not listed', discOn ? 'Rows marked DISC or discontinued stay off Coastline.' : 'You said the discontinued item is still active.'],
-    [true, 'Backorder with a date → 0, keep the date', 'Shoppers see when it is back.'],
-    [true, 'Blank, text or negative stock → 0', 'Unless you set a number above. Nothing oversells.'],
-    [true, `Your file updates ${FREQ[freq]}`, <>Change it in the connect step. <ProtoNote><Tech>Get Inventory [Secondary]</Tech></ProtoNote></>],
-  ];
-  return (
-    <Card className="p-3.5">
-      <p className="text-sm font-medium text-slate-900">Rules for every file you send from now on</p>
-      <ul className="mt-2 space-y-2">
-        {rules.map(([on, title, text]) => (
-          <li key={title} className="flex gap-2 text-sm">
-            <CheckCircle2 className={clsx('mt-0.5 h-4 w-4 shrink-0', on ? 'text-emerald-600' : 'text-slate-300')} />
-            <span><span className="font-medium text-slate-800">{title}</span> <span className="text-slate-500">· {text}</span></span>
-          </li>
-        ))}
-      </ul>
-    </Card>
   );
 }

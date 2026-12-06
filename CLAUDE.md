@@ -31,8 +31,7 @@ Done in `70ba9c0` (his feedback → what changed):
 - Too much repeated "this replaces the email back-and-forth" copy → removed from invite note, email and Welcome.
 
 Not yet verified:
-- **Real test-order email in production** (locally there's no Resend key; only the fallback link path was tested). Gabriel will test it: put his email in "Send orders to", send, click Add tracking in the email.
-- The webhook option was only tested for its guards (http, localhost, private IP rejected, bad token). A real POST to a public URL (e.g. webhook.site) was not tried.
+- ~~Real test-order email~~ and ~~real webhook POST~~: both verified in production on Dec 7 (supplier "TESTE V2": webhook.site got HTTP 200; test email CL-TEST-1386 delivered to Hotmail). One earlier send (CL-TEST-2620) stayed "sent" in Resend and never reached Hotmail: a Microsoft delivery issue, not the app.
 - Shopify path (Saltmarsh) was not re-walked after the layout/rem changes.
 
 Open / next:

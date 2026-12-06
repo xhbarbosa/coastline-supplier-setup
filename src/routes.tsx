@@ -3,6 +3,7 @@ import { Board } from './features/retailer/Board';
 import { RetailerShell } from './features/retailer/RetailerShell';
 import { SupplierDetail } from './features/retailer/SupplierDetail';
 import { SetupShell } from './features/supplier/SetupShell';
+import { TrackOrder } from './features/supplier/TrackOrder';
 import { LoginPage } from './features/auth/LoginPage';
 import { RequireAuth } from './features/auth/session';
 import { StoreProvider } from './store/StoreProvider';
@@ -26,6 +27,7 @@ function SupplierApp() {
     <StoreProvider mode={{ kind: 'supplier', token: token! }}>
       <Routes>
         <Route index element={<SetupRedirect />} />
+        <Route path="track/:po" element={<TrackOrder />} />
         <Route path=":stepId" element={<SetupShell />} />
       </Routes>
     </StoreProvider>

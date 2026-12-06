@@ -552,7 +552,7 @@ Original spec: RadioCards.
 - **We use EDI** (X12 EDI)
 - **A mix of these**
 
-Below them, an optional input: "Have a website? Paste it and we'll check." If it contains `myshopify.com` or matches `saltmarsh`, show "Looks like a Shopify store" and auto-select Shopify. Hand-off link: "Not sure? Send this question to a teammate."
+Dec 7: the optional website input (guessing Shopify from the address) was removed: it drew the eye before the cards, and picking the card is one click. Hand-off link: "Not sure? Send this question to a teammate."
 
 **connect (Shopify)**
 1. Store URL input, prefilled `saltmarsh-candle-co.myshopify.com`, validates `.myshopify.com` ("Use your .myshopify.com address. Find it in Shopify → Settings → Domains").
@@ -593,7 +593,7 @@ Below them, an optional input: "Have a website? Paste it and we'll check." If it
 1. **Your columns**: only the low-confidence columns, as one-line questions with sample chips, "That's right" and "Use our suggestions"; the auto-matched ones in a collapsed grid. Changes recompute everything immediately.
 2. **What we found**: every blocking and warning finding as one compact card (title, plain detail, SKU chips that jump to the row, fix buttons with the current choice highlighted, "Next time" tip). Warnings show their default as already selected.
 3. **The spreadsheet**: every product as Coastline will import it (SKU, product, wholesale, retail, min. ad price, stock, UPC, on Coastline, what we found). Cells touched by a finding are tinted (red = needs a decision, amber = default applied, green = settled, blue = fixed for you) and show the file's value crossed out above the imported one. Stock, wholesale and retail are editable; typing values for every row of a finding settles it (`Supplier.cellEdits`, applied last in `buildProducts`). File order is kept so rows don't jump while typing; a toggle shows only rows to check.
-4. **Handled for you**: auto-fixes with Undo, and the rules applied to every future file (discontinued, backorder dates, blank/text/negative stock → 0, update frequency).
+4. **Handled for you**: auto-fixes with Undo. (Dec 7: the "Rules for every file you send from now on" card was removed; it restated what the sheet already shows.)
 Continue needs: no pending column, no missing required field, no unresolved blocking finding. The original three-screen spec follows for reference.
 
 **mapping** (original)
@@ -613,7 +613,7 @@ Continue needs: no pending column, no missing required field, no unresolved bloc
 - "Backorder with a date → show 0, keep the date" ✓.
 - Update frequency recap.
 
-**orders** (orders + tracking + test): *updated Dec 6.* Options: Shopify stores get **In my Shopify admin** (recommended), then **By email**, then **Sent to my system (webhook)**. Everyone else gets **By email** first (recommended), **As a file on my SFTP server** only when they connected an SFTP server (spreadsheet uploaders have no folder, so it is not offered), then the webhook. The test order is real where it can be: **email** sends an actual message through Resend (`api/test-order.ts`) with the order and an **Add tracking** button that opens `/invite/<token>/orders?test=<PO>`; entering a carrier and number there passes the test (the original tab updates through the normal poll). **Webhook** really POSTs a JSON order to the supplier's https URL (public hosts only, 6 s timeout, no redirects) and passes on a 2xx; tracking then comes back through the Flxpoint API (*assumption: Flxpoint's documented API flow has the source pull orders; the push option is ours*). Shopify and SFTP tests stay simulated and say so; the SFTP test offers the order file as a download. Original spec:
+**orders** (orders + tracking + test): *updated Dec 6.* Options: Shopify stores get **In my Shopify admin** (recommended), then **By email**, then **Sent to my system (webhook)**. Everyone else gets **By email** first (recommended), **As a file on my SFTP server** only when they connected an SFTP server (spreadsheet uploaders have no folder, so it is not offered), then the webhook. The test order is real where it can be: **email** sends an actual message through Resend (`api/test-order.ts`) with the order and an **Add tracking** button that opens `/invite/<token>/track/<PO>` (*Dec 7: its own page, with only the order (items, ship-to) and a carrier + tracking number form, no setup steps or channel choices, because that is the screen used for every real order; old `/orders?test=<PO>` links redirect there*); entering a carrier and number there passes the test (the original tab updates through the normal poll). **Webhook** really POSTs a JSON order to the supplier's https URL (public hosts only, 6 s timeout, no redirects) and passes on a 2xx; tracking then comes back through the Flxpoint API (*assumption: Flxpoint's documented API flow has the source pull orders; the push option is ours*). Shopify and SFTP tests stay simulated and say so; the SFTP test offers the order file as a download. Original spec:
 - "How should Coastline's orders reach you?" RadioCards differ by method:
   - Shopify: **In my Shopify admin** (recommended: "They show up like your own website orders, tagged Coastline") · **By email** (email input).
   - FTP: **As a file in my folder** (`/orders`, example CSV preview) · **By email**.

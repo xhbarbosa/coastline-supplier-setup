@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Braces, FileSpreadsheet, Network, Server, ShoppingBag, Shuffle, Sparkles } from 'lucide-react';
-import { Field, Input, RadioCards, type RadioCardOption } from '../../../components/ui';
+import { Braces, FileSpreadsheet, Network, Server, ShoppingBag, Shuffle } from 'lucide-react';
+import { RadioCards, type RadioCardOption } from '../../../components/ui';
 import type { Method as M } from '../../../store/types';
 import { useSetup } from '../SetupContext';
 import { StepFrame } from '../StepFrame';
@@ -29,19 +29,10 @@ export function Method() {
   const { supplier, viewer, dispatch, goTo, openHandOff } = useSetup();
   const current = supplier.connection?.method;
   const [choice, setChoice] = useState<Choice | undefined>(toChoice(current));
-  const [site, setSite] = useState('');
-  const [detected, setDetected] = useState(false);
   // Shopify and a spreadsheet cover most suppliers, so they lead. The ways an IT or EDI team connects
   // (a file from their system, the API, EDI, a mix) stay visible below, with less weight.
   const common = OPTIONS.filter((o) => ['shopify', 'upload'].includes(o.value));
   const other = OPTIONS.filter((o) => ['ftp', 'api', 'edi', 'mixed'].includes(o.value));
-
-  const checkSite = (v: string) => {
-    setSite(v);
-    const isShopify = /myshopify\.com/i.test(v) || /saltmarsh/i.test(v);
-    setDetected(isShopify);
-    if (isShopify) setChoice('shopify');
-  };
 
   const next = () => {
     if (!choice) return;
@@ -60,19 +51,10 @@ export function Method() {
       continueDisabled={!choice}
       hideHandOff
     >
-      <Field label="What's your website?" hint="Optional. We only look at the address, and suggest the best way to connect.">
-        <Input placeholder="e.g. saltmarshcandle.com" value={site} onChange={(e) => checkSite(e.target.value)} className="max-w-md" />
-      </Field>
-      {detected && (
-        <p className="-mt-5 flex items-center gap-1.5 text-sm font-medium text-brand-700">
-          <Sparkles className="h-4 w-4" /> Looks like a Shopify store. We picked "On my Shopify store" for you.
-        </p>
-      )}
-
       <section className="space-y-3">
         <p className="text-sm font-medium text-slate-700">Most suppliers pick one of these</p>
         <RadioCards
-          options={common.map((o) => ({ ...o, recommended: detected && o.value === 'shopify' }))}
+          options={common}
           value={choice} onChange={setChoice} columns={2}
           className="[&>button]:p-5"
         />

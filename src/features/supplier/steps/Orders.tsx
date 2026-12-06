@@ -1,16 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { Download, ExternalLink, FolderOpen, Mail, Play, Send, ShoppingBag, Truck, Webhook } from 'lucide-react';
+import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
+import { Download, ExternalLink, FolderOpen, Mail, Play, Send, ShoppingBag, Webhook } from 'lucide-react';
 import {
-  AssumptionTag, Badge, Button, Callout, Card, Field, Input, RadioCards, Select, Stepper, Tech,
+  AssumptionTag, Badge, Button, Callout, Card, Field, Input, RadioCards, Stepper, Tech,
 } from '../../../components/ui';
 import { ProtoNote, useProtoNotes } from '../../../demo/protoNotes';
-import type { Channel, Connection } from '../../../store/types';
+import type { Channel, Connection, TestOrderDetails } from '../../../store/types';
 import { useSetup } from '../SetupContext';
 import { StepFrame } from '../StepFrame';
 
 const TRACKING = 'USPS 9400 1000 0000 0000 0000 00';
-const CARRIERS = ['USPS', 'UPS', 'FedEx', 'DHL', 'Other'];
 
 type TestState = NonNullable<Connection['testOrder']>;
 
@@ -26,7 +25,8 @@ export function Orders() {
   const [email, setEmail] = useState(conn.ordersEmail ?? supplier.contacts.orders?.email ?? supplier.primary.email);
   const [url, setUrl] = useState(conn.ordersWebhook ?? '');
   const notes = useProtoNotes();
-  const [params, setParams] = useSearchParams();
+  const [params] = useSearchParams();
+  const nav = useNavigate();
 
   const t: TestState = conn.testOrder?.channel === channel || (!conn.testOrder?.channel && conn.orders === channel) ? conn.testOrder ?? { status: 'idle' } : { status: 'idle' };
   const passed = t.status === 'passed';
@@ -85,12 +85,12 @@ export function Orders() {
         method: 'POST', headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ token: supplier.inviteToken, channel, to: channel === 'email' ? email.trim() : url.trim() }),
       });
-      const j = await r.json() as { sent?: boolean; reason?: string; po?: string; trackingLink?: string; delivered?: boolean; status?: number; ms?: number; snippet?: string; error?: string; payload?: unknown };
+      const j = await r.json() as { order?: TestOrderDetails; sent?: boolean; reason?: string; po?: string; trackingLink?: string; delivered?: boolean; status?: number; ms?: number; snippet?: string; error?: string; payload?: unknown };
       if (channel === 'email') {
         if (j.error) { setError(j.error); return; }
         if (!j.sent && j.reason === 'send_failed') { setError("We couldn't send the email. Check the address and try again."); return; }
         if (!j.sent) setFallbackLink(j.trackingLink);
-        setTest({ status: 'sent', at: Date.now(), channel, po: j.po, to: email.trim() }, saveChoice('email'),
+        setTest({ status: 'sent', at: Date.now(), channel, po: j.po, to: email.trim(), order: j.order }, saveChoice('email'),
           j.sent ? `Test order ${j.po} emailed to ${email.trim()}` : undefined);
       } else {
         setHook({ status: j.status, ms: j.ms, snippet: j.snippet, payload: j.payload });
@@ -108,15 +108,9 @@ export function Orders() {
     }
   };
 
-  // opened from the "Add tracking" button in the test email
+  // emails sent before Dec 7 link to /orders?test=<PO>: send them to the order's own tracking page
   const fromEmail = params.get('test');
-  const awaitingTracking = conn.testOrder?.status === 'sent' ? conn.testOrder : undefined;
-  const addTracking = (carrier: string, number: string) => {
-    const prev = conn.testOrder!;
-    setTest({ ...prev, status: 'passed', at: Date.now(), tracking: { carrier, number } }, {},
-      `Test order ${prev.po}: tracking added (${carrier} ${number}). Orders and tracking work.`);
-    if (fromEmail) { params.delete('test'); setParams(params, { replace: true }); }
-  };
+  if (fromEmail) return <Navigate to={`/invite/${supplier.inviteToken}/track/${fromEmail}`} replace />;
 
   const steps = [
     'Order #CL-TEST-1001 created at Coastline',
@@ -133,10 +127,6 @@ export function Orders() {
       continueDisabled={!passed}
       continueHint={!passed ? (t.status === 'sent' ? 'Add tracking from the test email to continue' : 'Run the test order to continue') : undefined}
     >
-      {awaitingTracking && fromEmail && (
-        <TrackingForm po={awaitingTracking.po ?? fromEmail} onSave={addTracking} highlight />
-      )}
-
       <section className="space-y-3">
         <h2 className="font-semibold text-slate-900">How should Coastline's orders reach you?</h2>
         <RadioCards<Channel>
@@ -257,7 +247,7 @@ export function Orders() {
                 The order wasn't emailed. This is the page its <b>Add tracking</b> button opens: <a className="font-medium underline" href={fallbackLink}>open it</a>.
               </Callout>
             ) : (
-              <p className="text-sm text-slate-600">Check {t.to} (and spam). This page updates on its own once you add tracking. Can't find it? <button type="button" className="font-medium text-brand-700 underline" onClick={() => setParams({ test: t.po ?? '' })}>Add tracking here instead</button></p>
+              <p className="text-sm text-slate-600">Check {t.to} (and spam). This page updates on its own once you add tracking. Can't find it? <button type="button" className="font-medium text-brand-700 underline" onClick={() => nav(`/invite/${supplier.inviteToken}/track/${t.po}`)}>Add tracking here instead</button></p>
             )}
           </div>
         )}
@@ -288,37 +278,6 @@ export function Orders() {
         )}
       </Card>
     </StepFrame>
-  );
-}
-
-function TrackingForm({ po, onSave, highlight }: { po: string; onSave: (carrier: string, number: string) => void; highlight?: boolean }) {
-  const [carrier, setCarrier] = useState('USPS');
-  const [other, setOther] = useState('');
-  const [number, setNumber] = useState('');
-  const ok = number.trim().length >= 6 && (carrier !== 'Other' || other.trim());
-  return (
-    <Card className={highlight ? 'border-brand-300 p-5 ring-4 ring-brand-50' : 'p-5'}>
-      <div className="flex items-center gap-2">
-        <Truck className="h-5 w-5 text-brand-600" />
-        <h2 className="font-semibold text-slate-900">Add tracking for {po}</h2>
-        <Badge tone="amber">Test order</Badge>
-      </div>
-      <p className="mt-1 text-sm text-slate-500">This is what you'll do for every real order: pick the carrier, paste the number. Any number works for the test.</p>
-      <div className="mt-4 flex flex-wrap items-end gap-3">
-        <Field label="Carrier">
-          <Select value={carrier} onChange={(e) => setCarrier(e.target.value)} className="w-32">
-            {CARRIERS.map((c) => <option key={c}>{c}</option>)}
-          </Select>
-        </Field>
-        {carrier === 'Other' && (
-          <Field label="Which carrier?"><Input value={other} onChange={(e) => setOther(e.target.value)} className="w-40" /></Field>
-        )}
-        <Field label="Tracking number">
-          <Input value={number} onChange={(e) => setNumber(e.target.value)} className="w-72 font-mono" placeholder="9400 1000 0000 0000 0000 00" />
-        </Field>
-        <Button disabled={!ok} onClick={() => onSave(carrier === 'Other' ? other.trim() : carrier, number.trim())}>Send tracking to Coastline</Button>
-      </div>
-    </Card>
   );
 }
 

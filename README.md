@@ -37,7 +37,7 @@ Today, connecting one supplier takes 2 days to 3 weeks. The sample email thread 
 | Flow | Who | Depth |
 |---|---|---|
 | Shopify | Small brand (Saltmarsh) | Full: install, SKU check, price list matched to variants, catalog questions, orders and tracking with a test order, shipping and rules, review |
-| File / SFTP | Mid-size distributor (Ridgeline) | Full: their server or a Flxpoint-hosted folder or upload, test connection with plain-English failures, one spreadsheet-style Review your products screen (column matching, 18 rules on the real CSV, editable cells, stock rules), orders by email (real test email), SFTP file or webhook (real POST), review |
+| File / SFTP | Mid-size distributor (Ridgeline) | Full: their server or a Flxpoint-hosted folder or upload, test connection with plain-English failures, one spreadsheet-style Review your products screen (column matching, 18 rules on the real CSV, editable cells), orders by email (real test email), SFTP file or webhook (real POST), review |
 | EDI | Large distributor (Summit) | Specs + a real 846 validator and fixer |
 | API | Distributor with developers (Bluefin) | Specs, the 4 calls to build, send to developer |
 | Mixed | Anyone | Pick a channel and an owner per job; each person gets only their part |
@@ -106,6 +106,10 @@ Checked against Flxpoint's help center, EDI Help Center and API docs:
 - **Separate Match columns / Fix issues / Stock rules screens**: merged into one spreadsheet-style screen after a test run. Going screen to screen, the supplier forgot what the previous one said; seeing every row with its values and problems at once is closer to the spreadsheet they already know.
 - **Abuse limits on the test-order endpoint**: it checks the invite token, sends fixed content to one recipient and only POSTs to public https URLs, but a real version would also rate-limit per token and sign webhooks (HMAC header with a per-supplier secret).
 - **Update frequency and handling time as invite requirements**: removed. The reseller needs the supplier more than the other way round, and a supplier can tick "once a day" and not deliver. The supplier states their own schedule and handling time; the reseller sees both at approval.
+- **Welcome page preview in the invite**: removed. The reseller only needs to see what the supplier gets in their inbox; the welcome page repeated the same list and made the drawer heavier.
+- **"What kind of supplier?" in the invite**: removed. The supplier picks how they connect in the flow itself (Shopify, spreadsheet, SFTP, API, EDI, mix), so asking the reseller to guess it up front added a field and changed nothing important.
+- **"What's your website?" on "Where do your products live today?"**: removed. It only served to guess Shopify from the address, but it was the first thing on the screen and pulled the eye away from the cards that actually answer the question. A supplier knows whether they use Shopify; picking the card is one click, and the website of a distributor often isn't where their products live anyway.
+- **"Rules for every file you send from now on" card on Review your products**: removed. It restated, as standing rules, what the screen had already shown row by row (discontinued not listed, backorder to 0 with the date, text or blank stock to 0, update schedule). It added reading without a decision, and the idea that those choices are stored per supplier for future files was our assumption, not something confirmed in Flxpoint's docs. The defaults still apply; they are just not restated.
 - **"Use my usual template" settings page**: the button fills in the usual requirements; editing that template in Settings is not built.
 - **Product photos**: the sample files point at fictional image URLs, so cards show a stand-in picture drawn from the product name and color.
 

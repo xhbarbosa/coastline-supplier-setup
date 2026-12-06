@@ -58,8 +58,16 @@ export interface Connection {
     status: 'idle' | 'running' | 'sent' | 'passed'; at?: number;
     channel?: Channel; po?: string; to?: string; tracking?: { carrier: string; number: string };
     webhook?: { status: number; ms: number };
+    /** the test order as it was emailed, so the tracking page can show it */
+    order?: TestOrderDetails;
   };
   mixed?: { inventory: Channel; orders: Channel; tracking: Channel; owners?: Partial<Record<MixedJob, Party>>; sentAt?: number };
+}
+
+export interface TestOrderDetails {
+  date: string; shipMethod?: string;
+  lines: { sku: string; title: string; qty: number }[];
+  shipTo: { name: string; address1: string; city: string; state: string; zip: string };
 }
 
 export interface FieldMapping { column: string; target: FlxField | 'ignore'; confidence: number; confirmed: boolean; sample: string[] }
