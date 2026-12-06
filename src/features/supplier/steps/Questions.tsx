@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { CalendarClock, Gift, Hammer, ListPlus, PenLine } from 'lucide-react';
-import { AiBadge, Badge, Card, Checkbox, Expandable, RadioCards } from '../../../components/ui';
+import clsx from 'clsx';
+import { AiBadge, Badge, Card, Checkbox, Expandable, RadioCards, Toggle } from '../../../components/ui';
 import { variantLabel } from '../../../data/saltmarshShopify';
 import {
   bundleAvailability, catalogQuestions, deriveShopifyProducts, flowOf, type BundlePart,
@@ -21,7 +22,9 @@ export function Questions() {
   const [mtoOn, setMtoOn] = useState(flow.madeToOrder ? flow.madeToOrder.length > 0 : true);
   const [mto, setMto] = useState<Set<string>>(new Set(flow.madeToOrder ?? q.madeToOrder.map((v) => v.key)));
   const [bundles, setBundles] = useState<Record<string, BundlePart[]>>(q.bundleParts);
+  const [setsOff, setSetsOff] = useState<Set<string>>(new Set(flow.bundlesOff ?? []));
   const [personal, setPersonal] = useState(flow.personalization);
+  const setsOn = q.bundles.length - setsOff.size;
 
   const byProduct = groupBy(q.madeToOrder, (v) => v.productTitle);
   const extraLeft = missingExtra(supplier).length;
@@ -33,13 +36,14 @@ export function Questions() {
       madeToOrder: mtoOn ? [...mto] : [],
       leadDays: lead.max,
       bundles,
+      bundlesOff: [...setsOff],
       personalization: personal,
       questionsConfirmed: true,
     };
     const products = deriveShopifyProducts({ ...supplier, shopifyFlow });
     dispatch({ type: 'UPDATE_SUPPLIER', id: supplier.id, patch: { shopifyFlow, products } });
     const n = mtoOn ? mto.size : 0;
-    complete(`Confirmed ${n} made-to-order items, ${q.bundles.length} bundles${personal === 'exclude' ? `, left out ${q.personalized.length} custom-label items for now` : ''}`);
+    complete(`Confirmed ${n} made-to-order items, ${setsOn} of ${q.bundles.length} gift sets to sell${personal === 'exclude' ? `, left out ${q.personalized.length} custom-label items for now` : ''}`);
   };
 
   return (
@@ -92,18 +96,23 @@ export function Questions() {
       </QCard>
 
       <QCard icon={<Gift className="h-4 w-4" />} title={`${q.bundles.length} gift sets are bundles of your other products`}
-        sub={<>Coastline can sell a set when all its parts are in stock. Check what's inside. <AiBadge /></>}>
+        sub={<>Pick the sets Coastline can sell and check what's inside. A set shows as available when all its parts are in stock. <AiBadge /></>}>
         <div className="space-y-2">
           {q.bundles.map((b) => {
             const parts = bundles[b.key] ?? [];
             const avail = bundleAvailability(parts, q.catalog, q.loc);
+            const on = !setsOff.has(b.key);
             return (
-              <div key={b.key} className="rounded-lg border border-slate-200 p-3">
+              <div key={b.key} className={clsx('rounded-lg border p-3', on ? 'border-slate-200' : 'border-dashed border-slate-200 bg-slate-50')}>
                 <div className="flex items-center justify-between gap-3">
-                  <p className="text-sm font-medium text-slate-900">{variantLabel(b)}</p>
-                  <Badge tone={avail > 0 ? 'emerald' : 'amber'}>Available now: {avail}</Badge>
+                  <p className={clsx('text-sm font-medium', on ? 'text-slate-900' : 'text-slate-400 line-through')}>{variantLabel(b)}</p>
+                  <div className="flex items-center gap-3">
+                    {on && <Badge tone={avail > 0 ? 'emerald' : 'amber'}>Available now: {avail}</Badge>}
+                    <Toggle checked={on} label={<span className="text-xs text-slate-600">{on ? 'Sell on Coastline' : 'Not on Coastline'}</span>}
+                      onChange={(v) => setSetsOff((s) => { const n = new Set(s); if (v) n.delete(b.key); else n.add(b.key); return n; })} />
+                  </div>
                 </div>
-                <div className="mt-2 flex flex-wrap gap-2">
+                {on && <div className="mt-2 flex flex-wrap gap-2">
                   {parts.map((p, i) => {
                     const comp = q.catalog.find((x) => x.key === p.key)!;
                     return (
@@ -115,7 +124,7 @@ export function Questions() {
                       </span>
                     );
                   })}
-                </div>
+                </div>}
               </div>
             );
           })}

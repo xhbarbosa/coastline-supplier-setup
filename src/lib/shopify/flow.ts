@@ -30,6 +30,8 @@ export interface ShopifyFlow {
   madeToOrder?: string[];
   leadDays: number;
   bundles?: Record<string, BundlePart[]>;
+  /** gift sets the supplier chose not to sell on the reseller's store */
+  bundlesOff?: string[];
   personalization: 'exclude' | 'list';
   questionsConfirmed?: boolean;
 }
@@ -155,6 +157,7 @@ export function deriveShopifyProducts(s: Supplier): Product[] {
     const allow = !isBundle(v) && v.inventory[q.loc] === 0 && mto.has(v.key);
     let excluded: Product['excluded'];
     if (!sku) excluded = { reason: 'No SKU in Shopify yet' };
+    else if (parts && flow.bundlesOff?.includes(v.key)) excluded = { reason: 'Supplier chose not to sell this set here' };
     else if (h.personalization && flow.personalization === 'exclude') excluded = { reason: "Needs the shopper's text for the label" };
     return {
       sku: sku ?? `(no SKU) ${v.options.Set ?? v.key}`,

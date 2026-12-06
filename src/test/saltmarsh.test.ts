@@ -55,6 +55,15 @@ describe('Saltmarsh price list', () => {
 });
 
 describe('Saltmarsh Shopify catalog', () => {
+  it('leaves out a gift set the supplier turned off', () => {
+    const s = saltmarshWithPriceList();
+    const set = SALTMARSH_CATALOG.find((v) => v.productType === 'bundle')!;
+    const products = deriveShopifyProducts({ ...s, shopifyFlow: { ...s.shopifyFlow, skusFixed: true, bundlesOff: [set.key] } });
+    const p = products.find((x) => x.sku === set.sku);
+    expect(p?.excluded?.reason).toMatch(/not to sell/);
+    expect(products.filter((x) => x.bundleOf?.length && !x.excluded)).toHaveLength(5);
+  });
+
   it('has 31 variants, 3 without SKU', () => {
     expect(SALTMARSH_CATALOG).toHaveLength(31);
     expect(SALTMARSH_CATALOG.filter((v) => !effectiveSku(v, false))).toHaveLength(3);

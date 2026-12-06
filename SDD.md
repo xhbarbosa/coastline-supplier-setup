@@ -374,7 +374,7 @@ Generated from the catalog + notes:
 1. **Made to order:** variants with qty 0 that are not bundles and not flagged "back in" → 14 items, grouped by product. "Can Coastline sell these anyway?"
    - Default: Yes → `allowBackorders: true`, `leadDays: 7`, shown as "ships in 5–7 days". Must be ≤ the requirement's maxLeadDays.
    - Per-item untick.
-2. **Bundles:** 6 gift sets → show components (editable qty) and "Available when all parts are in stock (currently: Classic Trio 8, …)". Availability = min(component qty / count).
+2. **Bundles:** 6 gift sets → show components (editable qty) and "Available when all parts are in stock (currently: Classic Trio 8, …)". Availability = min(component qty / count). Each set has a **Sell on Coastline** toggle (on by default); a set turned off is left out of the catalog (`bundlesOff`).
 3. **Personalization:** Custom Label Candle → "Needs text from the shopper, and Coastline's orders can't carry it yet." Default: **Leave out for now** (excluded with a reason). Option: List anyway.
 4. **Back in Jan:** FC-16 → "Shows 0 until your Shopify stock changes." Info only.
 

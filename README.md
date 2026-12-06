@@ -64,6 +64,7 @@ Today, connecting one supplier takes 2 days to 3 weeks. The sample email thread 
 The prototype is **rule-based**. Suggestions carry an "AI suggestion" badge to show where a model would sit in production:
 
 - **Column mapping** on messy headers (synonyms + confidence today).
+- **Matching a price list to Shopify variants** when names don't line up ("Any", "Assorted", a scent missing from the list, a product named differently). Today: exact product + scent words, and the supplier confirms or fixes each guess.
 - **Reading free-text notes** such as "BUNDLE - pulls from travel tins" or "made to order 5-7 days" (regex today).
 - **Plain-English explanations** of file problems (templates today).
 - **Answering supplier questions in context**, e.g. "is marking fulfilled in Shopify enough?" (not built).
