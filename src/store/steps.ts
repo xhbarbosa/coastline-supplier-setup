@@ -11,22 +11,20 @@ export const GROUPS: { id: GroupId; title: string }[] = [
 ];
 
 export const STEP_ORDER: StepId[] = [
-  'welcome', 'team', 'method', 'connect', 'skuCheck',
-  'price', 'questions', 'mapping', 'issues', 'stockRules',
+  'welcome', 'method', 'connect', 'skuCheck',
+  'price', 'questions', 'mapping',
   'orders', 'shipping', 'review',
 ];
 
 const BASE: Record<StepId, Omit<StepMeta, 'id'>> = {
   welcome: { group: 'connect', title: 'Welcome', est: 1 },
-  team: { group: 'connect', title: 'Your team (optional)', est: 1 },
   method: { group: 'connect', title: 'Where do your products live today?', est: 1 },
   connect: { group: 'connect', title: 'Connect', est: 3 },
   skuCheck: { group: 'connect', title: 'Check your products', est: 1 },
   price: { group: 'products', title: 'Your price to Coastline', est: 2 },
   questions: { group: 'products', title: 'A few questions about your products', est: 2 },
-  mapping: { group: 'products', title: 'Match your columns', est: 2 },
-  issues: { group: 'products', title: 'Fix issues', est: 3 },
-  stockRules: { group: 'products', title: 'Stock rules', est: 1 },
+  // Dec 6: Match columns + Fix issues + Stock rules merged into one spreadsheet-style screen
+  mapping: { group: 'products', title: 'Review your products', est: 5 },
   orders: { group: 'orders', title: 'Orders & tracking', est: 2 },
   shipping: { group: 'shipping', title: 'Shipping & selling rules', est: 2 },
   review: { group: 'review', title: 'Review & submit', est: 1 },
@@ -57,9 +55,9 @@ export function isPlaceholderMethod(m?: Method) {
 
 /** SDD §5.2 / §8.5 */
 export function visibleStepIds(method?: Method): StepId[] {
-  if (!method) return ['welcome', 'team', 'method', 'connect', 'orders', 'shipping', 'review'];
-  if (isPlaceholderMethod(method)) return ['welcome', 'team', 'method', 'connect', 'review'];
-  if (method === 'shopify') return STEP_ORDER.filter((s) => !['mapping', 'issues', 'stockRules'].includes(s));
+  if (!method) return ['welcome', 'method', 'connect', 'orders', 'shipping', 'review'];
+  if (isPlaceholderMethod(method)) return ['welcome', 'method', 'connect', 'review'];
+  if (method === 'shopify') return STEP_ORDER.filter((s) => s !== 'mapping');
   return STEP_ORDER.filter((s) => !['skuCheck', 'price', 'questions'].includes(s));
 }
 

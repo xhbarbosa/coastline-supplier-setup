@@ -20,6 +20,12 @@ const FREQ: { id: NonNullable<Connection['inventoryFrequency']>; label: string; 
 ];
 const REQ_LABEL = { hourly: 'every hour', every4h: 'every 4 hours', daily: 'daily' } as const;
 
+/** The simulated server in this demo (data/ftpScenario.ts): there is no real SFTP behind it. */
+const DEMO_SERVER: FtpConfig = {
+  hostedByFlx: false, host: `sftp.${RIDGELINE_SERVER.hostSuffix}`, port: 22, username: 'coastline', password: RIDGELINE_SERVER.password,
+  auth: 'password', folder: '/outbound/inventory', pattern: 'ridgeline_inventory_*.csv',
+};
+
 const EMPTY_FTP: FtpConfig = { hostedByFlx: false, host: '', port: 22, username: '', password: '', auth: 'password', folder: '/', pattern: '*.csv' };
 
 export function ConnectFile() {
@@ -97,9 +103,9 @@ export function ConnectFile() {
           value={where}
           onChange={setWhere}
           options={[
+            { value: 'upload', icon: <FileSpreadsheet className="h-4 w-4" />, title: 'Upload it here', tech: 'CSV / Excel', subtitle: 'For a spreadsheet you update by hand.' },
             { value: 'ftp_theirs', icon: <Server className="h-4 w-4" />, title: 'On our server', tech: 'SFTP / FTP', subtitle: 'Flxpoint picks it up from you.' },
             { value: 'ftp_hosted', icon: <FolderInput className="h-4 w-4" />, title: 'In a folder Flxpoint hosts', tech: 'Hosted SFTP', subtitle: 'Your system drops it with us.' },
-            { value: 'upload', icon: <FileSpreadsheet className="h-4 w-4" />, title: 'Upload it here', tech: 'CSV / Excel', subtitle: 'For a spreadsheet you update by hand.' },
           ]}
         />
         <p className="text-xs text-slate-500">SFTP = a secure way for two systems to exchange files on a schedule.</p>
@@ -107,6 +113,12 @@ export function ConnectFile() {
 
       {where === 'ftp_theirs' && (
         <Card className="space-y-4 p-5">
+          <div className="flex items-center justify-between gap-3">
+            <p className="font-medium text-slate-900">Your server details</p>
+            <Button size="sm" variant="secondary" onClick={() => { setFtp(DEMO_SERVER); setResult(undefined); }}>
+              <Wand2 className="h-3.5 w-3.5" /> Fill in demo server
+            </Button>
+          </div>
           <div className="grid gap-4 md:grid-cols-[1fr_100px]">
             <Field label="Server address"><Input value={ftp.host} onChange={(e) => setFtp({ ...ftp, host: e.target.value })} /></Field>
             <Field label="Port"><Input type="number" value={ftp.port} onChange={(e) => setFtp({ ...ftp, port: Number(e.target.value) || 22 })} /></Field>

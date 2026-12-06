@@ -90,7 +90,7 @@ export async function POST(request: Request): Promise<Response> {
 }
 
 // Mirrors the "What they receive" preview in src/features/retailer/InviteDrawer.tsx: keep the two in step.
-const TEMPLATE_NOTE = "We'd love to carry your products. This short setup replaces our usual email back-and-forth: once it's done, stock, orders and tracking flow on their own.";
+const TEMPLATE_NOTE = "We'd love to carry your products. Once this setup is done, your stock, orders and tracking connect to Coastline on their own.";
 const PLAIN: Record<string, string> = {
   sku: 'SKU', title: 'name', cost: 'wholesale cost', quantity: 'stock', msrp: 'retail price', map: 'MAP',
   upc: 'UPC', brand: 'brand', weight: 'weight', image: 'image',
@@ -151,7 +151,7 @@ function inviteEmail(s: SupplierRow, link: string, sender: Sender) {
     <tr><td align="center">
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px">
         <tr><td style="padding:20px 28px;border-bottom:1px solid #e2e8f0">
-          <span style="display:inline-block;width:26px;height:26px;border-radius:7px;background:#0D9488;vertical-align:middle"></span>
+          <img src="${esc(new URL('/email/coastline-mark.png', link).href)}" width="28" height="28" alt="Coastline Living" style="display:inline-block;width:28px;height:28px;border:0;border-radius:7px;vertical-align:middle">
           <span style="font-weight:600;font-size:15px;color:#0f172a;margin-left:8px;vertical-align:middle">Coastline Living</span>
           <span style="font-size:15px;color:#94a3b8;vertical-align:middle">Supplier Setup</span>
         </td></tr>

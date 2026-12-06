@@ -2,7 +2,7 @@ import { toTable } from '../../lib/csv/headerDetect';
 import { parseCsv } from '../../lib/csv/parse';
 import { buildProducts, readFeed, runRules } from '../../lib/rules';
 import type { Action } from '../../store/reducer';
-import type { FieldMapping, Issue, Supplier } from '../../store/types';
+import type { CellEdits, FieldMapping, Issue, Supplier } from '../../store/types';
 
 /** Parse a sample feed and store mapping suggestions, issues and products. */
 export function ingestFeed(
@@ -15,7 +15,7 @@ export function ingestFeed(
   const products = buildProducts(table, mapping, supplier.requirements, issues);
   dispatch({
     type: 'UPDATE_SUPPLIER', id: supplier.id,
-    patch: { fileSource: { name, text, from }, mapping, issues, products },
+    patch: { fileSource: { name, text, from }, mapping, issues, products, cellEdits: {} },
     event: { who, text: `Loaded a sample file (${name}, ${table.rows.length} rows)` },
   });
   return { rows: table.rows.length, columns: table.headers.length };
@@ -26,9 +26,9 @@ export function feedTable(s: Supplier) {
 }
 
 /** Recompute issues + products after mapping or fix changes. */
-export function recompute(s: Supplier, mapping: FieldMapping[], issues: Issue[]) {
+export function recompute(s: Supplier, mapping: FieldMapping[], issues: Issue[], cellEdits: CellEdits = s.cellEdits ?? {}) {
   const table = feedTable(s);
-  if (!table) return { mapping, issues, products: s.products };
+  if (!table) return { mapping, issues, products: s.products, cellEdits };
   const next = runRules(table, mapping, s.requirements, issues);
-  return { mapping, issues: next, products: buildProducts(table, mapping, s.requirements, next) };
+  return { mapping, issues: next, products: buildProducts(table, mapping, s.requirements, next, cellEdits), cellEdits };
 }

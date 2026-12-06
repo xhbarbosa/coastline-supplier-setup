@@ -3,7 +3,7 @@ import type { ShopifyFlow } from '../lib/shopify/flow';
 export type SupplierId = string;
 export type Method = 'shopify' | 'ftp_theirs' | 'ftp_hosted' | 'upload' | 'api' | 'edi' | 'mixed';
 export type MixedJob = 'inventory' | 'orders' | 'tracking';
-export type Channel = 'shopify' | 'email' | 'file' | 'api' | 'edi';
+export type Channel = 'shopify' | 'email' | 'file' | 'api' | 'edi' | 'webhook';
 export type PartyKind = 'supplier' | 'teammate' | 'retailer';
 export interface Person { name: string; email: string; title?: string }
 export interface Party extends Person { kind: PartyKind }
@@ -25,9 +25,9 @@ export interface Requirements {
 
 export type GroupId = 'connect' | 'products' | 'orders' | 'shipping' | 'review';
 export type StepId =
-  | 'welcome' | 'team' | 'method'
+  | 'welcome' | 'method'
   | 'connect' | 'skuCheck'
-  | 'price' | 'mapping' | 'issues' | 'questions' | 'stockRules'
+  | 'price' | 'mapping' | 'questions'
   | 'orders'
   | 'shipping'
   | 'review';
@@ -49,8 +49,13 @@ export interface Connection {
   shopify?: { storeUrl: string; installedAt?: number; locationId?: string; variantCount?: number; missingSku?: string[] };
   ftp?: FtpConfig;
   inventoryFrequency?: 'hourly' | 'every4h' | 'daily';
-  orders?: Channel; tracking?: Channel; ordersEmail?: string;
-  testOrder?: { status: 'idle' | 'running' | 'passed'; at?: number };
+  orders?: Channel; tracking?: Channel; ordersEmail?: string; ordersWebhook?: string;
+  /** sent = a real test order went out and we're waiting for tracking to come back */
+  testOrder?: {
+    status: 'idle' | 'running' | 'sent' | 'passed'; at?: number;
+    channel?: Channel; po?: string; to?: string; tracking?: { carrier: string; number: string };
+    webhook?: { status: number; ms: number };
+  };
   mixed?: { inventory: Channel; orders: Channel; tracking: Channel; owners?: Partial<Record<MixedJob, Party>>; sentAt?: number };
 }
 
@@ -121,7 +126,12 @@ export interface Supplier {
   shopifyFlow?: Partial<ShopifyFlow>;
   /** File path: the sample feed (raw text kept so parsing is always real) */
   fileSource?: { name: string; text: string; from: 'server' | 'hosted' | 'upload' };
+  /** File path: values the supplier typed straight into the Fix issues table, by SKU (upper case) */
+  cellEdits?: CellEdits;
 }
+
+export type EditableCol = 'quantity' | 'cost' | 'msrp';
+export type CellEdits = Record<string, Partial<Record<EditableCol, string>>>;
 
 export interface AppState {
   now: number;

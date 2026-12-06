@@ -6,9 +6,11 @@ function devApi(): Plugin {
   return {
     name: 'dev-api',
     configureServer(server) {
-      server.middlewares.use('/api/invite', async (req, res) => {
+      server.middlewares.use('/api', async (req, res, next) => {
+        const name = (req.url ?? '').split('?')[0]!.replace(/^\//, '');
+        if (!['invite', 'test-order'].includes(name)) { next(); return; }
         try {
-          const mod = (await server.ssrLoadModule('/api/invite.ts')) as { POST: (r: Request) => Promise<Response> };
+          const mod = (await server.ssrLoadModule(`/api/${name}.ts`)) as { POST: (r: Request) => Promise<Response> };
           if (req.method !== 'POST') { res.statusCode = 405; res.end(); return; }
           const chunks: Buffer[] = [];
           for await (const c of req) chunks.push(c as Buffer);
@@ -17,7 +19,7 @@ function devApi(): Plugin {
             const v = req.headers[h];
             if (typeof v === 'string') headers.set(h, v);
           }
-          const r = await mod.POST(new Request(`http://${req.headers.host}/api/invite`, { method: 'POST', headers, body: Buffer.concat(chunks) }));
+          const r = await mod.POST(new Request(`http://${req.headers.host}/api/${name}`, { method: 'POST', headers, body: Buffer.concat(chunks) }));
           res.statusCode = r.status;
           r.headers.forEach((v, k) => res.setHeader(k, v));
           res.end(await r.text());

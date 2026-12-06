@@ -25,7 +25,7 @@ export function Board({ inviteOpen = false }: { inviteOpen?: boolean }) {
     <div>
       <div className="mb-6 flex items-end justify-between gap-4">
         <div>
-          <h1 className="text-[30px] font-semibold leading-tight text-slate-900">Suppliers</h1>
+          <h1 className="text-[2.1429rem] font-semibold leading-tight text-slate-900">Suppliers</h1>
           <p className="mt-1 text-slate-500">Everyone you've invited to connect to Coastline, and who has the ball right now.</p>
         </div>
         <Button onClick={() => nav('/coastline/invite')}><Plus className="h-4 w-4" /> Invite supplier</Button>
@@ -118,7 +118,7 @@ function Row({ s, now, onOpen, onNudge }: { s: Supplier; now: number; onOpen: ()
         </div>
       </td>
       <td className="px-3 py-3.5"><StatusPill stage={s.stage} /></td>
-      <td className="w-[130px] px-3 py-3.5">
+      <td className="w-[9.2857rem] px-3 py-3.5">
         {s.stage === 'live' ? (
           <span className="text-xs text-emerald-700">Live since {fmtDate(s.liveAt ?? now)}</span>
         ) : (
@@ -130,7 +130,7 @@ function Row({ s, now, onOpen, onNudge }: { s: Supplier; now: number; onOpen: ()
       </td>
       <td className="px-3 py-3.5">
         {ball ? <OwnerChip party={ball} you={ball.kind === 'retailer'} /> : <span className="text-slate-400">–</span>}
-        {ballNote && <p className="mt-0.5 max-w-[240px] truncate pl-8 text-xs text-slate-400">{ballNote}</p>}
+        {ballNote && <p className="mt-0.5 max-w-[17.1429rem] truncate pl-8 text-xs text-slate-400">{ballNote}</p>}
       </td>
       <td className="px-3 py-3.5">
         <span className={clsx(

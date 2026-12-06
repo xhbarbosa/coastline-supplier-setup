@@ -2,7 +2,7 @@ import { parseCsv } from '../csv/parse';
 import { toTable, type Table } from '../csv/headerDetect';
 import { fmtShortDate, parseMoney, parseQty, parseWeight } from '../csv/normalize';
 import { suggestMapping } from '../mapping/suggest';
-import type { FieldMapping, Issue, Product, Requirements } from '../../store/types';
+import type { CellEdits, FieldMapping, Issue, Product, Requirements } from '../../store/types';
 import { makeContext, skuKey, toFeedRows, type FeedRow, type Rule } from './context';
 import { COST_ABOVE_MSRP, COST_MISSING, OPTIONAL_MISSING, PARENT_MISSING, PARENT_ROW, UPC_SCI_NOTATION } from './catalog';
 import { BACKORDER_RE, MAP_PLACEHOLDER, MIXED_DATES, STATUS_BACKORDER, STATUS_DISCONTINUED, UNIT_IN_NUMBER } from './formats';
@@ -51,8 +51,9 @@ const choice = (issues: Issue[], id: string) => issues.find((i) => i.id === id);
 const chose = (issues: Issue[], id: string, fix: string) => choice(issues, id)?.chosenFixId === fix;
 const affects = (issues: Issue[], id: string, sku: string) => !!choice(issues, id)?.skus.includes(sku);
 
-/** Normalized rows with every fix applied → products as Coastline will see them. */
-export function buildProducts(table: Table, mapping: FieldMapping[], req: Requirements, issues: Issue[]): Product[] {
+/** Normalized rows with every fix applied → products as Coastline will see them.
+ *  `edits` (values typed in the Fix issues table) win over everything else. */
+export function buildProducts(table: Table, mapping: FieldMapping[], req: Requirements, issues: Issue[], edits: CellEdits = {}): Product[] {
   const rows = toFeedRows(table, mapping);
   const ctx = makeContext(rows, req);
   const keepOlderDup = chose(issues, 'DUPLICATE_SKU', 'undo');
@@ -80,6 +81,8 @@ export function buildProducts(table: Table, mapping: FieldMapping[], req: Requir
     if (text) quantity = text.chosenFixId === 'fixed' ? parseQty(text.input) ?? 0 : 0;
     const miss = qIssue('QTY_MISSING');
     if (miss) quantity = miss.chosenFixId === 'enter' ? parseQty(miss.input) ?? 0 : 0;
+    const edit = edits[sku] ?? {};
+    if (parseQty(edit.quantity) != null) quantity = parseQty(edit.quantity)!;
     if (quantity < 0) quantity = 0;
 
     let cost = parseMoney(r.v.cost);
@@ -87,6 +90,8 @@ export function buildProducts(table: Table, mapping: FieldMapping[], req: Requir
     if (above?.chosenFixId === 'useSibling' || above?.chosenFixId === 'enter') cost = parseMoney(above.input) ?? cost;
     const noCost = qIssue('COST_MISSING');
     if (noCost?.chosenFixId === 'enter') cost = parseMoney(noCost.input);
+    if (parseMoney(edit.cost) != null) cost = parseMoney(edit.cost);
+    const msrp = parseMoney(edit.msrp) ?? parseMoney(r.v.msrp);
 
     let upc: string | undefined = r.v.upc || undefined;
     if (qIssue('UPC_SCI_NOTATION')) upc = undefined;
@@ -96,7 +101,7 @@ export function buildProducts(table: Table, mapping: FieldMapping[], req: Requir
     const disc = qIssue('STATUS_DISCONTINUED');
     let lifecycle: Product['lifecycle'] = 'active';
     let restockDate: string | undefined;
-    if (bo) { lifecycle = 'backorder'; quantity = 0; restockDate = `2026-${bo[1]!.padStart(2, '0')}-${bo[2]!.padStart(2, '0')}`; }
+    if (bo) { lifecycle = 'backorder'; if (edit.quantity == null) quantity = 0; restockDate = `2026-${bo[1]!.padStart(2, '0')}-${bo[2]!.padStart(2, '0')}`; }
     if (disc && disc.chosenFixId !== 'active') lifecycle = 'discontinued';
 
     let excluded: Product['excluded'];
@@ -116,7 +121,7 @@ export function buildProducts(table: Table, mapping: FieldMapping[], req: Requir
       title: (r.v.title ?? '').replace(/\s+/g, ' ').trim(),
       brand: r.v.brand || undefined,
       cost,
-      msrp: parseMoney(r.v.msrp),
+      msrp,
       map: map && map > 0 ? map : undefined,
       quantity,
       upc,

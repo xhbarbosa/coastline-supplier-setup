@@ -97,7 +97,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastCtx.Provider value={push}>
       {children}
-      <div className="pointer-events-none fixed bottom-14 right-4 z-[70] flex flex-col items-end gap-2">
+      <div className="pointer-events-none fixed bottom-4 right-4 z-[70] flex flex-col items-end gap-2">
         {items.map((t) => (
           <div key={t.id} className="pointer-events-auto flex max-w-sm items-start gap-2.5 rounded-lg bg-slate-900 px-4 py-3 text-sm text-white shadow-xl">
             {t.tone === 'success' ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" /> : <Info className="mt-0.5 h-4 w-4 shrink-0 text-sky-400" />}

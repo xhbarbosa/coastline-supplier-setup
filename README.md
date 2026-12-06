@@ -8,17 +8,15 @@ The reseller signs in (demo account: `dana@coastline-example.com` / `coastline-d
 
 ## Demo in 2 minutes
 
-The dark **Demo controls** bar at the bottom is not part of the product. It switches who you are, resets the data, and moves the clock forward. Its **prototype notes** checkbox shows the evaluator-facing annotations (Flxpoint job names, assumed field names, where an LLM would sit, demo shortcuts like "try a wrong password"). They are off by default so the supplier screens read like the real product.
+There are no demo controls on screen: every page looks like the real product. To see a supplier's side, open a supplier on the board and click **Open their setup (demo)**, or use the link from the invite email.
 
-0. **Sign in and invite**: click **Invite supplier**, use your own email as the contact, and send. Open the email on another device: the link goes straight into the setup, and the board shows each step as it's done.
-1. **Coastline (Dana)**: the supplier board. The "Who has the ball" column shows who has to act next. Bluefin has been idle 6 days, so click **Nudge**.
-2. **Saltmarsh (Jenna)**: a small candle brand on Shopify. Install the app (mocked), fix 3 missing SKUs, upload the emailed price list, answer the made-to-order and bundle questions, run a test order, then submit. The end screen shows the supplier's minutes in the flow.
-3. **Back on Coastline**: open Saltmarsh and click **Approve & go live**, or **Request changes** to reopen a single step.
-4. **Ridgeline (Marcus)**: a distributor's IT person on SFTP. Test the connection (it fails, then gets a one-click fix), load the sample file, check 2 column matches, and resolve the issues found in the real CSV.
-5. **+2 days**: automatic nudges go to whoever is stalled.
-6. **Summit (Priya)**: an EDI team. Test the 846 (0 of 5 items would import), click **Fix it for me** (5 of 5), and see the restock date that the 846 can't carry.
-
-**Reset demo** puts everything back.
+1. **Sign in and invite**: click **Invite supplier**, use your own email as the contact, and send. Open the email on another device: the link goes straight into the setup, and the board shows each step as it's done.
+2. **The board**: the "Who has the ball" column shows who has to act next. Bluefin has been idle 6 days, so click **Nudge**.
+3. **As a supplier, with a spreadsheet**: on "Where do your products live today?" pick **In a spreadsheet** and upload `sample-files/ridgeline-distribution_inventory-feed_ftp.csv` (or any CSV of yours). On **Review your products** confirm the 2 unsure columns, settle the red findings (buttons or type the value in the spreadsheet), then send yourself a real test order by email and click **Add tracking** in it, and submit.
+4. **As a supplier, on Shopify** (Saltmarsh): install the app (mocked), fix 3 missing SKUs, upload the emailed price list, answer the made-to-order and bundle questions, run a test order, then submit.
+5. **From their server (SFTP)**: there is no real server in the demo. **Fill in demo server** fills the simulated server's details; change the password or folder to see the plain-English failures and their one-click fixes.
+6. **Back on Coastline**: open the supplier and click **Approve & go live**, or **Request changes** to reopen a single step.
+7. **Summit (EDI)**: test the 846 (0 of 5 items would import), click **Fix it for me** (5 of 5), and see the restock date that the 846 can't carry.
 
 ## The problem
 
@@ -39,7 +37,7 @@ Today, connecting one supplier takes 2 days to 3 weeks. The sample email thread 
 | Flow | Who | Depth |
 |---|---|---|
 | Shopify | Small brand (Saltmarsh) | Full: install, SKU check, price list matched to variants, catalog questions, orders and tracking with a test order, shipping and rules, review |
-| File / SFTP | Mid-size distributor (Ridgeline) | Full: their server or a Flxpoint-hosted folder or upload, test connection with plain-English failures, column mapping with confidence, Fix issues (18 rules on the real CSV), stock rules, orders, review |
+| File / SFTP | Mid-size distributor (Ridgeline) | Full: their server or a Flxpoint-hosted folder or upload, test connection with plain-English failures, one spreadsheet-style Review your products screen (column matching, 18 rules on the real CSV, editable cells, stock rules), orders by email (real test email), SFTP file or webhook (real POST), review |
 | EDI | Large distributor (Summit) | Specs + a real 846 validator and fixer |
 | API | Distributor with developers (Bluefin) | Specs, the 4 calls to build, send to developer |
 | Mixed | Anyone | Pick a channel and an owner per job; each person gets only their part |
@@ -58,7 +56,7 @@ Today, connecting one supplier takes 2 days to 3 weeks. The sample email thread 
 | 7 | Bundles don't match the gift sets | Bundles are detected from the notes and their components confirmed |
 | 8 | Shopify price is retail, not wholesale | "Which price is what you charge us?" asked during setup |
 | 9 | Carriers and ship days come out on day 16 | Shipping step: carriers, ship days, handling time, items that ship separately |
-| 10 | "We mark orders fulfilled in Shopify, is that enough?" | Answered in the flow and proven with a simulated test order |
+| 10 | "We mark orders fulfilled in Shopify, is that enough?" | Answered in the flow and proven with a test order (simulated for Shopify; a real email or webhook for the other paths) |
 | 11 | Retailer has to "check with the Flxpoint team" | The retailer sets the rules in the invite, so the app resolves exceptions on the spot |
 
 ## Where AI would sit
@@ -105,17 +103,23 @@ Checked against Flxpoint's help center, EDI Help Center and API docs:
 
 ## What I left out and why
 
+- **Separate Match columns / Fix issues / Stock rules screens**: merged into one spreadsheet-style screen after a test run. Going screen to screen, the supplier forgot what the previous one said; seeing every row with its values and problems at once is closer to the spreadsheet they already know.
+- **Abuse limits on the test-order endpoint**: it checks the invite token, sends fixed content to one recipient and only POSTs to public https URLs, but a real version would also rate-limit per token and sign webhooks (HMAC header with a per-supplier secret).
+- **Product photos**: the sample files point at fictional image URLs, so cards show a stand-in picture drawn from the product name and color.
+
 - **Real integrations and auth.** Mocked per the brief, with realistic failures (wrong password, folder not found, no matching file) so the error UX is real.
 - **Full API and Mixed flows.** Specs, the calls to build and hand-offs only. The two full flows (Shopify, file) cover the most common suppliers and the most pain. EDI got a real 846 validator because that is that persona's actual pain.
 - **Exact FTP order/tracking templates.** Flxpoint provides them per account, so they are previews, not claimed specs.
 - **Pricing rules, sales channels, order routing.** These are configured after the source is live, per the brief.
 - **Real emails beyond the invite.** The invite is sent for real (Resend). Nudges and hand-offs are still previews marked "simulated".
+- **A "Your team" step.** An early version asked the supplier who handles products, orders, shipping and billing right after the welcome. I removed it: the reseller already invites the person who handles products, and an established supplier already knows who does what, so asking up front only added minutes. The real need, a colleague doing one part, is covered by "Send this step to a teammate" on every step, and the one contact Coastline needs (where orders go) is asked in the Orders step.
 - **Real reseller accounts.** One demo reseller account, with its credentials on the login screen. Sign-up, password reset and team members are not built.
 - **Link expiry and revocation.** Invite links are long random tokens but don't expire yet; the copy describes the intended 14-day expiry.
 - **Mixed owners on the board.** The board shows the owner of the step, not of each part of a mix.
 - **The API inventory endpoint path.** Described, not named, because it wasn't confirmed in the docs.
 - **Mobile polish and multi-language.** Desktop first; not needed to prove the concept.
-- **LLM calls.** Rule-based, marked where a model would sit (turn on prototype notes to see the markers).
+- **LLM calls.** Rule-based; the places a model would sit are listed in "Where AI would sit" above and carry an "AI suggestion" badge in the UI.
+- **Demo controls.** An earlier version had a dark demo bar (switch persona, skip days to trigger auto-nudges, reset). I removed it so every screen reads as the real product; nudges are shown with the manual **Nudge** button, and auto-nudges follow the real clock.
 
 ## Run locally
 

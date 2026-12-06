@@ -1,6 +1,9 @@
 import { useState, type ReactNode } from 'react';
-import { CheckCircle2, Clock, PartyPopper, Pencil, Send } from 'lucide-react';
-import { Button, Card, Checkbox, ProductPreviewCard } from '../../../components/ui';
+import clsx from 'clsx';
+import { Check, CheckCircle2, PartyPopper, Pencil, Send } from 'lucide-react';
+import { Button, Card, ProductPreviewCard, ProductThumb } from '../../../components/ui';
+import { FIELD } from '../../../data/flxFields';
+import { fmtMoney } from '../../../lib/csv/normalize';
 import { LOCATIONS } from '../../../data/saltmarshShopify';
 import { productStats } from '../../../lib/shopify/flow';
 import { isFileMethod, isPlaceholderMethod, METHOD_LABEL } from '../../../store/steps';
@@ -9,7 +12,7 @@ import { useSetup } from '../SetupContext';
 import { pickFilePreview } from './Mapping';
 import { StepFrame } from '../StepFrame';
 
-const CHANNEL_LABEL = { shopify: 'In your Shopify admin', email: 'By email', file: 'As a file in your folder', api: 'Through the API', edi: 'By EDI' } as const;
+const CHANNEL_LABEL = { shopify: 'In your Shopify admin', email: 'By email', file: 'As a file on your SFTP server', api: 'Through the API', edi: 'By EDI', webhook: 'Sent to your system (webhook)' } as const;
 
 export function pickPreview(products: Product[]): Product[] {
   if (products.some((p) => p.sourceRow != null)) return pickFilePreview(products);
@@ -34,18 +37,14 @@ export function Review() {
 
   if (submitted) {
     return (
-      <div className="mx-auto max-w-[620px] py-10 text-center">
+      <div className="mx-auto max-w-[44.2857rem] py-10 text-center">
         <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-emerald-700"><PartyPopper className="h-7 w-7" /></span>
-        <h1 className="mt-5 text-[30px] font-semibold text-slate-900">{supplier.stage === 'live' ? "You're live!" : 'Sent!'}</h1>
-        <p className="mt-3 text-[15px] text-slate-600">
+        <h1 className="mt-5 text-[2.1429rem] font-semibold text-slate-900">{supplier.stage === 'live' ? "You're live!" : 'Sent!'}</h1>
+        <p className="mt-3 text-[1.0714rem] text-slate-600">
           {supplier.stage === 'live'
             ? 'Coastline approved your setup. Products start syncing on the next scheduled run.'
             : "Dana will review it, usually within a day. We'll email you when you're live. Nothing else needed from you."}
         </p>
-        <Card className="mx-auto mt-8 inline-block px-8 py-5">
-          <p className="text-sm text-slate-500">Your time in this setup</p>
-          <p className="text-4xl font-semibold text-brand-700">{supplier.minutesInFlow ?? minutesInFlow} min</p>
-        </Card>
       </div>
     );
   }
@@ -73,9 +72,6 @@ export function Review() {
       continueHint={!ok ? 'Tick "I confirm" to send' : undefined}
       hideHandOff
     >
-      <p className="-mt-4 inline-flex items-center gap-1.5 rounded-full bg-brand-50 px-3 py-1 text-sm text-brand-800" title="Measured only while you were active on this page.">
-        <Clock className="h-3.5 w-3.5" /> {minutesInFlow} min of your time so far
-      </p>
 
       <div className="space-y-3">
         <Summary title="Connect" step="connect" onEdit={goTo}>
@@ -103,14 +99,26 @@ export function Review() {
               {stats.excluded ? <span className="block text-slate-500">{stats.excluded} left out for now: {excludedWhy(supplier.products)}</span> : null}
             </>}</Line>
             {supplier.priceList && <Line label="Your price">Wholesale from your price list ({supplier.priceList.matched} of {supplier.priceList.total} lines matched{supplier.priceList.inherited ? `, ${supplier.priceList.inherited} priced like similar items` : ''})</Line>}
-            {isFileMethod(m) && supplier.mapping.length > 0 && <Line label="Columns">{supplier.mapping.filter((x) => x.target !== 'ignore').length} of {supplier.mapping.length} matched · {supplier.issues.filter((i) => i.severity === 'blocking').length} issues fixed by you, {supplier.issues.filter((i) => i.severity === 'auto').length} automatically</Line>}
+            {isFileMethod(m) && supplier.mapping.length > 0 && (
+              <Line label="Columns">
+                {supplier.mapping.filter((x) => x.target !== 'ignore').length} of {supplier.mapping.length} matched
+                <span className="mt-1.5 grid grid-cols-2 gap-x-6 gap-y-0.5 lg:grid-cols-3">
+                  {supplier.mapping.map((x) => (
+                    <span key={x.column} className="truncate text-[0.86rem]">
+                      <span className="text-slate-500">{x.column}</span> <span className="text-slate-300">→</span> {x.target === 'ignore' ? <span className="text-slate-400">not imported</span> : FIELD[x.target].label.replace(/ \(.*\)$/, '')}
+                    </span>
+                  ))}
+                </span>
+              </Line>
+            )}
             {supplier.shopifyFlow?.priceSource === 'discount' && <Line label="Your price">{supplier.shopifyFlow.discountPct}% off your Shopify price</Line>}
+            {!supplier.seedSummary && supplier.products.length > 0 && <ProductTable products={supplier.products} />}
           </Summary>
         )}
 
         {!placeholder && (
           <Summary title="Orders & tracking" step="orders" onEdit={goTo}>
-            <Line label="Orders">{conn?.orders ? CHANNEL_LABEL[conn.orders] : '–'}{conn?.ordersEmail ? ` (${conn.ordersEmail})` : ''}</Line>
+            <Line label="Orders">{conn?.orders ? CHANNEL_LABEL[conn.orders] : '–'}{conn?.ordersEmail ? ` (${conn.ordersEmail})` : conn?.ordersWebhook ? ` (${conn.ordersWebhook})` : ''}</Line>
             <Line label="Test order">{conn?.testOrder?.status === 'passed' ? <span className="inline-flex items-center gap-1 text-emerald-700"><CheckCircle2 className="h-4 w-4" /> Passed</span> : 'Not run'}</Line>
           </Summary>
         )}
@@ -133,7 +141,16 @@ export function Review() {
         </section>
       )}
 
-      <Checkbox checked={ok} onChange={setOk} label="I confirm this is correct" />
+      <label className={clsx('flex cursor-pointer items-center gap-4 rounded-xl border-2 p-5 transition-colors', ok ? 'border-brand-600 bg-brand-50' : 'border-slate-300 bg-white hover:border-brand-400')}>
+        <input type="checkbox" className="sr-only" checked={ok} onChange={(e) => setOk(e.target.checked)} />
+        <span className={clsx('flex h-7 w-7 shrink-0 items-center justify-center rounded-md border-2 transition-colors', ok ? 'border-brand-600 bg-brand-600 text-white' : 'border-slate-400 bg-white')}>
+          {ok && <Check className="h-5 w-5" strokeWidth={3} />}
+        </span>
+        <span>
+          <span className="block text-lg font-semibold text-slate-900">I confirm these details are correct</span>
+          <span className="block text-sm text-slate-600">Coastline uses them to list your products and send you orders. You can still change things after Dana reviews.</span>
+        </span>
+      </label>
     </StepFrame>
   );
 }
@@ -145,14 +162,57 @@ function excludedWhy(products: Product[]) {
   return [...counts].map(([r, n]) => (counts.size > 1 ? `${n} ${r.toLowerCase()}` : r.toLowerCase())).join(', ');
 }
 
+/** Every product, read-only, the way Coastline will import it. */
+function ProductTable({ products }: { products: Product[] }) {
+  const rows = [...products].sort((a, b) => Number(!!a.excluded) - Number(!!b.excluded));
+  return (
+    <div className="-mx-4 mt-3 overflow-x-auto border-t border-slate-100">
+      <table className="w-full text-sm">
+        <thead className="bg-slate-50 text-left text-xs text-slate-500">
+          <tr>
+            <th className="px-4 py-2 font-medium">Product</th>
+            <th className="px-2 py-2 text-right font-medium">Wholesale</th>
+            <th className="px-2 py-2 text-right font-medium">Retail</th>
+            <th className="px-2 py-2 text-right font-medium">Min. ad price</th>
+            <th className="px-2 py-2 text-right font-medium">Stock</th>
+            <th className="px-4 py-2 font-medium">On Coastline</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-slate-100">
+          {rows.map((p) => (
+            <tr key={p.sku + (p.sourceRow ?? '')} className={p.excluded ? 'text-slate-400' : 'text-slate-800'}>
+              <td className="px-4 py-1.5">
+                <span className="flex items-center gap-2.5">
+                  <ProductThumb p={p} className="h-9 w-9 shrink-0 overflow-hidden rounded-md [&_span]:hidden" />
+                  <span className="min-w-0">
+                    <span className="block truncate font-medium">{p.title}{Object.values(p.options).length ? <span className="font-normal text-slate-500"> · {Object.values(p.options).join(' · ')}</span> : null}</span>
+                    <span className="block font-mono text-xs text-slate-400">{p.sku}</span>
+                  </span>
+                </span>
+              </td>
+              <td className="px-2 py-1.5 text-right tabular-nums">{fmtMoney(p.cost)}</td>
+              <td className="px-2 py-1.5 text-right tabular-nums">{fmtMoney(p.msrp)}</td>
+              <td className="px-2 py-1.5 text-right tabular-nums">{p.map != null ? fmtMoney(p.map) : <span className="text-slate-300">none</span>}</td>
+              <td className="px-2 py-1.5 text-right tabular-nums">{p.allowBackorders ? 'Made to order' : p.quantity}</td>
+              <td className="px-4 py-1.5 text-xs">
+                {p.excluded ? `Not listed · ${p.excluded.reason.toLowerCase()}` : p.lifecycle === 'backorder' ? `Listed · back ${p.restockDate}` : p.quantity === 0 && !p.allowBackorders ? 'Listed · out of stock' : <span className="text-emerald-700">Listed</span>}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 function Summary({ title, step, onEdit, children }: { title: string; step: StepId; onEdit: (s: StepId) => void; children: ReactNode }) {
   return (
     <Card className="p-4">
       <div className="mb-2 flex items-center justify-between">
-        <h3 className="font-semibold text-slate-900">{title}</h3>
+        <h3 className="text-lg font-semibold text-slate-900">{title}</h3>
         <button type="button" onClick={() => onEdit(step)} className="inline-flex items-center gap-1 text-sm font-medium text-brand-700 hover:text-brand-800"><Pencil className="h-3.5 w-3.5" /> Edit</button>
       </div>
-      <dl className="space-y-1 text-sm">{children}</dl>
+      <dl className="space-y-1.5 text-[0.95rem]">{children}</dl>
     </Card>
   );
 }

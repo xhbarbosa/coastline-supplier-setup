@@ -153,9 +153,9 @@ export interface Requirements {
 
 export type GroupId = 'connect' | 'products' | 'orders' | 'shipping' | 'review';
 export type StepId =
-  | 'welcome' | 'team' | 'method'                         // group: connect
+  | 'welcome' | 'method'                         // group: connect
   | 'connect' | 'skuCheck'                                // connect
-  | 'price' | 'mapping' | 'issues' | 'questions' | 'stockRules' // products
+  | 'price' | 'mapping' | 'questions' // products (issues + stockRules merged into mapping, Dec 6)
   | 'orders'                                              // orders (orders + tracking + test)
   | 'shipping'                                            // shipping & rules (+ business)
   | 'review';                                             // review
@@ -238,7 +238,7 @@ export interface AppState {
 - `daysIdle(s)` = `floor((now - lastActivityAt) / 1 day)`.
 - `progress(s)` = done steps / visible steps.
 - `blockingCount(s)` = issues with severity `blocking` and no fix chosen.
-- `visibleSteps(method)` (§8.5): Shopify hides `mapping`/`issues`/`stockRules`. FTP/upload hides `skuCheck`/`price`/`questions`. API/EDI/Mixed shows `welcome`/`team`/`method`/`connect`/`review` only.
+- `visibleSteps(method)` (§8.5): Shopify hides `mapping` (Review your products). FTP/upload hides `skuCheck`/`price`/`questions`. API/EDI/Mixed shows `welcome`/`method`/`connect`/`review` only.
 - `minutesLeft(s)` = sum of the estimate minutes (§8.5) of the remaining visible steps.
 
 ### 5.3 Actions (reducer)
@@ -271,7 +271,7 @@ The Ridgeline/Summit invites also require `upc`.
 | id | Name | Persona | Method | Stage | Steps state | Ball with | Last activity | Notes |
 |---|---|---|---|---|---|---|---|---|
 | saltmarsh | Saltmarsh Candle Co. | small_brand | – | invited | all todo | Jenna Morales (owner) | today | Contacts: Jenna (jenna@saltmarsh-example.com), Theo Morales (website, theo@saltmarsh-example.com). Invite note from Dana: "So excited to carry your candles! This replaces our email back-and-forth." |
-| ridgeline | Ridgeline Distribution | mid_distributor | ftp_theirs | in_progress | welcome/team/method done; `connect` handed off to Marcus Lee (IT, marcus@ridgeline-example.com) by Paula Grant (sales) | Marcus (teammate) | 1 day ago | The demo starts Marcus's part from S4b. |
+| ridgeline | Ridgeline Distribution | mid_distributor | ftp_theirs | in_progress | welcome/method done; `connect` handed off to Marcus Lee (IT, marcus@ridgeline-example.com) by Paula Grant (sales) | Marcus (teammate) | 1 day ago | The demo starts Marcus's part from S4b. |
 | summit | Summit National Supply | large_distributor | edi | in_progress | connect: in_progress | Priya Shah, EDI Coordinator | 4 days ago | `edi.lastResult` empty until validated |
 | tidewater | Tidewater Linen Co. | small_brand | upload | submitted | all done | Coastline (Dana) | 1 day ago | 22 products, 1 warning ("3 products missing images"), 11 min in flow |
 | mossbank | Mossbank Pet Supply | small_brand | shopify | live | all done | – | 6 days ago | 14 min in flow, live since Nov 30 |
@@ -435,7 +435,7 @@ Generated from the catalog + notes:
   - Left 280px checklist (5 groups, sub-steps with status icons, owner avatar on handed-off steps, "about N min left").
   - Main column max-width 760px.
   - Footer per step: Back · "Send this step to a teammate" (link) · primary Continue.
-- **Demo bar:** fixed bottom, 40px, dark slate, label "DEMO CONTROLS". Contents:
+- **Demo bar:** *removed Dec 6 so every screen reads as the real product (the supplier link is now opened from the board or the invite email; prototype notes stay off).* Original spec, fixed bottom, 40px, dark slate, label "DEMO CONTROLS". Contents:
   - View select: Coastline (Dana) · Saltmarsh (Jenna) · Ridgeline (Marcus) · Summit (Priya)
   - `+1 day`, `+2 days`
   - `Reset demo` (confirm dialog)
@@ -518,7 +518,6 @@ Estimated minutes shown in the checklist are in brackets.
 | Group | Step id | Title | Shown for | Est. |
 |---|---|---|---|---|
 | Connect | welcome | Welcome | all | 1 |
-| Connect | team | Your team (optional) | all | 1 |
 | Connect | method | Where do your products live today? | all | 1 |
 | Connect | connect | Connect your store / Connect your file / Set up EDI / Set up the API / Set up a mix | all | 2–4 |
 | Connect | skuCheck | Check your products | shopify | 1 |
@@ -531,7 +530,7 @@ Estimated minutes shown in the checklist are in brackets.
 | Shipping & rules | shipping | Shipping & selling rules | shopify, ftp, upload | 2 |
 | Review | review | Review & submit | all | 1 |
 
-For API/EDI/Mixed: welcome, team, method, connect (the placeholder page), review ("Send to Coastline: we'll finish this with your team").
+For API/EDI/Mixed: welcome, method, connect (the placeholder page), review ("Send to Coastline: we'll finish this with your team").
 
 **welcome**
 - Headline: "Hi Jenna, Coastline Living wants to sell your products."
@@ -542,12 +541,10 @@ For API/EDI/Mixed: welcome, team, method, connect (the placeholder page), review
 - CTA **Let's start**.
 - Small: "Why are we asking? Coastline uses Flxpoint to keep your stock in sync, send you orders and get tracking back."
 
-**team** (skippable)
-- 4 rows: Products & data / Orders / Shipping / Billing. Each has a select "That's me" (default) or "Someone else" → name + email.
-- Link "Skip, I'll do it all".
-- Explains: "Anyone you add only gets the steps you send them."
+**team**: *removed Dec 6.* It asked who handles products, orders, shipping and billing before anything useful happened. The reseller already sends the invite to the person who handles products, and suppliers that onboard with a retailer usually have these roles defined already, so the screen was friction at the start of the flow. Two things replace it: "Send this step to a teammate" on every step (the moment a hand-off is actually needed), and the orders email asked in the Orders step (the one contact Coastline needs to operate). `Supplier.contacts` stays in the data model for seeded suppliers but is no longer collected.
 
-**method**: RadioCards.
+**method**: *updated Dec 6:* Shopify and "In a spreadsheet" lead as two large cards under "Most suppliers pick one of these"; "A file from our system", the API, EDI and a mix are always visible below as smaller cards under "If your IT or EDI team connects your systems" (no collapsed section). On the file connect step, "Upload it here" is the first option, and "On our server" has a **Fill in demo server** button (the server is simulated per the brief's "mock it all").
+Original spec: RadioCards.
 - **On my Shopify store** (Shopify app) · "Recommended if you sell on Shopify: your products and stock sync automatically"
 - **In a spreadsheet** (CSV/Excel upload) · "Upload it here. We'll handle the format"
 - **A file from our system** (FTP / SFTP) · "Your system drops a file on a schedule"
@@ -592,24 +589,31 @@ Below them, an optional input: "Have a website? Paste it and we'll check." If it
 - Then **Get a sample file**: "Fetch from your server" (loads the Ridgeline sample) or drag a file.
 - Schedule: "How often will the file update?" select, with Coastline's requirement next to it ("Coastline needs at least daily ✓").
 
-**mapping**
+**mapping → "Review your products"**: *updated Dec 6: Match your columns, Fix issues and Stock rules are now one spreadsheet-style screen (`steps/Mapping.tsx`, step id `mapping`; `issues` and `stockRules` were removed). In testing, suppliers forgot what the previous screen said and wanted to see every row and value at once, like the spreadsheet they uploaded.* Layout, top to bottom, under a sticky progress line (columns to confirm · decisions made · defaults · fixed for you):
+1. **Your columns**: only the low-confidence columns, as one-line questions with sample chips, "That's right" and "Use our suggestions"; the auto-matched ones in a collapsed grid. Changes recompute everything immediately.
+2. **What we found**: every blocking and warning finding as one compact card (title, plain detail, SKU chips that jump to the row, fix buttons with the current choice highlighted, "Next time" tip). Warnings show their default as already selected.
+3. **The spreadsheet**: every product as Coastline will import it (SKU, product, wholesale, retail, min. ad price, stock, UPC, on Coastline, what we found). Cells touched by a finding are tinted (red = needs a decision, amber = default applied, green = settled, blue = fixed for you) and show the file's value crossed out above the imported one. Stock, wholesale and retail are editable; typing values for every row of a finding settles it (`Supplier.cellEdits`, applied last in `buildProducts`). File order is kept so rows don't jump while typing; a toggle shows only rows to check.
+4. **Handled for you**: auto-fixes with Undo, and the rules applied to every future file (discontinued, backorder dates, blank/text/negative stock → 0, update frequency).
+Continue needs: no pending column, no missing required field, no unresolved blocking finding. The original three-screen spec follows for reference.
+
+**mapping** (original)
 - Table: Your column → sample values (3) → Flxpoint field (select) → ConfidenceDot. Low-confidence rows are highlighted at the top: "14 of 16 matched automatically, check these 2."
 - Right: a sticky 3-card live preview. AiBadge on the suggestion column.
 - Hovering a field shows its Flxpoint name and the job it feeds.
 
-**issues**
+**issues** (original, merged into Review your products)
 - Header counts (computed). Filter tabs: Needs you · Warnings · Fixed automatically.
 - IssueCard: icon by severity, title, detail, affected SKUs (chips; click → highlight the row in a mini table), fix buttons (the chosen one shows ✓ and Undo), inline input when needed, "💡 Next time: {exportTip}".
 - Continue is disabled until no unresolved blocking issues remain. A sticky banner says "2 left that need you".
 - Right rail: product preview updating live.
 
-**stockRules**
+**stockRules** (original, merged into Review your products)
 - "Text quantities": a table of the values found (`50+` → 50, `In Stock` → {fix}, `N/A` → 0) as read-only results of the fixes.
 - "Discontinued → don't list" ✓.
 - "Backorder with a date → show 0, keep the date" ✓.
 - Update frequency recap.
 
-**orders** (orders + tracking + test)
+**orders** (orders + tracking + test): *updated Dec 6.* Options: Shopify stores get **In my Shopify admin** (recommended), then **By email**, then **Sent to my system (webhook)**. Everyone else gets **By email** first (recommended), **As a file on my SFTP server** only when they connected an SFTP server (spreadsheet uploaders have no folder, so it is not offered), then the webhook. The test order is real where it can be: **email** sends an actual message through Resend (`api/test-order.ts`) with the order and an **Add tracking** button that opens `/invite/<token>/orders?test=<PO>`; entering a carrier and number there passes the test (the original tab updates through the normal poll). **Webhook** really POSTs a JSON order to the supplier's https URL (public hosts only, 6 s timeout, no redirects) and passes on a 2xx; tracking then comes back through the Flxpoint API (*assumption: Flxpoint's documented API flow has the source pull orders; the push option is ours*). Shopify and SFTP tests stay simulated and say so; the SFTP test offers the order file as a download. Original spec:
 - "How should Coastline's orders reach you?" RadioCards differ by method:
   - Shopify: **In my Shopify admin** (recommended: "They show up like your own website orders, tagged Coastline") · **By email** (email input).
   - FTP: **As a file in my folder** (`/orders`, example CSV preview) · **By email**.
@@ -689,7 +693,7 @@ A small "Demo: try a wrong password" link fills in a bad password.
 1. (Before story, shown outside the app) The 17-day email thread.
 2. **Coastline board:** the ball column, Tidewater waiting on Dana, Bluefin stalled → manual nudge preview.
 3. **Invite:** open the drawer, show requirements + preview (Saltmarsh already invited; show the template).
-4. **Switch to Saltmarsh:** welcome → skip team → Shopify detected → install → location → SKU check → price list → questions → orders + test order → shipping (rules pre-filled) → review → "Your time: N min".
+4. **Switch to Saltmarsh:** welcome → Shopify detected → install → location → SKU check → price list → questions → orders + test order → shipping (rules pre-filled) → review → "Your time: N min".
 5. **Coastline:** Saltmarsh "Waiting on you" → detail → Approve & go live.
 6. **Switch to Ridgeline (Marcus):** test-connection failures → fix → sample → mapping (2 to check) → Fix issues → orders → submit.
 7. **+2 days:** auto-nudges on the board.
@@ -703,7 +707,7 @@ A small "Demo: try a wrong password" link fills in a bad password.
 | # | Phase | Est. | Done when |
 |---|---|---|---|
 | 0 | Scaffold (§4), Tailwind tokens, UI components needed now, store + seed + localStorage + Reset + clock, routes, DemoBar, retailer shell, supplier shell with checklist | 0:45 | Views switch, Reset works, the board lists 7 seeded suppliers with correct ball/idle values |
-| 1 | Shopify flow: welcome, team, method, connect, skuCheck, price (real parse §7.2), questions, orders + test, shipping, review. Saltmarsh tests | 2:45 | Saltmarsh runs welcome → submit with no dead ends, time readout works |
+| 1 | Shopify flow: welcome, method, connect, skuCheck, price (real parse §7.2), questions, orders + test, shipping, review. Saltmarsh tests | 2:45 | Saltmarsh runs welcome → submit with no dead ends, time readout works |
 | 2 | File flow: connect (3 options + FTP mock), sample, mapping, issues (all 18 rules), stockRules, orders (file/email). Ridgeline tests | 2:00 | All 18 issues appear with working fixes, counts are computed, previews update |
 | 3 | Board polish: nudges (manual + auto on tick), hand-off modal + banners, ball/idle styling | 0:50 | +2 days produces auto-nudges, and the hand-off shows on the board |
 | 4 | Invite drawer + supplier detail + approve / request changes | 1:00 | Approve flips Saltmarsh to Live; request changes reopens a step |

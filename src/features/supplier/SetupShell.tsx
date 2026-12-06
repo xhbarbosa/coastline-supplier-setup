@@ -102,9 +102,9 @@ export function SetupShell() {
 
   return (
     <SetupContext.Provider value={ctx}>
-      <div className="min-h-[calc(100vh-40px)] bg-slate-50">
+      <div className="min-h-screen bg-slate-50">
         <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
-          <div className="mx-auto flex h-14 max-w-[1240px] items-center gap-3 px-6">
+          <div className="mx-auto flex h-14 max-w-[100rem] items-center gap-3 px-6">
             <CoastlineMark size={28} />
             <p className="font-semibold text-slate-900">Coastline Living <span className="font-normal text-slate-400">· Supplier Setup</span></p>
             <span className="ml-3 hidden items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-1 text-xs text-slate-500 md:inline-flex">
@@ -121,9 +121,9 @@ export function SetupShell() {
           </div>
         </header>
 
-        <div className="mx-auto flex max-w-[1240px] gap-10 px-6 py-8">
-          <aside className="w-[280px] shrink-0">
-            <div className="sticky top-[88px]">
+        <div className="mx-auto flex max-w-[100rem] gap-8 px-6 py-8">
+          <aside className="w-[14.5rem] shrink-0">
+            <div className="sticky top-[6.2857rem]">
               <Checklist supplier={supplier} activeId={step.id} viewer={viewer} onSelect={goTo} />
             </div>
           </aside>
@@ -157,9 +157,9 @@ export function SetupShell() {
               </div>
             )}
             {handOffDone === step.id ? (
-              <div className="max-w-[640px] rounded-xl border border-emerald-200 bg-white p-8 text-center">
+              <div className="max-w-[45.7143rem] rounded-xl border border-emerald-200 bg-white p-8 text-center">
                 <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 text-emerald-600"><PartyPopper className="h-6 w-6" /></span>
-                <h1 className="mt-4 text-[22px] font-semibold text-slate-900">Thanks, {viewer.name.split(' ')[0]}. That's everything {delegator} needed from you.</h1>
+                <h1 className="mt-4 text-[1.5714rem] font-semibold text-slate-900">Thanks, {viewer.name.split(' ')[0]}. That's everything {delegator} needed from you.</h1>
                 <p className="mt-2 text-slate-600">We let {delegator} know that <b>{meta.title}</b> is done. They'll take the rest of the setup from here. You can close this page.</p>
                 <div className="mt-6 flex justify-center">
                   <Button variant="secondary" onClick={() => setHandOffDone(undefined)}>Look over what I did</Button>

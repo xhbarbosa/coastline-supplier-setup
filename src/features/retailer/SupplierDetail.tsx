@@ -43,7 +43,7 @@ export function SupplierDetail() {
           <Avatar name={s.name} color={s.color} size={48} square />
           <div>
             <div className="flex items-center gap-3">
-              <h1 className="text-[24px] font-semibold text-slate-900">{s.name}</h1>
+              <h1 className="text-[1.7143rem] font-semibold text-slate-900">{s.name}</h1>
               <StatusPill stage={s.stage} />
             </div>
             <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-500">
@@ -156,8 +156,8 @@ function Connected({ s }: { s: Supplier }) {
   const source = m === 'shopify' ? `from ${c?.shopify?.storeUrl ?? 'their Shopify store'}`
     : m === 'ftp_theirs' ? `from their SFTP${c?.ftp?.pattern ? ` (${c.ftp.pattern})` : ''}`
       : m === 'ftp_hosted' ? 'from the Flxpoint-hosted folder' : 'from uploaded spreadsheets';
-  const ordersWay = c?.orders === 'shopify' ? 'into their Shopify admin' : c?.orders === 'email' ? `by email${c.ordersEmail ? ` to ${c.ordersEmail}` : ''}` : c?.orders === 'file' ? 'as a file in /orders' : 'not chosen yet';
-  const trackWay = c?.tracking === 'shopify' || c?.orders === 'shopify' ? 'from Shopify fulfillments' : c?.tracking === 'email' || c?.orders === 'email' ? 'from email replies' : c?.tracking === 'file' || c?.orders === 'file' ? 'from tracking files in /tracking' : 'not chosen yet';
+  const ordersWay = c?.orders === 'shopify' ? 'into their Shopify admin' : c?.orders === 'email' ? `by email${c.ordersEmail ? ` to ${c.ordersEmail}` : ''}` : c?.orders === 'file' ? 'as a file in /orders' : c?.orders === 'webhook' ? `to their system by webhook${c.ordersWebhook ? ` (${new URL(c.ordersWebhook).host})` : ''}` : 'not chosen yet';
+  const trackWay = c?.tracking === 'shopify' || c?.orders === 'shopify' ? 'from Shopify fulfillments' : c?.tracking === 'email' || c?.orders === 'email' ? 'from the Add tracking button in each order email' : c?.tracking === 'file' || c?.orders === 'file' ? 'from tracking files in /tracking' : c?.orders === 'webhook' ? 'through the Flxpoint API' : 'not chosen yet';
 
   const rows = [
     { label: 'Products & stock', job: 'Get Inventory [Primary]', how: source, ok: stepDone('connect') },
@@ -259,7 +259,7 @@ function Warnings({ s }: { s: Supplier }) {
 function RequestChanges({ s, onClose }: { s: Supplier; onClose: () => void }) {
   const { dispatch } = useStore();
   const toast = useToast();
-  const steps = visibleSteps(s).filter((x) => !['welcome', 'team', 'method', 'review'].includes(x.id));
+  const steps = visibleSteps(s).filter((x) => !['welcome', 'method', 'review'].includes(x.id));
   const [stepId, setStepId] = useState<StepId>(steps.find((x) => x.id === 'shipping')?.id ?? steps[0]!.id);
   const [msg, setMsg] = useState('');
   const owner = s.steps.find((x) => x.id === stepId)?.owner ?? s.primary;

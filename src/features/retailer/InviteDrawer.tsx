@@ -27,7 +27,7 @@ const PERSONAS: { value: Persona; label: string; handy: string }[] = [
   { value: 'large_distributor', label: 'Large distributor (EDI team)', handy: 'Your EDI contact. We give them exact specs and a test file check.' },
 ];
 
-const TEMPLATE_NOTE = "We'd love to carry your products. This short setup replaces our usual email back-and-forth: once it's done, stock, orders and tracking flow on their own.";
+const TEMPLATE_NOTE = "We'd love to carry your products. Once this setup is done, your stock, orders and tracking connect to Coastline on their own.";
 
 interface Draft {
   company: string; contactName: string; email: string; persona?: Persona;
@@ -308,7 +308,7 @@ function EmailPreview({ d }: { d: Draft }) {
         <p className="text-xs text-slate-500">About 15 minutes. You can stop and come back; we save as you go. No passwords by email, ever.</p>
         <p>Thanks!<br />{DANA.name}, {DANA.title}</p>
       </div>
-      <p className="border-t border-slate-100 px-4 py-2 text-[11px] text-slate-400">Coastline Living Supplier Setup · Powered by Flxpoint</p>
+      <p className="border-t border-slate-100 px-4 py-2 text-[0.7857rem] text-slate-400">Coastline Living Supplier Setup · Powered by Flxpoint</p>
     </div>
   );
 }
@@ -327,7 +327,7 @@ function WelcomePreview({ d }: { d: Draft }) {
           <span className="flex h-6 w-6 items-center justify-center rounded-md bg-brand-600 text-white"><Mail className="h-3.5 w-3.5" /></span>
           Coastline Living <span className="font-normal text-slate-400">Supplier Setup</span>
         </span>
-        <span className="text-[11px] text-slate-400">Powered by Flxpoint</span>
+        <span className="text-[0.7857rem] text-slate-400">Powered by Flxpoint</span>
       </div>
       <div className="space-y-3 px-4 py-4">
         <p className="text-base font-semibold text-slate-900">Hi {first}, Coastline Living wants to sell your products.</p>

@@ -25,8 +25,8 @@ export function RetailerShell() {
   const { state } = useStore();
   const u = state.retailer.user;
   return (
-    <div className="flex min-h-[calc(100vh-40px)]">
-      <aside className="sticky top-0 flex h-[calc(100vh-40px)] w-[240px] shrink-0 flex-col border-r border-slate-200 bg-white">
+    <div className="flex min-h-screen">
+      <aside className="sticky top-0 flex h-screen w-[17.1429rem] shrink-0 flex-col border-r border-slate-200 bg-white">
         <div className="flex items-center gap-2.5 px-5 py-5">
           <CoastlineMark />
           <div className="leading-tight">
@@ -61,10 +61,10 @@ export function RetailerShell() {
             </button>
           </Tooltip>
         </div>
-        <p className="px-5 pb-3 text-[11px] text-slate-400">Powered by Flxpoint</p>
+        <p className="px-5 pb-3 text-[0.7857rem] text-slate-400">Powered by Flxpoint</p>
       </aside>
       <main className="min-w-0 flex-1 px-8 py-8">
-        <div className="mx-auto max-w-[1200px]">
+        <div className="mx-auto max-w-[85.7143rem]">
           <Outlet />
         </div>
       </main>

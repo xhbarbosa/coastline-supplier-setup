@@ -6,18 +6,20 @@ import { useSetup } from './SetupContext';
 /** Common step layout: title, body, and the footer (Back · Send to a teammate · Continue). */
 export function StepFrame({
   title, subtitle, children, onContinue, continueLabel = 'Continue', continueDisabled, continueHint,
-  hideFooter, hideHandOff, hideBack, aside,
+  hideFooter, hideHandOff, hideBack, aside, wide,
 }: {
   title: ReactNode; subtitle?: ReactNode; children?: ReactNode;
   onContinue?: () => void; continueLabel?: ReactNode; continueDisabled?: boolean; continueHint?: ReactNode;
   hideFooter?: boolean; hideHandOff?: boolean; hideBack?: boolean; aside?: ReactNode;
+  /** spreadsheet-style steps use the full width */
+  wide?: boolean;
 }) {
   const { complete, goBack, openHandOff, step } = useSetup();
   return (
     <div className="flex gap-8">
-      <div className="min-w-0 max-w-[760px] flex-1">
-        <h1 className="text-[24px] font-semibold leading-tight text-slate-900">{title}</h1>
-        {subtitle && <p className="mt-2 text-[15px] text-slate-600">{subtitle}</p>}
+      <div className={wide ? 'min-w-0 max-w-[90rem] flex-1' : 'min-w-0 max-w-[62rem] flex-1'}>
+        <h1 className="text-[2rem] font-semibold leading-tight text-slate-900">{title}</h1>
+        {subtitle && <p className="mt-2 text-[1.0714rem] text-slate-600">{subtitle}</p>}
         <div className="mt-8 space-y-8">{children}</div>
         {!hideFooter && (
           <div className="mt-10 flex items-center gap-3 border-t border-slate-200 pt-5">
@@ -38,7 +40,7 @@ export function StepFrame({
           </div>
         )}
       </div>
-      {aside && <aside className="hidden w-[300px] shrink-0 xl:block"><div className="sticky top-6">{aside}</div></aside>}
+      {aside && <aside className="hidden w-[21.4286rem] shrink-0 xl:block"><div className="sticky top-6">{aside}</div></aside>}
     </div>
   );
 }

@@ -83,5 +83,5 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 }
 
 export function Code({ children, className }: { children: ReactNode; className?: string }) {
-  return <code className={clsx('rounded bg-slate-100 px-1 py-px font-mono text-[12.5px] text-slate-800', className)}>{children}</code>;
+  return <code className={clsx('rounded bg-slate-100 px-1 py-px font-mono text-[0.8929rem] text-slate-800', className)}>{children}</code>;
 }

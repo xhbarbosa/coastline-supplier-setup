@@ -15,7 +15,7 @@ export function Checklist({ supplier, activeId, viewer, onSelect }: {
   const mins = minutesLeft(supplier);
 
   return (
-    <nav className="space-y-5" aria-label="Setup steps">
+    <nav className="space-y-3.5" aria-label="Setup steps">
       <div className="flex items-center gap-1.5 text-sm text-slate-500">
         <Clock className="h-4 w-4" />
         {mins > 0 ? <>About {mins} min left</> : <>All steps done</>}
@@ -25,8 +25,8 @@ export function Checklist({ supplier, activeId, viewer, onSelect }: {
         const allDone = inGroup.length > 0 && inGroup.every((s) => s.status === 'done');
         return (
           <div key={g.id}>
-            <p className={clsx('mb-1.5 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide', allDone ? 'text-emerald-700' : 'text-slate-400')}>
-              <span className={clsx('flex h-5 w-5 items-center justify-center rounded-full text-[11px]', allDone ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600')}>{gi + 1}</span>
+            <p className={clsx('mb-1 flex items-center gap-2 text-[0.7rem] font-semibold uppercase tracking-wide', allDone ? 'text-emerald-700' : 'text-slate-400')}>
+              <span className={clsx('flex h-5 w-5 items-center justify-center rounded-full text-[0.7857rem]', allDone ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600')}>{gi + 1}</span>
               {g.title}
             </p>
             {inGroup.length === 0 ? (
@@ -44,7 +44,7 @@ export function Checklist({ supplier, activeId, viewer, onSelect }: {
                       <button
                         type="button" disabled={!can} onClick={() => onSelect(s.id)}
                         className={clsx(
-                          'flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm transition-colors',
+                          'flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-[0.86rem] transition-colors',
                           active ? 'bg-brand-50 font-medium text-brand-800' : can ? 'text-slate-700 hover:bg-slate-100' : 'cursor-default text-slate-400',
                         )}
                       >

@@ -22,11 +22,16 @@ export function Shipping() {
     return [...new Set(titles)];
   }, [supplier.products]);
 
-  const [carriers, setCarriers] = useState<string[]>(supplier.shipping?.carriers ?? []);
+  const saved = supplier.shipping?.carriers ?? [];
+  const customCarrier = saved.find((c) => !CARRIERS.includes(c));
+  const [carriers, setCarriers] = useState<string[]>(customCarrier ? [...saved.filter((c) => c !== customCarrier), 'Other'] : saved);
+  const [otherCarrier, setOtherCarrier] = useState(customCarrier ?? '');
   const [days, setDays] = useState<string[]>(supplier.shipping?.shipDays ?? []);
   const [handling, setHandling] = useState(supplier.shipping?.handlingDays ?? 2);
+  // every product you sent, as "Name · Color · Size", to pick from
+  const productLabels = useMemo(() => [...new Set(supplier.products.filter((p) => !p.excluded)
+    .map((p) => [p.title, ...Object.values(p.options)].filter(Boolean).join(' · ')))], [supplier.products]);
   const [separate, setSeparate] = useState<string[]>(supplier.shipping?.separateSkus ?? separateDefault);
-  const [newSep, setNewSep] = useState('');
 
   const found = supplier.policies?.rawNote;
   const [noBelow, setNoBelow] = useState(supplier.policies ? supplier.policies.minPrice === 'msrp' : false);
@@ -43,7 +48,9 @@ export function Shipping() {
   const toggle = (xs: string[], x: string) => (xs.includes(x) ? xs.filter((y) => y !== x) : [...xs, x]);
   const anyRule = noBelow || noAmazon || (other && otherText.trim());
   const rulesAnswered = !req.mapPolicyRequired || anyRule || noRules;
-  const valid = carriers.length > 0 && days.length > 0 && rulesAnswered;
+  const otherMissing = carriers.includes('Other') && !otherCarrier.trim();
+  const valid = carriers.length > 0 && !otherMissing && days.length > 0 && rulesAnswered;
+  const finalCarriers = carriers.map((c) => (c === 'Other' ? otherCarrier.trim() : c));
 
   const translation = [
     noBelow && (fileMap ? 'MAP enforced, using the MAP column in your file' : 'MAP = suggested retail on all products'),
@@ -52,7 +59,7 @@ export function Shipping() {
   ].filter(Boolean).join(' · ');
 
   const save = () => {
-    const shipping: Ship = { carriers, shipDays: days, handlingDays: handling, separateSkus: separate };
+    const shipping: Ship = { carriers: finalCarriers, shipDays: days, handlingDays: handling, separateSkus: separate };
     const policies: Policies = {
       minPrice: noBelow ? 'msrp' : 'none',
       blockedMarketplaces: noAmazon ? ['Amazon'] : [],
@@ -66,7 +73,7 @@ export function Shipping() {
         products: fileMap ? s.products : s.products.map((p) => ({ ...p, map: noBelow ? p.msrp : undefined })),
       }),
     });
-    complete(`Set shipping (${carriers.join(', ')}, ships ${days.join('/')}, ${handling}-day handling)${translation ? ` and selling rules (${translation})` : ''}`);
+    complete(`Set shipping (${finalCarriers.join(', ')}, ships ${days.join('/')}, ${handling}-day handling)${translation ? ` and selling rules (${translation})` : ''}`);
     void viewer;
   };
 
@@ -76,13 +83,19 @@ export function Shipping() {
       subtitle="How you ship Coastline's orders, and any rules about where or how low your products can be sold."
       onContinue={save}
       continueDisabled={!valid}
-      continueHint={!valid ? (carriers.length === 0 ? 'Pick at least one carrier' : days.length === 0 ? 'Pick your ship days' : 'Answer the selling rules question') : undefined}
+      continueHint={!valid ? (carriers.length === 0 ? 'Pick at least one carrier' : otherMissing ? 'Name the other carrier' : days.length === 0 ? 'Pick your ship days' : 'Answer the selling rules question') : undefined}
     >
       <Card className="space-y-6 p-5">
         <div>
           <p className="mb-2 text-sm font-medium text-slate-700">Carriers you use <span className="font-normal text-slate-400">· pick all that apply</span></p>
           <div className="flex flex-wrap gap-2">
             {CARRIERS.map((c) => <Chip key={c} on={carriers.includes(c)} onClick={() => setCarriers((x) => toggle(x, c))}>{c}</Chip>)}
+            {carriers.includes('Other') && (
+              <div className="w-52">
+                <Input autoFocus className="h-8" placeholder="Which carrier? e.g. OnTrac" value={otherCarrier}
+                  invalid={otherMissing} onChange={(e) => setOtherCarrier(e.target.value)} />
+              </div>
+            )}
           </div>
         </div>
         <div>
@@ -114,8 +127,10 @@ export function Shipping() {
                 {x}<button onClick={() => setSeparate((s) => s.filter((y) => y !== x))} className="rounded-full p-0.5 hover:bg-slate-200" aria-label={`Remove ${x}`}><X className="h-3 w-3" /></button>
               </span>
             ))}
-            <Input className="h-8 w-48" placeholder="Add a product…" value={newSep} onChange={(e) => setNewSep(e.target.value)}
-              onKeyDown={(e) => { if (e.key === 'Enter' && newSep.trim()) { setSeparate((s) => [...s, newSep.trim()]); setNewSep(''); } }} />
+            <ProductPicker
+              options={productLabels.filter((l) => !separate.includes(l))}
+              onPick={(l) => setSeparate((s) => [...s, l])}
+            />
           </div>
         </div>
       </Card>
@@ -178,5 +193,36 @@ function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; chi
       {on ? <Check className="h-3.5 w-3.5" strokeWidth={3} /> : <Plus className="h-3.5 w-3.5 text-slate-400" />}
       {children}
     </button>
+  );
+}
+
+/** Type to filter your products; click (or Enter) to add. Opens with the full list on focus. */
+function ProductPicker({ options, onPick }: { options: string[]; onPick: (label: string) => void }) {
+  const [q, setQ] = useState('');
+  const [open, setOpen] = useState(false);
+  const shown = options.filter((o) => o.toLowerCase().includes(q.trim().toLowerCase()));
+  const pick = (l: string) => { onPick(l); setQ(''); };
+  return (
+    <div className="relative">
+      <div className="relative">
+        <Plus className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+        <Input className="h-8 w-64 pl-7" placeholder={options.length ? 'Add a product…' : 'No products loaded yet'} value={q}
+          disabled={!options.length}
+          onFocus={() => setOpen(true)} onBlur={() => setOpen(false)}
+          onChange={(e) => { setQ(e.target.value); setOpen(true); }}
+          onKeyDown={(e) => { if (e.key === 'Enter' && shown[0]) { e.preventDefault(); pick(shown[0]); } if (e.key === 'Escape') setOpen(false); }} />
+      </div>
+      {open && (
+        <ul className="absolute left-0 top-full z-30 mt-1 max-h-64 w-80 overflow-auto rounded-lg border border-slate-200 bg-white py-1 shadow-lg">
+          {shown.length === 0 && <li className="px-3 py-2 text-sm text-slate-500">No product matches "{q}"</li>}
+          {shown.map((o) => (
+            <li key={o}>
+              <button type="button" onMouseDown={(e) => { e.preventDefault(); pick(o); }}
+                className="block w-full px-3 py-1.5 text-left text-sm text-slate-700 hover:bg-brand-50">{o}</button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }

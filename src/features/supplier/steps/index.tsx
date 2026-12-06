@@ -10,9 +10,7 @@ import { ConnectEdi } from './ConnectEdi';
 import { ConnectMixed } from './ConnectMixed';
 import { ConnectFile } from './ConnectFile';
 import { ConnectShopify } from './ConnectShopify';
-import { Issues } from './Issues';
 import { Mapping } from './Mapping';
-import { StockRules } from './StockRules';
 import { Method } from './Method';
 import { Orders } from './Orders';
 import { Price } from './Price';
@@ -20,7 +18,6 @@ import { Questions } from './Questions';
 import { Review } from './Review';
 import { Shipping } from './Shipping';
 import { SkuCheck } from './SkuCheck';
-import { Team } from './Team';
 import { Welcome } from './Welcome';
 
 function Placeholder() {
@@ -48,15 +45,12 @@ function Connect() {
 /** Step id → screen. Later phases replace placeholders with real screens. */
 export const STEP_SCREENS: Partial<Record<StepId, ComponentType>> = {
   welcome: Welcome,
-  team: Team,
   method: Method,
   connect: Connect,
   skuCheck: SkuCheck,
   price: Price,
   questions: Questions,
   mapping: Mapping,
-  issues: Issues,
-  stockRules: StockRules,
   orders: Orders,
   shipping: Shipping,
   review: Review,

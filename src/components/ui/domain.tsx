@@ -1,5 +1,7 @@
 import clsx from 'clsx';
-import { Check, Copy, Eye, EyeOff, FileUp, ImageOff, Loader2, Package } from 'lucide-react';
+import {
+  Armchair, Backpack, Check, Copy, Eye, EyeOff, FileUp, Flame, Flashlight, ImageOff, Loader2, Milk, Mountain, Package, Tent, type LucideIcon,
+} from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
 import { fmtMoney } from '../../lib/csv/normalize';
 import type { Product } from '../../store/types';
@@ -33,6 +35,37 @@ export function FileDrop({ onFile, accept = '.csv,.txt', label = 'Drop a file he
   );
 }
 
+// ---------- ProductThumb ----------
+/** The sample files point at fictional image URLs, so the prototype draws a stand-in picture
+ *  from the product name and color. In production this is the photo from the Image column. */
+const ICONS: [RegExp, LucideIcon][] = [
+  [/bottle|flask|tumbler|mug/i, Milk], [/bag|pack|tote/i, Backpack], [/hammock|tent|shelter/i, Tent],
+  [/chair|stool|seat/i, Armchair], [/lantern|lamp|light/i, Flashlight], [/pole|trek|hik/i, Mountain],
+  [/candle|wax|wick/i, Flame],
+];
+const TINT: [RegExp, string][] = [
+  [/black|charcoal/i, 'bg-slate-700 text-slate-100'], [/navy|blue/i, 'bg-sky-100 text-sky-700'], [/yellow|gold/i, 'bg-amber-100 text-amber-600'],
+  [/silver|gray|grey/i, 'bg-slate-200 text-slate-600'], [/green|sage|olive/i, 'bg-emerald-100 text-emerald-700'], [/red|coral/i, 'bg-rose-100 text-rose-600'],
+  [/orange/i, 'bg-orange-100 text-orange-600'],
+];
+export function ProductThumb({ p, className }: { p: Pick<Product, 'title' | 'options' | 'image'>; className?: string }) {
+  const Icon = ICONS.find(([re]) => re.test(p.title))?.[1] ?? Package;
+  const color = Object.values(p.options).join(' ');
+  const tint = TINT.find(([re]) => re.test(color))?.[1] ?? 'bg-brand-50 text-brand-600';
+  if (!p.image) {
+    return (
+      <div className={clsx('flex flex-col items-center justify-center gap-1 bg-slate-100 text-slate-400', className)}>
+        <ImageOff className="h-6 w-6" /><span className="text-[0.7rem]">No image yet</span>
+      </div>
+    );
+  }
+  return (
+    <div className={clsx('flex items-center justify-center', tint, className)} title="Stand-in picture: the sample file's image links are fictional">
+      <Icon className="h-1/2 w-1/2 max-h-12 max-w-12" strokeWidth={1.5} />
+    </div>
+  );
+}
+
 // ---------- ProductPreviewCard ----------
 /** audience 'supplier' swaps COST / MSRP / MAP for plain words; the reseller keeps the trade terms. */
 export function ProductPreviewCard({ p, highlight, compact, audience = 'retailer' }: { p: Product; highlight?: 'problem' | 'ok'; compact?: boolean; audience?: 'retailer' | 'supplier' }) {
@@ -43,17 +76,15 @@ export function ProductPreviewCard({ p, highlight, compact, audience = 'retailer
       'overflow-hidden rounded-xl border bg-white shadow-sm transition-colors',
       highlight === 'problem' ? 'border-red-300 ring-2 ring-red-100' : p.excluded ? 'border-slate-200 opacity-70' : 'border-slate-200',
     )}>
-      <div className={clsx('flex items-center justify-center bg-slate-100 text-slate-300', compact ? 'h-20' : 'h-28')}>
-        {p.image ? <Package className="h-8 w-8 text-slate-400" /> : <ImageOff className="h-7 w-7" />}
-      </div>
+      <ProductThumb p={p} className={compact ? 'h-24' : 'h-32'} />
       <div className="space-y-1.5 p-3">
         <p className="line-clamp-2 text-sm font-semibold leading-snug text-slate-900">{p.title}</p>
-        <p className="font-mono text-[11px] text-slate-400">{p.sku}</p>
+        <p className="font-mono text-[0.7857rem] text-slate-400">{p.sku}</p>
         {opts.length > 0 && !compact && <p className="text-xs text-slate-500">{opts.map(([k, v]) => `${k}: ${v}`).join(' · ')}</p>}
         <div className="grid grid-cols-3 gap-1 pt-1 text-xs">
           <PriceCell label={sup ? 'Wholesale' : 'Cost'} value={p.cost} bad={p.cost == null || (p.msrp != null && p.cost > p.msrp)} />
           <PriceCell label={sup ? 'Retail' : 'MSRP'} value={p.msrp} />
-          <PriceCell label={sup ? 'Lowest ad' : 'MAP'} value={p.map} />
+          <PriceCell label={sup ? 'Min. ad price' : 'MAP'} value={p.map} />
         </div>
         <div className="flex flex-wrap items-center gap-1 pt-1">
           {p.excluded ? <Badge tone="neutral">Left out · {p.excluded.reason}</Badge>
@@ -70,7 +101,7 @@ export function ProductPreviewCard({ p, highlight, compact, audience = 'retailer
 function PriceCell({ label, value, bad }: { label: string; value?: number; bad?: boolean }) {
   return (
     <div className={clsx('rounded-md px-1.5 py-1', bad ? 'bg-red-50 text-red-700' : 'bg-slate-50 text-slate-700')}>
-      <p className="text-[10px] uppercase tracking-wide text-slate-400">{label}</p>
+      <p className="text-[0.7143rem] uppercase tracking-wide text-slate-400">{label}</p>
       <p className="font-medium">{value == null ? '–' : fmtMoney(value)}</p>
     </div>
   );

@@ -10,8 +10,8 @@ export const QTY_PLUS: Rule = (c) => {
   const ex = rows[0]!.v.quantity!;
   return {
     id: 'QTY_PLUS', code: 'QTY_PLUS', severity: 'warning',
-    title: `${plural(rows.length, 'quantity', 'quantities')} ${rows.length === 1 ? 'has' : 'have'} a plus sign`,
-    detail: `"${ex}" isn't a number. We'll read it as ${parseInt(ex, 10)}.`,
+    title: rows.length === 1 ? `Stock for ${c.title(rows[0]!)} is "${ex}", not an exact number` : `${rows.length} stock numbers have a plus sign, like "${ex}"`,
+    detail: `We'll show ${parseInt(ex, 10)}. If you really have more, type the real number.`,
     skus: rows.map(c.sku),
     fixes: [{ id: 'accept', label: `Use ${parseInt(ex, 10)}` }, { id: 'enter', label: 'Enter a number', needsInput: 'number' }],
     exportTip: QTY_TIP,
@@ -23,8 +23,8 @@ export const QTY_TEXT_INSTOCK: Rule = (c) => {
   if (!rows.length) return null;
   return {
     id: 'QTY_TEXT_INSTOCK', code: 'QTY_TEXT_INSTOCK', severity: 'blocking',
-    title: `${plural(rows.length, 'quantity', 'quantities')} ${rows.length === 1 ? 'says' : 'say'} "${rows[0]!.v.quantity}"`,
-    detail: `${c.title(rows[0]!)} has no number. How many should Coastline show? Too high oversells; too low hides it.`,
+    title: rows.length === 1 ? `Stock for ${c.title(rows[0]!)} says "${rows[0]!.v.quantity}" instead of a number` : `${rows.length} products say "${rows[0]!.v.quantity}" instead of a stock number`,
+    detail: 'How many should Coastline show? Too high and it oversells; too low and it hides the product.',
     skus: rows.map(c.sku),
     fixes: [{ id: 'fixed', label: 'Show a fixed number', needsInput: 'number' }, { id: 'zero', label: 'Show 0 until the next file' }],
     input: '10',

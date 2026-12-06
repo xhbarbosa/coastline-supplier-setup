@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Braces, ChevronDown, FileSpreadsheet, Network, Server, ShoppingBag, Shuffle, Sparkles } from 'lucide-react';
+import { Braces, FileSpreadsheet, Network, Server, ShoppingBag, Shuffle, Sparkles } from 'lucide-react';
 import { Field, Input, RadioCards, type RadioCardOption } from '../../../components/ui';
 import type { Method as M } from '../../../store/types';
 import { useSetup } from '../SetupContext';
@@ -11,8 +11,8 @@ const OPTIONS: RadioCardOption<Choice>[] = [
   { value: 'shopify', icon: <ShoppingBag className="h-4 w-4" />, title: 'On my Shopify store', tech: 'Shopify app', subtitle: 'Your products and stock sync automatically' },
   { value: 'upload', icon: <FileSpreadsheet className="h-4 w-4" />, title: 'In a spreadsheet', tech: 'CSV / Excel upload', subtitle: "Upload it here. We'll handle the format" },
   { value: 'ftp', icon: <Server className="h-4 w-4" />, title: 'A file from our system', tech: 'FTP / SFTP', subtitle: 'Your system drops a file on a schedule' },
-  { value: 'api', icon: <Braces className="h-4 w-4" />, title: 'Our developers will connect', tech: 'Flxpoint API', subtitle: 'Your team builds to a documented API' },
-  { value: 'edi', icon: <Network className="h-4 w-4" />, title: 'We use EDI', tech: 'X12 EDI', subtitle: 'Your EDI team trades standard documents' },
+  { value: 'api', icon: <Braces className="h-4 w-4" />, title: 'Our developers will connect', tech: 'Flxpoint API', subtitle: 'Your developers send stock and tracking through our API' },
+  { value: 'edi', icon: <Network className="h-4 w-4" />, title: 'We use EDI', tech: 'X12 EDI', subtitle: 'Standard business documents your system already sends to big retailers' },
   { value: 'mixed', icon: <Shuffle className="h-4 w-4" />, title: 'A mix of these', tech: 'Mixed', subtitle: 'e.g. stock by API, tracking by email' },
 ];
 
@@ -31,10 +31,10 @@ export function Method() {
   const [choice, setChoice] = useState<Choice | undefined>(toChoice(current));
   const [site, setSite] = useState('');
   const [detected, setDetected] = useState(false);
-  // API, EDI and Mixed are for suppliers with an IT team; keep them one click away
-  const [showTech, setShowTech] = useState(choice === 'api' || choice === 'edi' || choice === 'mixed');
-  const simple = OPTIONS.filter((o) => ['shopify', 'upload', 'ftp'].includes(o.value));
-  const tech = OPTIONS.filter((o) => ['api', 'edi', 'mixed'].includes(o.value));
+  // Shopify and a spreadsheet cover most suppliers, so they lead. The ways an IT or EDI team connects
+  // (a file from their system, the API, EDI, a mix) stay visible below, with less weight.
+  const common = OPTIONS.filter((o) => ['shopify', 'upload'].includes(o.value));
+  const other = OPTIONS.filter((o) => ['ftp', 'api', 'edi', 'mixed'].includes(o.value));
 
   const checkSite = (v: string) => {
     setSite(v);
@@ -69,14 +69,19 @@ export function Method() {
         </p>
       )}
 
-      <RadioCards options={simple.map((o) => ({ ...o, recommended: detected && o.value === 'shopify' }))} value={choice} onChange={setChoice} columns={3} />
+      <section className="space-y-3">
+        <p className="text-sm font-medium text-slate-700">Most suppliers pick one of these</p>
+        <RadioCards
+          options={common.map((o) => ({ ...o, recommended: detected && o.value === 'shopify' }))}
+          value={choice} onChange={setChoice} columns={2}
+          className="[&>button]:p-5"
+        />
+      </section>
 
-      <div className="-mt-3">
-        <button type="button" onClick={() => setShowTech((v) => !v)} className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-brand-700">
-          <ChevronDown className={`h-4 w-4 transition-transform ${showTech ? 'rotate-180' : ''}`} /> We have an IT or EDI team
-        </button>
-        {showTech && <div className="mt-3"><RadioCards options={tech} value={choice} onChange={setChoice} columns={3} /></div>}
-      </div>
+      <section className="space-y-3">
+        <p className="text-sm font-medium text-slate-500">If your IT or EDI team connects your systems</p>
+        <RadioCards options={other} value={choice} onChange={setChoice} columns={2} />
+      </section>
 
       <button type="button" onClick={openHandOff} className="block text-sm font-medium text-slate-500 hover:text-brand-700">
         Not sure? Send this question to a teammate.

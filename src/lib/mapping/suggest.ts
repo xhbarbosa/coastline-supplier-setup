@@ -7,7 +7,7 @@ export function suggestMapping(table: Table): FieldMapping[] {
   const used = new Set<FlxField>();
   return table.headers.map((column) => {
     const hit = SYNONYMS.find((s) => s.re.test(column.trim()) && !used.has(s.field));
-    const sample = table.rows.map((r) => r.cells[column] ?? '').filter(Boolean).slice(0, 3);
+    const sample = table.rows.map((r) => r.cells[column] ?? '').map((v) => v.trim()).filter(Boolean).filter((v, i, all) => all.indexOf(v) === i).slice(0, 3); // distinct values say more than three "Active"s
     if (!hit) return { column, target: 'ignore' as const, confidence: 0.2, confirmed: false, sample };
     used.add(hit.field);
     return { column, target: hit.field, confidence: hit.confidence, confirmed: hit.confidence >= AUTO_CONFIDENCE, sample };

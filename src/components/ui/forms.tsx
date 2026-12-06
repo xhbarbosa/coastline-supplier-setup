@@ -54,7 +54,7 @@ export function Toggle({ checked, onChange, label, className }: { checked: boole
         onClick={() => onChange(!checked)}
         className={clsx('relative h-5 w-9 shrink-0 rounded-full transition-colors', checked ? 'bg-brand-600' : 'bg-slate-300')}
       >
-        <span className={clsx('absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all', checked ? 'left-[18px]' : 'left-0.5')} />
+        <span className={clsx('absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all', checked ? 'left-[1.2857rem]' : 'left-0.5')} />
       </button>
       {label && <span className="text-sm text-slate-700">{label}</span>}
     </label>

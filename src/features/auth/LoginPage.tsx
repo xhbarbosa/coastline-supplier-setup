@@ -83,7 +83,7 @@ export function LoginPage() {
             <p className="flex items-center gap-1.5 font-medium text-amber-900"><KeyRound className="h-4 w-4" /> Demo account</p>
             <p className="mt-1 text-amber-800">
               Sign in as Dana Ruiz, Ops Manager at Coastline Living:<br />
-              <span className="font-mono text-[13px]">{DEMO_LOGIN.email}</span> · <span className="font-mono text-[13px]">{DEMO_LOGIN.password}</span>
+              <span className="font-mono text-[0.9286rem]">{DEMO_LOGIN.email}</span> · <span className="font-mono text-[0.9286rem]">{DEMO_LOGIN.password}</span>
             </p>
             <button
               type="button"

@@ -27,6 +27,7 @@ const NEXT: Record<MixedJob, Record<Channel, string>> = {
     api: 'Developer pushes inventory to the API.',
     edi: 'EDI team sends an 846 inventory advice.',
     email: 'Email a spreadsheet; someone at Coastline uploads it.',
+    webhook: 'Not used for inventory.',
   },
   orders: {
     shopify: 'Orders appear in your Shopify admin.',
@@ -34,6 +35,7 @@ const NEXT: Record<MixedJob, Record<Channel, string>> = {
     api: 'Developer polls GET /fulfillment-requests.',
     edi: 'EDI team receives an 850 purchase order.',
     email: 'One email per order to your orders inbox.',
+    webhook: 'We POST each order to your URL.',
   },
   tracking: {
     shopify: 'Mark the order fulfilled in Shopify with tracking.',
@@ -41,6 +43,7 @@ const NEXT: Record<MixedJob, Record<Channel, string>> = {
     api: 'Developer sends POST /shipments.',
     edi: 'EDI team sends an 856 ship notice.',
     email: 'Reply to the order email with the tracking number.',
+    webhook: 'Your system sends tracking back through the API.',
   },
 };
 
@@ -113,13 +116,13 @@ export function ConnectMixed() {
                   <p className="font-medium text-slate-900">{j.title}</p>
                   <p className="text-xs text-slate-500">{j.text}</p>
                 </td>
-                <td className="w-[230px] px-3 py-3">
+                <td className="w-[16.4286rem] px-3 py-3">
                   <Select className="h-9" value={channels[j.id]} onChange={(e) => setChannels({ ...channels, [j.id]: e.target.value as Channel })}>
                     {CHANNELS.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
                   </Select>
                   <p className="mt-1.5 text-xs text-slate-500">{NEXT[j.id][channels[j.id]]}</p>
                 </td>
-                <td className="w-[250px] px-4 py-3">
+                <td className="w-[17.8571rem] px-4 py-3">
                   <Select className="h-9" value={other[j.id] ? OTHER : owners[j.id].email}
                     onChange={(e) => {
                       if (e.target.value === OTHER) { setOther({ ...other, [j.id]: { name: '', email: '' } }); return; }

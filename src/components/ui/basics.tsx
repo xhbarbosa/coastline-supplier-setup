@@ -1,6 +1,7 @@
 import clsx from 'clsx';
 import { Loader2 } from 'lucide-react';
-import type { ButtonHTMLAttributes, HTMLAttributes, ReactNode } from 'react';
+import { useEffect, useRef, useState, type ButtonHTMLAttributes, type HTMLAttributes, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 
 // ---------- Button ----------
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
@@ -13,7 +14,7 @@ export function Button({
       disabled={disabled || loading}
       className={clsx(
         'inline-flex items-center justify-center gap-1.5 rounded-lg font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50',
-        size === 'sm' ? 'h-8 px-3 text-[13px]' : 'h-10 px-4 text-sm',
+        size === 'sm' ? 'h-8 px-3 text-[0.9286rem]' : 'h-10 px-4 text-sm',
         variant === 'primary' && 'bg-brand-600 text-white shadow-sm hover:bg-brand-700',
         variant === 'secondary' && 'border border-slate-300 bg-white text-slate-700 shadow-sm hover:bg-slate-50',
         variant === 'ghost' && 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
@@ -65,20 +66,43 @@ export function ProgressBar({ value, total, className }: { value: number; total:
   );
 }
 
-// ---------- Tooltip (CSS only) ----------
+// ---------- Tooltip ----------
+/**
+ * Rendered into <body> with fixed positioning, so a card or table with overflow-hidden can't clip it.
+ * Opens above the trigger (below when there's no room), and stays inside the window horizontally.
+ */
 export function Tooltip({ text, children, className, side = 'top' }: { text: ReactNode; children: ReactNode; className?: string; side?: 'top' | 'bottom' }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const [pos, setPos] = useState<{ x: number; y: number; below: boolean } | null>(null);
+  const show = () => {
+    const r = ref.current?.getBoundingClientRect();
+    if (!r) return;
+    const below = side === 'bottom' || r.top < 80;
+    const x = Math.min(Math.max(r.left + r.width / 2, 140), window.innerWidth - 140);
+    setPos({ x, y: below ? r.bottom + 6 : r.top - 6, below });
+  };
+  const hide = () => setPos(null);
+  useEffect(() => {
+    if (!pos) return;
+    window.addEventListener('scroll', hide, true);
+    return () => window.removeEventListener('scroll', hide, true);
+  }, [pos]);
   return (
-    <span className={clsx('group/tt relative inline-flex', className)}>
+    <span ref={ref} className={clsx('relative inline-flex', className)} onMouseEnter={show} onMouseLeave={hide} onFocus={show} onBlur={hide}>
       {children}
-      <span
-        role="tooltip"
-        className={clsx(
-          'pointer-events-none absolute left-1/2 z-50 w-max max-w-[260px] -translate-x-1/2 rounded-md bg-slate-900 px-2.5 py-1.5 text-xs font-normal leading-snug text-white opacity-0 shadow-lg transition-opacity group-hover/tt:opacity-100',
-          side === 'top' ? 'bottom-full mb-1.5' : 'top-full mt-1.5',
-        )}
-      >
-        {text}
-      </span>
+      {pos && createPortal(
+        <span
+          role="tooltip"
+          style={{ left: pos.x, top: pos.y }}
+          className={clsx(
+            'pointer-events-none fixed z-[100] w-max max-w-[18.5714rem] -translate-x-1/2 rounded-md bg-slate-900 px-2.5 py-1.5 text-xs font-normal leading-snug text-white shadow-lg',
+            !pos.below && '-translate-y-full',
+          )}
+        >
+          {text}
+        </span>,
+        document.body,
+      )}
     </span>
   );
 }

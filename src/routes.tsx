@@ -8,7 +8,6 @@ import { RequireAuth } from './features/auth/session';
 import { StoreProvider } from './store/StoreProvider';
 import { useStore } from './store/useStore';
 import { currentStep, visibleSteps } from './store/selectors';
-import { DemoBar } from './demo/DemoBar';
 
 /** /invite/<token> → the step the supplier should be on */
 function SetupRedirect() {
@@ -25,13 +24,10 @@ function SupplierApp() {
   const { token } = useParams();
   return (
     <StoreProvider mode={{ kind: 'supplier', token: token! }}>
-      <div className="min-h-screen pb-10">
-        <Routes>
-          <Route index element={<SetupRedirect />} />
-          <Route path=":stepId" element={<SetupShell />} />
-        </Routes>
-      </div>
-      <DemoBar />
+      <Routes>
+        <Route index element={<SetupRedirect />} />
+        <Route path=":stepId" element={<SetupShell />} />
+      </Routes>
     </StoreProvider>
   );
 }
@@ -41,16 +37,13 @@ function RetailerApp() {
     <RequireAuth>
       {(session) => (
         <StoreProvider mode={{ kind: 'retailer', userId: session.user.id }}>
-          <div className="min-h-screen pb-10">
-            <Routes>
-              <Route element={<RetailerShell />}>
-                <Route index element={<Board />} />
-                <Route path="invite" element={<Board inviteOpen />} />
-                <Route path="suppliers/:id" element={<SupplierDetail />} />
-              </Route>
-            </Routes>
-          </div>
-          <DemoBar />
+          <Routes>
+            <Route element={<RetailerShell />}>
+              <Route index element={<Board />} />
+              <Route path="invite" element={<Board inviteOpen />} />
+              <Route path="suppliers/:id" element={<SupplierDetail />} />
+            </Route>
+          </Routes>
         </StoreProvider>
       )}
     </RequireAuth>

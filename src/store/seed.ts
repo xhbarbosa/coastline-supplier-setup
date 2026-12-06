@@ -43,7 +43,7 @@ const saltmarsh: Supplier = {
   contacts: {},
   teammates: [theo],
   primary: jenna, requirements: DEFAULT_REQUIREMENTS,
-  inviteNote: 'So excited to carry your candles! This replaces our email back-and-forth.',
+  inviteNote: 'So excited to carry your candles!',
   stage: 'invited',
   steps: buildSteps(jenna, undefined, () => 'todo'),
   mapping: [], issues: [], products: [],
@@ -59,7 +59,7 @@ const paula = p('Paula Grant', 'paula@ridgeline-example.com', 'Sales');
 const marcus = p('Marcus Lee', 'marcus@ridgeline-example.com', 'IT', 'teammate');
 
 const ridgelineSteps = buildSteps(paula, 'ftp_theirs', (id) =>
-  ['welcome', 'team', 'method'].includes(id) ? 'done' : id === 'connect' ? 'in_progress' : 'todo',
+  ['welcome', 'method'].includes(id) ? 'done' : id === 'connect' ? 'in_progress' : 'todo',
 ).map((s) =>
   s.id === 'connect'
     ? { ...s, owner: marcus, handOff: { to: marcus, at: now - 1 * DAY, expiresAt: now + 6 * DAY, note: "Can you connect our SFTP? I don't have the server details." } }
@@ -86,7 +86,7 @@ const ridgeline: Supplier = {
   mapping: [], issues: [], products: [],
   timeline: [
     { at: now - 3 * DAY, who: 'Dana Ruiz', text: 'Invited Ridgeline Distribution (Paula Grant)' },
-    { at: now - 1 * DAY - 2 * HOUR, who: 'Paula Grant', text: 'Opened the setup and added Marcus Lee (IT) to the team' },
+    { at: now - 1 * DAY - 2 * HOUR, who: 'Paula Grant', text: 'Opened the setup' },
     { at: now - 1 * DAY - 90 * MIN, who: 'Paula Grant', text: 'Chose "A file from our system" (SFTP)' },
     { at: now - 1 * DAY, who: 'Paula Grant', text: 'Sent "Connect your file" to Marcus Lee' },
   ],
@@ -105,7 +105,7 @@ const summit: Supplier = {
   inviteNote: 'We can take your standard 846/850/856/810 set through Flxpoint.',
   stage: 'in_progress',
   steps: buildSteps(priya, 'edi', (id) =>
-    ['welcome', 'team', 'method'].includes(id) ? 'done' : id === 'connect' ? 'in_progress' : 'todo',
+    ['welcome', 'method'].includes(id) ? 'done' : id === 'connect' ? 'in_progress' : 'todo',
   ),
   connection: { method: 'edi' },
   mapping: [], issues: [], products: [],
