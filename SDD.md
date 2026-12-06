@@ -220,7 +220,7 @@ export interface Supplier {
   primary: Party; requirements: Requirements; inviteNote: string;
   stage: Stage; steps: StepState[]; connection?: Connection;
   mapping: FieldMapping[]; issues: Issue[]; products: Product[];
-  priceList?: { matched: number; total: number; inherited: number };
+  priceList?: { matched: number; total: number; inherited: number; edited?: number };
   shipping?: Shipping; policies?: Policies; business?: Business;
   edi?: { lastResult?: Edi846Result };
   timeline: TimelineEvent[]; lastActivityAt: number; nudges: Nudge[];
@@ -578,6 +578,11 @@ Dec 7: the optional website input (guessing Shopify from the address) was remove
   - **Upload my price list** (FileDrop + "Use the list you emailed Dana" sample button)
   - **A discount off my retail price** (% input, preview "Classic Jar 8 oz: $24 → $13.20")
 - After upload: parse summary (row 5, 16 of 16 matched, footer note found) + a match table (price-list line → Shopify variants, wholesale, confidence dot). Then the inherited-diffusers question. Continue applies the cost to products.
+- The supplier can correct every guess on the same screen (stored in `ShopifyFlow`):
+  - A line that covers several variants ("Any", "Assorted") asks "Same price for all N variants?" → **Yes, same price** or **No, prices differ**. "Differ" opens one wholesale input per variant, pre-filled with the line's price; they change only the ones that differ (`priceEdits`).
+  - The inherited-diffusers card has **Yes** or **No, I'll set them** (same per-variant inputs).
+  - A line with no matching product shows **"Which product is this?"**: a searchable list of the store's products (all variants) and single variants (`lineMatches`).
+  - Typed prices win over the list; Review shows "N set by you".
 
 **questions**: 3–4 cards from §7.3, each with a default answer pre-selected. One **Confirm all** button at the bottom. Each card shows the affected items collapsed ("14 items ▸").
 

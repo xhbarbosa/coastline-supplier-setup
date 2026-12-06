@@ -14,6 +14,16 @@ export interface ShopifyFlow {
   discountPct: number;
   priceList?: PriceListResult;
   acceptInherited: boolean;
+  /** price-list lines the supplier said have different prices per variant (line number → true) */
+  priceSplit?: Record<number, boolean>;
+  /** price-list lines the supplier confirmed as one price for every variant */
+  priceSame?: Record<number, boolean>;
+  /** inherited families the supplier wants to price per variant (product title → true) */
+  inheritSplit?: Record<string, boolean>;
+  /** "No match" lines the supplier matched by hand: line number → variant keys */
+  lineMatches?: Record<number, string[]>;
+  /** wholesale typed by the supplier for one variant; wins over the list */
+  priceEdits?: Record<string, number>;
   /** variant keys Coastline may sell while Shopify shows 0 */
   madeToOrder?: string[];
   leadDays: number;
@@ -103,9 +113,30 @@ export function catalogQuestions(s: Supplier) {
 // ---------- products ----------
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
+/** Wholesale per variant key from the list: direct matches, accepted inheritance, lines matched by hand, then typed prices. */
+export function listPrices(flow: ShopifyFlow): Record<string, number> {
+  const r = flow.priceList;
+  if (!r) return {};
+  const out: Record<string, number> = {};
+  for (const [k, p] of Object.entries(allPrices(r, flow.acceptInherited))) out[k] = p.wholesale;
+  for (const [line, keys] of Object.entries(flow.lineMatches ?? {})) {
+    const w = r.rows.find((m) => m.line.line === Number(line))?.line.wholesale;
+    if (w != null) for (const k of keys) out[k] ??= w;
+  }
+  for (const [k, w] of Object.entries(flow.priceEdits ?? {})) if (Number.isFinite(w) && w > 0) out[k] = w;
+  return out;
+}
+
+/** Lines that ended up matched: by us or by the supplier. */
+export function matchedLineCount(flow: ShopifyFlow): number {
+  const r = flow.priceList;
+  if (!r) return 0;
+  return r.rows.filter((m) => m.variantKeys.length || flow.lineMatches?.[m.line.line]?.length).length;
+}
+
 export function costFor(v: ShopifyVariant, flow: ShopifyFlow): number | undefined {
   if (flow.priceSource === 'discount') return round2(v.price * (1 - flow.discountPct / 100));
-  if (flow.priceSource === 'list' && flow.priceList) return allPrices(flow.priceList, flow.acceptInherited)[v.key]?.wholesale;
+  if (flow.priceSource === 'list' && flow.priceList) return listPrices(flow)[v.key];
   return undefined;
 }
 

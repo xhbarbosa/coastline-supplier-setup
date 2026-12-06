@@ -99,7 +99,7 @@ export function Review() {
               {(stats.madeToOrder || stats.bundles) ? ` (incl. ${[stats.madeToOrder && `${stats.madeToOrder} made to order`, stats.bundles && `${stats.bundles} gift sets`].filter(Boolean).join(', ')})` : ''}
               {stats.excluded ? <span className="block text-slate-500">{stats.excluded} left out for now: {excludedWhy(supplier.products)}</span> : null}
             </>}</Line>
-            {supplier.priceList && <Line label="Your price">Wholesale from your price list ({supplier.priceList.matched} of {supplier.priceList.total} lines matched{supplier.priceList.inherited ? `, ${supplier.priceList.inherited} priced like similar items` : ''})</Line>}
+            {supplier.priceList && <Line label="Your price">Wholesale from your price list ({supplier.priceList.matched} of {supplier.priceList.total} lines matched{supplier.priceList.inherited ? `, ${supplier.priceList.inherited} priced like similar items` : ''}{supplier.priceList.edited ? `, ${supplier.priceList.edited} set by you` : ''})</Line>}
             {isFileMethod(m) && supplier.mapping.length > 0 && (
               <Line label="Columns">
                 {supplier.mapping.filter((x) => x.target !== 'ignore').length} of {supplier.mapping.length} matched

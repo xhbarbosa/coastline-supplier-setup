@@ -1,5 +1,6 @@
 import clsx from 'clsx';
-import { Check } from 'lucide-react';
+import { Check, Plus } from 'lucide-react';
+import { useState } from 'react';
 import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from 'react';
 import { Badge } from './basics';
 
@@ -122,6 +123,37 @@ export function Tabs<T extends string>({ tabs, value, onChange, className }: { t
           {t.label}
         </button>
       ))}
+    </div>
+  );
+}
+
+/** Type to filter your products; click (or Enter) to add. Opens with the full list on focus. */
+export function ProductPicker({ options, onPick, placeholder = 'Add a product…', className }: { options: string[]; onPick: (label: string) => void; placeholder?: string; className?: string }) {
+  const [q, setQ] = useState('');
+  const [open, setOpen] = useState(false);
+  const shown = options.filter((o) => o.toLowerCase().includes(q.trim().toLowerCase()));
+  const pick = (l: string) => { onPick(l); setQ(''); };
+  return (
+    <div className={clsx('relative', className)}>
+      <div className="relative">
+        <Plus className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+        <Input className="h-8 w-64 pl-7" placeholder={options.length ? placeholder : 'No products loaded yet'} value={q}
+          disabled={!options.length}
+          onFocus={() => setOpen(true)} onBlur={() => setOpen(false)}
+          onChange={(e) => { setQ(e.target.value); setOpen(true); }}
+          onKeyDown={(e) => { if (e.key === 'Enter' && shown[0]) { e.preventDefault(); pick(shown[0]); } if (e.key === 'Escape') setOpen(false); }} />
+      </div>
+      {open && (
+        <ul className="absolute left-0 top-full z-30 mt-1 max-h-64 w-80 overflow-auto rounded-lg border border-slate-200 bg-white py-1 shadow-lg">
+          {shown.length === 0 && <li className="px-3 py-2 text-sm text-slate-500">No product matches "{q}"</li>}
+          {shown.map((o) => (
+            <li key={o}>
+              <button type="button" onMouseDown={(e) => { e.preventDefault(); pick(o); }}
+                className="block w-full px-3 py-1.5 text-left text-sm text-slate-700 hover:bg-brand-50">{o}</button>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

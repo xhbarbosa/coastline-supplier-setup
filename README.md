@@ -48,7 +48,7 @@ Today, connecting one supplier takes 2 days to 3 weeks. The sample email thread 
 | # | In the thread | In the app |
 |---|---|---|
 | 1 | "FTP or API?" to someone who doesn't know what FTP is | "Where do your products live today?" in plain words; Shopify is detected and recommended |
-| 2 | Price list has no SKUs | SKUs come from Shopify; the price list only supplies wholesale cost, matched by product + variant |
+| 2 | Price list has no SKUs | SKUs come from Shopify; the price list only supplies wholesale cost, matched by product + variant. When a guess is wrong the supplier fixes it on the same screen: prices per variant, or picks the product for a line we couldn't match |
 | 3 | Shopify key sent by email | App install inside the flow; credentials never travel by email |
 | 4 | "What's MAP?" | "Any rules on where or how low your products can be sold?" with plain options, translated to MAP |
 | 5 | Tech person away for a week | "Send this step to a teammate", scoped to one step; the retailer sees who has the ball |

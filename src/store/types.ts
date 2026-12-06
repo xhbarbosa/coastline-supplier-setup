@@ -122,7 +122,7 @@ export interface Supplier {
   primary: Party; requirements: Requirements; inviteNote: string;
   stage: Stage; steps: StepState[]; connection?: Connection;
   mapping: FieldMapping[]; issues: Issue[]; products: Product[];
-  priceList?: { matched: number; total: number; inherited: number };
+  priceList?: { matched: number; total: number; inherited: number; edited?: number };
   shipping?: Shipping; policies?: Policies; business?: Business;
   edi?: { lastResult?: Edi846Result; restockDates?: Record<string, string> };
   timeline: TimelineEvent[]; lastActivityAt: number; nudges: Nudge[];

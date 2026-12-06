@@ -1,14 +1,14 @@
 import clsx from 'clsx';
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { CheckCircle2, ChevronDown, FileSpreadsheet, Percent, ScrollText } from 'lucide-react';
 import {
-  AiBadge, Button, Callout, Card, ConfidenceDot, FileDrop, Input, RadioCards, Tech,
+  AiBadge, Button, Callout, Card, ConfidenceDot, FileDrop, Input, ProductPicker, RadioCards, Tech,
 } from '../../../components/ui';
-import { SALTMARSH_CATALOG, variantLabel } from '../../../data/saltmarshShopify';
+import { SALTMARSH_CATALOG, variantLabel, type ShopifyVariant } from '../../../data/saltmarshShopify';
 import { loadSample } from '../../../lib/csv/parse';
 import { fmtMoney } from '../../../lib/csv/normalize';
-import { allPrices, matchPriceList, type PriceListResult } from '../../../lib/pricelist/matchShopify';
-import { deriveShopifyProducts, flowOf } from '../../../lib/shopify/flow';
+import { matchPriceList, type MatchRow } from '../../../lib/pricelist/matchShopify';
+import { deriveShopifyProducts, flowOf, listPrices, matchedLineCount, type ShopifyFlow } from '../../../lib/shopify/flow';
 import { useSetup } from '../SetupContext';
 import { StepFrame } from '../StepFrame';
 
@@ -32,19 +32,22 @@ export function Price() {
       if (!r.totalLines) throw new Error('empty');
       setError(undefined);
       setFileName(name);
-      setFlow({ priceSource: 'list', priceList: r, acceptInherited: true }, `Uploaded the price list (${r.matchedLines} of ${r.totalLines} lines matched)`);
+      setFlow({ priceSource: 'list', priceList: r, acceptInherited: true, priceSplit: undefined, priceSame: undefined, lineMatches: undefined, priceEdits: undefined, inheritSplit: undefined }, `Uploaded the price list (${r.matchedLines} of ${r.totalLines} lines matched)`);
     } catch {
       setError("We couldn't read prices from that file. Is it a CSV with product names and a wholesale column?");
     }
   };
 
-  const priced = result ? Object.keys(allPrices(result, flow.acceptInherited)).length : 0;
+  const prices = listPrices(flow);
+  const priced = Object.keys(prices).length;
   const ready = flow.priceSource === 'discount' ? flow.discountPct > 0 && flow.discountPct < 100
-    : !!result && result.matchedLines > 0;
+    : !!result && matchedLineCount(flow) > 0;
 
   const finish = () => {
     const products = deriveShopifyProducts({ ...supplier, shopifyFlow: flow });
-    const pl = result ? { matched: result.matchedLines, total: result.totalLines, inherited: flow.acceptInherited ? result.inherit.reduce((a, i) => a + i.variantKeys.length, 0) : 0 } : undefined;
+    const base = listPrices({ ...flow, priceEdits: undefined });
+    const edited = Object.keys(flow.priceEdits ?? {}).filter((k) => prices[k] !== base[k]).length;
+    const pl = result ? { matched: matchedLineCount(flow), total: result.totalLines, inherited: flow.acceptInherited ? result.inherit.reduce((a, i) => a + i.variantKeys.length, 0) : 0, edited } : undefined;
     const policies = result?.policy && !supplier.policies ? { ...result.policy } : supplier.policies;
     dispatch({ type: 'UPDATE_SUPPLIER', id: supplier.id, patch: { products, priceList: pl, policies } });
     complete(flow.priceSource === 'discount' ? `Set Coastline's price as ${flow.discountPct}% off retail` : `Confirmed wholesale prices for ${priced} products`);
@@ -106,7 +109,7 @@ export function Price() {
             </>
           )}
           {error && <Callout tone="error">{error}</Callout>}
-          {result && <MatchSummary r={result} fileName={fileName} acceptInherited={flow.acceptInherited} onInherit={(v) => setFlow({ acceptInherited: v })} priced={priced}
+          {result && <MatchSummary flow={flow} setFlow={setFlow} fileName={fileName} priced={priced}
             onReplace={() => setFlow({ priceList: undefined })} />}
         </div>
       )}
@@ -124,18 +127,68 @@ function PriceBox({ amount, label, text, muted, highlight }: { amount: string; l
   );
 }
 
-function MatchSummary({ r, fileName, acceptInherited, onInherit, priced, onReplace }: {
-  r: PriceListResult; fileName?: string; acceptInherited: boolean; onInherit: (v: boolean) => void; priced: number; onReplace: () => void;
+const find = (k: string) => SALTMARSH_CATALOG.find((v) => v.key === k)!;
+const optionsOf = (v: ShopifyVariant) => Object.values(v.options).join(' / ') || v.productTitle;
+
+/** Labels for the "Which product is this?" picker: each product (all its variants) and each variant. */
+function pickerOptions(): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  const byProduct = new Map<string, ShopifyVariant[]>();
+  SALTMARSH_CATALOG.forEach((v) => byProduct.set(v.productTitle, [...(byProduct.get(v.productTitle) ?? []), v]));
+  for (const [title, vs] of byProduct) {
+    if (vs.length > 1) out.set(`${title} (all ${vs.length})`, vs.map((v) => v.key));
+    for (const v of vs) out.set(variantLabel(v), [v.key]);
+  }
+  return out;
+}
+
+function MatchSummary({ flow, setFlow, fileName, priced, onReplace }: {
+  flow: ShopifyFlow; setFlow: (p: Partial<ShopifyFlow>, text?: string) => void; fileName?: string; priced: number; onReplace: () => void;
 }) {
+  const r = flow.priceList!;
   const catalog = SALTMARSH_CATALOG;
+  const acceptInherited = flow.acceptInherited;
   const inheritedCount = r.inherit.reduce((a, i) => a + i.variantKeys.length, 0);
   const [showAll, setShowAll] = useState(false);
+  const picker = useMemo(pickerOptions, []);
+  const matched = matchedLineCount(flow);
   // exact matches are folded away; only the lines worth a glance are listed by default
   const unsure = useMemo(() => r.rows.filter((m) => m.confidence !== 'exact'), [r]);
   const rows = showAll ? r.rows : unsure;
+
+  const setEdit = (k: string, v: number | undefined) => {
+    const next = { ...(flow.priceEdits ?? {}) };
+    if (v == null || !(v > 0)) delete next[k]; else next[k] = v;
+    setFlow({ priceEdits: next });
+  };
+  const clearEdits = (keys: string[]) => {
+    const next = { ...(flow.priceEdits ?? {}) };
+    keys.forEach((k) => delete next[k]);
+    return next;
+  };
+  const answer = (m: MatchRow, keys: string[], a: 'same' | 'differ' | undefined) => {
+    const ln = m.line.line;
+    setFlow({
+      priceSame: { ...flow.priceSame, [ln]: a === 'same' },
+      priceSplit: { ...flow.priceSplit, [ln]: a === 'differ' },
+      priceEdits: a === 'differ' ? flow.priceEdits : clearEdits(keys),
+    }, a === 'same' ? `Confirmed one price for every ${m.line.product}` : a === 'differ' ? `Set prices per variant for ${m.line.product}` : undefined);
+  };
+  const matchByHand = (m: MatchRow, label: string) => {
+    const keys = picker.get(label);
+    if (!keys) return;
+    setFlow({ lineMatches: { ...flow.lineMatches, [m.line.line]: keys } }, `Matched "${m.line.product}" (row ${m.line.line}) to ${label}`);
+  };
+  const unmatch = (m: MatchRow, keys: string[]) => {
+    const ln = m.line.line;
+    const lm = { ...flow.lineMatches };
+    delete lm[ln];
+    setFlow({ lineMatches: lm, priceSplit: { ...flow.priceSplit, [ln]: false }, priceSame: { ...flow.priceSame, [ln]: false }, priceEdits: clearEdits(keys) });
+  };
+
   return (
     <div className="space-y-4">
-      <Callout tone="success" title={`${r.matchedLines} of ${r.totalLines} lines matched → ${priced} of ${catalog.length} products priced`}
+      <Callout tone="success" title={`${matched} of ${r.totalLines} lines matched → ${priced} of ${catalog.length} products priced`}
         action={<button type="button" onClick={onReplace} className="text-xs font-medium text-slate-500 underline hover:text-slate-800">Use a different file</button>}>
         <ul className="mt-1 space-y-0.5">
           {fileName && <li className="text-slate-500">{fileName}</li>}
@@ -146,26 +199,46 @@ function MatchSummary({ r, fileName, acceptInherited, onInherit, priced, onRepla
         </ul>
       </Callout>
 
-      {r.inherit.map((inh) => (
-        <Card key={inh.product} className="flex flex-wrap items-center gap-3 p-4">
-          <div className="flex-1 text-sm">
-            <p className="font-medium text-slate-900">
-              {inh.variantKeys.length} {inh.product.toLowerCase()} scents aren't on your list. Use {fmtMoney(inh.wholesale).replace('.00', '')} like the others?
-            </p>
-            <p className="text-xs text-slate-500">{inh.variantKeys.map((k) => catalog.find((v) => v.key === k)?.options.Scent).join(', ')}</p>
-          </div>
-          {acceptInherited ? (
-            <span className="flex items-center gap-2 text-sm text-emerald-700">
-              <CheckCircle2 className="h-4 w-4" /> Yes, {fmtMoney(inh.wholesale)}
-              <button className="text-xs text-slate-500 underline" onClick={() => onInherit(false)}>Undo</button>
-            </span>
-          ) : (
-            <Button size="sm" onClick={() => onInherit(true)}>Yes</Button>
-          )}
-        </Card>
-      ))}
+      {r.inherit.map((inh) => {
+        const split = !!flow.inheritSplit?.[inh.product];
+        return (
+          <Card key={inh.product} className="p-4">
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="flex-1 text-sm">
+                <p className="font-medium text-slate-900">
+                  {inh.variantKeys.length} {inh.product.toLowerCase()} scents aren't on your list. Use {fmtMoney(inh.wholesale).replace('.00', '')} like the others?
+                </p>
+                <p className="text-xs text-slate-500">{inh.variantKeys.map((k) => find(k).options.Scent).join(', ')}</p>
+              </div>
+              {split ? (
+                <button type="button" className="text-xs text-slate-500 underline hover:text-slate-800"
+                  onClick={() => setFlow({ acceptInherited: true, inheritSplit: { ...flow.inheritSplit, [inh.product]: false }, priceEdits: clearEdits(inh.variantKeys) })}>
+                  Use {fmtMoney(inh.wholesale)} for all
+                </button>
+              ) : acceptInherited ? (
+                <span className="flex items-center gap-2 text-sm text-emerald-700">
+                  <CheckCircle2 className="h-4 w-4" /> Yes, {fmtMoney(inh.wholesale)}
+                  <button className="text-xs text-slate-500 underline" onClick={() => setFlow({ acceptInherited: false })}>Undo</button>
+                </span>
+              ) : (
+                <div className="flex gap-2">
+                  <Button size="sm" onClick={() => setFlow({ acceptInherited: true }, `Priced ${inh.variantKeys.length} ${inh.product} scents like the others`)}>Yes</Button>
+                  <Button size="sm" variant="secondary"
+                    onClick={() => setFlow({
+                      inheritSplit: { ...flow.inheritSplit, [inh.product]: true },
+                      priceEdits: { ...flow.priceEdits, ...Object.fromEntries(inh.variantKeys.map((k) => [k, flow.priceEdits?.[k] ?? inh.wholesale])) },
+                    }, `Set prices for ${inh.variantKeys.length} ${inh.product} scents`)}>
+                    No, I'll set them
+                  </Button>
+                </div>
+              )}
+            </div>
+            {split && <VariantPrices keys={inh.variantKeys} fallback={inh.wholesale} edits={flow.priceEdits} onEdit={setEdit} className="mt-3" />}
+          </Card>
+        );
+      })}
 
-      <Card className="overflow-hidden">
+      <Card className="overflow-visible">
         <div className="flex items-center justify-between border-b border-slate-200 px-4 py-2.5">
           <p className="text-sm font-medium text-slate-800">{showAll ? 'How we matched your list' : `Worth a quick look (${unsure.length})`}</p>
           <AiBadge />
@@ -181,24 +254,68 @@ function MatchSummary({ r, fileName, acceptInherited, onInherit, priced, onRepla
           </thead>
           <tbody className="divide-y divide-slate-100">
             {rows.map((m) => {
-              const vs = m.variantKeys.map((k) => catalog.find((v) => v.key === k)!);
+              const ln = m.line.line;
+              const manual = flow.lineMatches?.[ln];
+              const keys = manual ?? m.variantKeys;
+              const vs = keys.map(find);
+              const several = vs.length > 1 && (m.confidence === 'family' || !!manual);
+              const split = several && !!flow.priceSplit?.[ln];
+              const same = several && !!flow.priceSame?.[ln];
+              const settled = m.confidence === 'exact' || same || split || (!!manual && !several);
               return (
-                <tr key={m.line.line}>
-                  <td className="px-4 py-2">
-                    <p className="text-slate-800">{m.line.product}</p>
-                    <p className="text-xs text-slate-400">{[m.line.scent, m.line.size].filter(Boolean).join(' · ') || '–'} <Tech>row {m.line.line}</Tech>{m.confidence === 'family' && <span className="block text-amber-700">Same price for every variant. Right?</span>}</p>
-                  </td>
-                  <td className="px-3 py-2 text-slate-600">
-                    {vs.length === 0 ? <span className="text-red-600">No match</span>
-                      : vs.length === 1 ? <span className="font-mono text-xs">{vs[0]!.sku ?? '(no SKU yet)'}</span>
-                        : <span>{vs.length} variants <span className="text-xs text-slate-400">({m.line.scent || 'all'})</span></span>}
-                  </td>
-                  <td className="px-3 py-2 text-right font-medium text-slate-800">{fmtMoney(m.line.wholesale)}</td>
-                  <td className="px-4 py-2"><ConfidenceDot value={m.confidence === 'exact' ? 0.95 : m.confidence === 'family' ? 0.7 : 0.3} /></td>
-                </tr>
+                <Fragment key={ln}>
+                  <tr className="align-top">
+                    <td className="px-4 py-2.5">
+                      <p className="text-slate-800">{m.line.product}</p>
+                      <p className="text-xs text-slate-400">{[m.line.scent, m.line.size].filter(Boolean).join(' · ') || '–'} <Tech>row {ln}</Tech></p>
+                      {several && !split && !same && (
+                        <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                          <span className="text-xs text-amber-700">Same price for all {vs.length} variants?</span>
+                          <Button size="sm" variant="secondary" onClick={() => answer(m, keys, 'same')}>Yes, same price</Button>
+                          <Button size="sm" variant="secondary" onClick={() => answer(m, keys, 'differ')}>No, prices differ</Button>
+                        </div>
+                      )}
+                      {same && (
+                        <p className="mt-1 flex items-center gap-1.5 text-xs text-emerald-700">
+                          <CheckCircle2 className="h-3.5 w-3.5" /> Same price for every variant
+                          <button type="button" className="text-slate-500 underline" onClick={() => answer(m, keys, undefined)}>Undo</button>
+                        </p>
+                      )}
+                    </td>
+                    <td className="px-3 py-2.5 text-slate-600">
+                      {vs.length === 0 ? (
+                        <div className="space-y-1.5">
+                          <span className="text-xs text-red-600">No product with this name in your store.</span>
+                          <ProductPicker options={[...picker.keys()]} onPick={(l) => matchByHand(m, l)} placeholder="Which product is this?" />
+                        </div>
+                      ) : (
+                        <>
+                          {vs.length === 1 ? <span className="font-mono text-xs">{vs[0]!.sku ?? '(no SKU yet)'}</span>
+                            : <span>{vs.length} variants <span className="text-xs text-slate-400">({manual ? vs[0]!.productTitle : m.line.scent || 'all'})</span></span>}
+                          {manual && (
+                            <p className="text-xs text-slate-400">Matched by you · <button type="button" className="underline hover:text-slate-700" onClick={() => unmatch(m, keys)}>Change</button></p>
+                          )}
+                        </>
+                      )}
+                    </td>
+                    <td className="px-3 py-2.5 text-right font-medium text-slate-800">{split ? <span className="text-slate-500">per variant ↓</span> : fmtMoney(m.line.wholesale)}</td>
+                    <td className="px-4 py-2.5"><ConfidenceDot value={settled ? 0.95 : vs.length ? 0.7 : 0.3} /></td>
+                  </tr>
+                  {split && (
+                    <tr className="bg-slate-50/60">
+                      <td colSpan={4} className="px-4 pb-3 pt-1">
+                        <div className="mb-2 flex items-center justify-between">
+                          <p className="text-xs text-slate-500">Change only the ones that differ from {fmtMoney(m.line.wholesale)}.</p>
+                          <button type="button" className="text-xs text-slate-500 underline hover:text-slate-800" onClick={() => answer(m, keys, 'same')}>Use one price for all</button>
+                        </div>
+                        <VariantPrices keys={keys} fallback={m.line.wholesale} edits={flow.priceEdits} onEdit={setEdit} />
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
               );
             })}
-            {acceptInherited && r.inherit.map((inh) => (
+            {acceptInherited && r.inherit.filter((inh) => !flow.inheritSplit?.[inh.product]).map((inh) => (
               <tr key={`inh-${inh.product}`} className="bg-amber-50/40">
                 <td className="px-4 py-2 text-slate-500">(same as {inh.product})</td>
                 <td className="px-3 py-2 text-slate-600">{inh.variantKeys.length} more scents</td>
@@ -213,10 +330,36 @@ function MatchSummary({ r, fileName, acceptInherited, onInherit, priced, onRepla
           {showAll ? 'Show only the ones worth a look' : `Show all ${r.rows.length} lines (${r.rows.length - unsure.length} matched exactly)`}
         </button>
         <p className="border-t border-slate-100 px-4 py-2 text-xs text-slate-500">
-          {inheritedCount > 0 && !acceptInherited ? `${inheritedCount} products still need a price. ` : ''}
+          {inheritedCount > 0 && !acceptInherited && priced < catalog.length ? `${catalog.length - priced} products still need a price. ` : ''}
           The "In stock?" column is ignored: stock comes from Shopify.
         </p>
       </Card>
+    </div>
+  );
+}
+
+/** One wholesale input per variant, pre-filled with the line's price. */
+function VariantPrices({ keys, fallback, edits, onEdit, className }: {
+  keys: string[]; fallback?: number; edits?: Record<string, number>; onEdit: (k: string, v: number | undefined) => void; className?: string;
+}) {
+  return (
+    <div className={clsx('grid gap-x-6 gap-y-1.5 sm:grid-cols-2', className)}>
+      {keys.map((k) => {
+        const v = find(k);
+        const val = edits?.[k];
+        const changed = val != null && val !== fallback;
+        return (
+          <label key={k} className="flex items-center gap-3 text-sm">
+            <span className="min-w-0 flex-1 truncate text-slate-700" title={variantLabel(v)}>{optionsOf(v)}</span>
+            <span className="relative w-24 shrink-0">
+              <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400">$</span>
+              <Input type="number" min={0} step="0.01" className={clsx('h-8 w-full pl-6 text-right', changed && 'font-medium ring-1 ring-brand-500')}
+                defaultValue={val ?? fallback ?? ''} placeholder={fallback != null ? String(fallback) : ''}
+                onChange={(e) => onEdit(k, e.target.value === '' ? undefined : Number(e.target.value))} />
+            </span>
+          </label>
+        );
+      })}
     </div>
   );
 }

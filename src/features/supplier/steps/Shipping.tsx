@@ -2,7 +2,7 @@ import clsx from 'clsx';
 import { useMemo, useState } from 'react';
 import { Check, Plus, X } from 'lucide-react';
 import {
-  AiBadge, Callout, Card, Checkbox, Field, Input, SecurityNote, Select, Textarea,
+  AiBadge, Callout, Card, Checkbox, Field, Input, ProductPicker, SecurityNote, Select, Textarea,
 } from '../../../components/ui';
 import type { Business, Policies, Shipping as Ship } from '../../../store/types';
 import { isFileMethod } from '../../../store/steps';
@@ -190,36 +190,5 @@ function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; chi
       {on ? <Check className="h-3.5 w-3.5" strokeWidth={3} /> : <Plus className="h-3.5 w-3.5 text-slate-400" />}
       {children}
     </button>
-  );
-}
-
-/** Type to filter your products; click (or Enter) to add. Opens with the full list on focus. */
-function ProductPicker({ options, onPick }: { options: string[]; onPick: (label: string) => void }) {
-  const [q, setQ] = useState('');
-  const [open, setOpen] = useState(false);
-  const shown = options.filter((o) => o.toLowerCase().includes(q.trim().toLowerCase()));
-  const pick = (l: string) => { onPick(l); setQ(''); };
-  return (
-    <div className="relative">
-      <div className="relative">
-        <Plus className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-        <Input className="h-8 w-64 pl-7" placeholder={options.length ? 'Add a product…' : 'No products loaded yet'} value={q}
-          disabled={!options.length}
-          onFocus={() => setOpen(true)} onBlur={() => setOpen(false)}
-          onChange={(e) => { setQ(e.target.value); setOpen(true); }}
-          onKeyDown={(e) => { if (e.key === 'Enter' && shown[0]) { e.preventDefault(); pick(shown[0]); } if (e.key === 'Escape') setOpen(false); }} />
-      </div>
-      {open && (
-        <ul className="absolute left-0 top-full z-30 mt-1 max-h-64 w-80 overflow-auto rounded-lg border border-slate-200 bg-white py-1 shadow-lg">
-          {shown.length === 0 && <li className="px-3 py-2 text-sm text-slate-500">No product matches "{q}"</li>}
-          {shown.map((o) => (
-            <li key={o}>
-              <button type="button" onMouseDown={(e) => { e.preventDefault(); pick(o); }}
-                className="block w-full px-3 py-1.5 text-left text-sm text-slate-700 hover:bg-brand-50">{o}</button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
   );
 }

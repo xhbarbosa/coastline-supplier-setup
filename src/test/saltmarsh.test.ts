@@ -4,7 +4,7 @@ import { SALTMARSH_CATALOG, effectiveSku } from '../data/saltmarshShopify';
 import { parseCsv } from '../lib/csv/parse';
 import { detectHeaderRow } from '../lib/csv/headerDetect';
 import { allPrices, matchPriceList } from '../lib/pricelist/matchShopify';
-import { bundleAvailability, catalogQuestions, deriveShopifyProducts } from '../lib/shopify/flow';
+import { bundleAvailability, catalogQuestions, deriveShopifyProducts, DEFAULT_FLOW, listPrices, matchedLineCount } from '../lib/shopify/flow';
 import { makeSeed } from '../store/seed';
 
 const csv = readFileSync(new URL('../../sample-files/saltmarsh-candle-co_price-list_emailed.csv', import.meta.url), 'utf8');
@@ -30,6 +30,20 @@ describe('Saltmarsh price list', () => {
     expect(r.inherit[0]!.variantKeys).toHaveLength(4);
     expect(r.inherit[0]!.wholesale).toBe(14);
     expect(Object.keys(allPrices(r, true))).toHaveLength(31);
+  });
+
+  it('lets the supplier fix prices per variant and match a line by hand', () => {
+    const odd = csv.replace('Wick Trimmer,,,$5', 'Wick Trim Tool,,,$5');
+    const r = matchPriceList(odd, SALTMARSH_CATALOG);
+    expect(r.matchedLines).toBe(15);
+    const label = SALTMARSH_CATALOG.filter((v) => v.productTitle === 'Custom Label Candle');
+    const trimmer = SALTMARSH_CATALOG.find((v) => v.productTitle === 'Wick Trimmer')!;
+    const flow = { ...DEFAULT_FLOW, priceSource: 'list' as const, priceList: r, lineMatches: { [r.rows.find((m) => !m.variantKeys.length)!.line.line]: [trimmer.key] }, priceEdits: { [label[0]!.key]: 17.5 } };
+    expect(matchedLineCount(flow)).toBe(16);
+    const p = listPrices(flow);
+    expect(p[trimmer.key]).toBe(5);
+    expect(p[label[0]!.key]).toBe(17.5);
+    expect(p[label[1]!.key]).toBe(15);
   });
 
   it('detects the selling-rules footer', () => {
