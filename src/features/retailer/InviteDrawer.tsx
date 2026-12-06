@@ -1,13 +1,13 @@
 import clsx from 'clsx';
-import { CheckCircle2, ClipboardCheck, Lock, Mail, MailWarning, Package, Plug, Ruler, Send, Sparkles, Truck } from 'lucide-react';
+import { Check, CheckCircle2, Lock, MailWarning, Plus, Send, Sparkles, X } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import {
-  Button, CopyField, Drawer, Field, Input, Modal, SecurityNote, Select, Tabs, Textarea, Toggle, useToast,
+  Button, CopyField, Drawer, Field, Input, Modal, SecurityNote, Textarea, Toggle, Tooltip, useToast,
 } from '../../components/ui';
 import { supabase } from '../../lib/supabase';
 import { FIELD } from '../../data/flxFields';
 import { DANA, DEFAULT_REQUIREMENTS } from '../../store/seed';
-import type { FlxField, Persona, Requirements } from '../../store/types';
+import type { FlxField, Requirements } from '../../store/types';
 import { useStore } from '../../store/useStore';
 
 const FIELD_CHOICES: FlxField[] = ['sku', 'title', 'cost', 'quantity', 'msrp', 'map', 'upc', 'brand', 'weight', 'image'];
@@ -19,21 +19,14 @@ const PLAIN: Partial<Record<FlxField, string>> = {
   upc: 'UPC', brand: 'brand', weight: 'weight', image: 'image',
 };
 
-const FREQ_LABEL = { hourly: 'every hour', every4h: 'every 4 hours', daily: 'once a day' } as const;
-
-const PERSONAS: { value: Persona; label: string; handy: string }[] = [
-  { value: 'small_brand', label: 'Small brand (spreadsheets, maybe Shopify)', handy: 'Your Shopify login (if you use Shopify) and your wholesale price list.' },
-  { value: 'mid_distributor', label: 'Distributor with an IT person (files, FTP or API)', handy: 'Your product file or server details. You can send any step to your IT person.' },
-  { value: 'large_distributor', label: 'Large distributor (EDI team)', handy: 'Your EDI contact. We give them exact specs and a test file check.' },
-];
 
 const TEMPLATE_NOTE = "We'd love to carry your products. Once this setup is done, your stock, orders and tracking connect to Coastline on their own.";
 
 interface Draft {
-  company: string; contactName: string; email: string; persona?: Persona;
+  company: string; contactName: string; email: string;
   requirements: Requirements; note: string;
 }
-const EMPTY: Draft = { company: '', contactName: '', email: '', persona: undefined, requirements: DEFAULT_REQUIREMENTS, note: '' };
+const EMPTY: Draft = { company: '', contactName: '', email: '', requirements: DEFAULT_REQUIREMENTS, note: '' };
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 interface SendResult { sent: boolean; reason?: 'email_not_configured' | 'send_failed' | 'error'; to: string; link: string; first: string; company: string }
@@ -61,15 +54,15 @@ export function InviteDrawer({ open, onClose }: { open: boolean; onClose: () => 
   const [result, setResult] = useState<SendResult>();
   const toast = useToast();
   const [d, setD] = useState<Draft>(EMPTY);
-  const [tab, setTab] = useState<'email' | 'welcome'>('email');
   const [touched, setTouched] = useState(false);
+  const [adding, setAdding] = useState<string>();
 
   const req = d.requirements;
   const setReq = (patch: Partial<Requirements>) => setD((x) => ({ ...x, requirements: { ...x.requirements, ...patch } }));
   const emailOk = EMAIL_RE.test(d.email.trim());
   const valid = d.company.trim() && d.contactName.trim() && emailOk;
 
-  const close = () => { setD(EMPTY); setTouched(false); setTab('email'); onClose(); };
+  const close = () => { setD(EMPTY); setTouched(false); setAdding(undefined); onClose(); };
   const send = async () => {
     setTouched(true);
     if (!valid || sending) return;
@@ -102,6 +95,13 @@ export function InviteDrawer({ open, onClose }: { open: boolean; onClose: () => 
     if (LOCKED.includes(f)) return;
     setReq({ requiredFields: req.requiredFields.includes(f) ? req.requiredFields.filter((x) => x !== f) : [...req.requiredFields, f] });
   };
+  const custom = req.customFields ?? [];
+  const addCustom = () => {
+    const name = (adding ?? '').trim().replace(/\s+/g, ' ');
+    const taken = [...custom, ...FIELD_CHOICES.map((f) => FIELD[f].label)].some((x) => x.toLowerCase() === name.toLowerCase());
+    if (name && !taken) setReq({ customFields: [...custom, name] });
+    setAdding(undefined);
+  };
 
   return (
     <>
@@ -131,66 +131,74 @@ export function InviteDrawer({ open, onClose }: { open: boolean; onClose: () => 
               <Field label="Email" error={touched && !emailOk ? 'Enter a valid email' : undefined}>
                 <Input type="email" value={d.email} onChange={(e) => setD({ ...d, email: e.target.value })} placeholder="sam@driftwood-example.com" invalid={touched && !emailOk} />
               </Field>
-              <Field label="What kind of supplier? (optional)" hint="Only changes the tips we show them." className="col-span-2">
-                <Select value={d.persona ?? ''} onChange={(e) => setD({ ...d, persona: (e.target.value || undefined) as Persona | undefined })}>
-                  <option value="">Not sure</option>
-                  {PERSONAS.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
-                </Select>
-              </Field>
             </div>
           </Section>
 
           <Section
             title="What Coastline needs"
             hint="The setup checks these for you, so the supplier gets answers without waiting on you."
-            action={<Button size="sm" variant="secondary" className="shrink-0 whitespace-nowrap" onClick={useTemplate}><Sparkles className="h-3.5 w-3.5" /> Use my usual template</Button>}
+            action={
+              <Tooltip text="Fills in your usual requirements and note. You can change this template in Settings.">
+                <Button size="sm" variant="secondary" className="shrink-0 whitespace-nowrap" onClick={useTemplate}><Sparkles className="h-3.5 w-3.5" /> Use my usual template</Button>
+              </Tooltip>
+            }
           >
             <div>
-              <p className="mb-2 text-sm font-medium text-slate-700">Required product info</p>
-              <div className="flex flex-wrap gap-2">
+              <p className="text-sm font-medium text-slate-700">Required product info</p>
+              <p className="mb-2 text-xs text-slate-500">The setup won't let them finish without these.</p>
+              <div className="flex flex-col items-start gap-1.5">
                 {FIELD_CHOICES.map((f) => {
                   const on = req.requiredFields.includes(f);
                   const locked = LOCKED.includes(f);
                   return (
-                    <button key={f} type="button" onClick={() => toggleField(f)} disabled={locked}
-                      title={locked ? 'Always required' : FIELD[f].help}
-                      className={clsx('inline-flex items-center gap-1 rounded-full border px-3 py-1 text-sm',
+                    <button key={f} type="button" onClick={() => toggleField(f)} disabled={locked} aria-pressed={on}
+                      title={locked ? 'Always required: without it Coastline cannot list or order the product' : FIELD[f].help}
+                      className={clsx('inline-flex items-center gap-2 rounded-full border px-3 py-1 text-sm',
                         on ? 'border-brand-600 bg-brand-50 text-brand-800' : 'border-slate-300 bg-white text-slate-600 hover:bg-slate-50',
                         locked && 'cursor-default')}>
-                      {locked && <Lock className="h-3 w-3" />}{FIELD[f].label}
+                      {locked ? <Lock className="h-3 w-3" /> : on ? <Check className="h-3 w-3" /> : <Plus className="h-3 w-3 text-slate-400" />}
+                      {FIELD[f].label}
+                      {locked && <span className="text-xs text-brand-700/70">always required</span>}
                     </button>
                   );
                 })}
+                {custom.map((name) => (
+                  <span key={name} className="inline-flex items-center gap-2 rounded-full border border-brand-600 bg-brand-50 px-3 py-1 text-sm text-brand-800">
+                    <Check className="h-3 w-3" /> {name}
+                    <span className="text-xs text-brand-700/70">added by you</span>
+                    <button type="button" aria-label={`Remove ${name}`} onClick={() => setReq({ customFields: custom.filter((x) => x !== name) })}
+                      className="-mr-1 rounded-full p-0.5 text-brand-700 hover:bg-brand-100"><X className="h-3 w-3" /></button>
+                  </span>
+                ))}
+                {adding === undefined ? (
+                  <button type="button" onClick={() => setAdding('')}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-dashed border-slate-300 px-3 py-1 text-sm text-slate-600 hover:border-brand-600 hover:text-brand-700">
+                    <Plus className="h-3 w-3" /> Add other info
+                  </button>
+                ) : (
+                  <span className="flex items-center gap-2">
+                    <Input autoFocus value={adding} onChange={(e) => setAdding(e.target.value)} placeholder="e.g. Country of origin" className="h-8 w-56"
+                      onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addCustom(); } if (e.key === 'Escape') setAdding(undefined); }} />
+                    <Button size="sm" onClick={addCustom} disabled={!adding.trim()}>Add</Button>
+                    <Button size="sm" variant="ghost" onClick={() => setAdding(undefined)}>Cancel</Button>
+                  </span>
+                )}
               </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <Field label="Stock updates at least">
-                <Select value={req.minUpdateFrequency} onChange={(e) => setReq({ minUpdateFrequency: e.target.value as Requirements['minUpdateFrequency'] })}>
-                  <option value="hourly">Every hour</option>
-                  <option value="every4h">Every 4 hours</option>
-                  <option value="daily">Once a day</option>
-                </Select>
-              </Field>
-              <Field label="Ships within (handling time)">
-                <Select value={req.maxHandlingDays} onChange={(e) => setReq({ maxHandlingDays: Number(e.target.value) })}>
-                  {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n} business day{n > 1 ? 's' : ''}</option>)}
-                </Select>
-              </Field>
             </div>
 
             <div className="space-y-3 rounded-lg border border-slate-200 p-4">
               <Toggle checked={req.trackingRequired} onChange={(v) => setReq({ trackingRequired: v })} label="Tracking number required on every order" />
               <Toggle checked={req.mapPolicyRequired} onChange={(v) => setReq({ mapPolicyRequired: v })} label={<>Ask for selling rules <span className="text-slate-400">(MAP, marketplaces)</span></>} />
               <div className="flex flex-wrap items-center gap-3">
-                <Toggle checked={req.madeToOrder.allowed} onChange={(v) => setReq({ madeToOrder: { ...req.madeToOrder, allowed: v } })} label="Made-to-order products allowed" />
+                <Toggle checked={req.madeToOrder.allowed} onChange={(v) => setReq({ madeToOrder: { ...req.madeToOrder, allowed: v } })}
+                  label={<>Accept made-to-order products <span className="text-slate-400">(made only after an order comes in, so their stock shows 0)</span></>} />
                 {req.madeToOrder.allowed && (
                   <span className="flex items-center gap-2 whitespace-nowrap text-sm text-slate-600">
                     up to
                     <input type="number" min={1} max={30} value={req.madeToOrder.maxLeadDays} aria-label="Maximum lead days"
                       onChange={(e) => setReq({ madeToOrder: { ...req.madeToOrder, maxLeadDays: Math.max(1, Math.min(30, Number(e.target.value) || 1)) } })}
                       className="h-8 w-14 rounded-md border border-slate-300 bg-white px-1.5 text-center text-sm focus:border-brand-600 focus:outline-none" />
-                    days lead time
+                    days to make and ship
                   </span>
                 )}
               </div>
@@ -212,10 +220,9 @@ export function InviteDrawer({ open, onClose }: { open: boolean; onClose: () => 
         <div className="bg-slate-50 p-6">
           <div className="sticky top-0 space-y-3">
             <div className="flex items-center justify-between">
-              <p className="text-xs font-medium uppercase tracking-wide text-slate-400">What they receive</p>
-              <Tabs value={tab} onChange={setTab} tabs={[{ value: 'email', label: 'Email' }, { value: 'welcome', label: 'Welcome page' }]} />
+              <p className="text-xs font-medium uppercase tracking-wide text-slate-400">Supplier's email preview</p>
             </div>
-            {tab === 'email' ? <EmailPreview d={d} /> : <WelcomePreview d={d} />}
+            <EmailPreview d={d} />
           </div>
         </div>
       </div>
@@ -274,10 +281,10 @@ function Section({ title, hint, action, children }: { title: string; hint?: stri
 /** Plain-language list of what Coastline asks for, shared by both previews. */
 function needs(r: Requirements): string[] {
   return [
-    `Your products with ${r.requiredFields.map((f) => PLAIN[f] ?? FIELD[f].label).join(', ')}`,
-    `Stock updated at least ${FREQ_LABEL[r.minUpdateFrequency]}`,
-    `Orders shipped within ${r.maxHandlingDays} business day${r.maxHandlingDays > 1 ? 's' : ''}${r.trackingRequired ? ', with tracking' : ''}`,
-    r.madeToOrder.allowed && `Made-to-order items are fine (up to ${r.madeToOrder.maxLeadDays} days)`,
+    `Your products with ${[...r.requiredFields.map((f) => PLAIN[f] ?? FIELD[f].label), ...(r.customFields ?? []).map((c) => c.toLowerCase())].join(', ')}`,
+    'How you want to receive orders and send tracking back',
+    r.trackingRequired && 'A tracking number for every order',
+    r.madeToOrder.allowed && `Made-to-order items are fine (up to ${r.madeToOrder.maxLeadDays} days to make and ship)`,
     r.mapPolicyRequired && 'Any rules on where or how low your products can be sold',
     r.businessDocs && 'Payment terms, a W-9 and your returns policy',
   ].filter(Boolean) as string[];
@@ -286,7 +293,6 @@ function needs(r: Requirements): string[] {
 function EmailPreview({ d }: { d: Draft }) {
   const first = d.contactName.trim().split(' ')[0] || 'there';
   const company = d.company.trim() || 'your company';
-  const handy = PERSONAS.find((p) => p.value === d.persona)?.handy;
   return (
     <div className="overflow-hidden rounded-xl border border-slate-200 bg-white text-sm shadow-sm">
       <div className="space-y-1 border-b border-slate-100 px-4 py-3 text-xs text-slate-500">
@@ -303,50 +309,11 @@ function EmailPreview({ d }: { d: Draft }) {
             {needs(d.requirements).map((n) => <li key={n}>{n}</li>)}
           </ul>
         </div>
-        {handy && <p className="text-slate-600"><span className="font-medium text-slate-900">Have handy:</span> {handy}</p>}
         <span className="inline-flex items-center gap-1.5 rounded-lg bg-brand-600 px-4 py-2 font-medium text-white">Start your setup</span>
         <p className="text-xs text-slate-500">About 15 minutes. You can stop and come back; we save as you go. No passwords by email, ever.</p>
         <p>Thanks!<br />{DANA.name}, {DANA.title}</p>
       </div>
       <p className="border-t border-slate-100 px-4 py-2 text-[0.7857rem] text-slate-400">Coastline Living Supplier Setup · Powered by Flxpoint</p>
-    </div>
-  );
-}
-
-const GROUPS = [
-  { icon: Plug, title: 'Connect' }, { icon: Package, title: 'Products & prices' },
-  { icon: Truck, title: 'Orders & tracking' }, { icon: Ruler, title: 'Shipping & rules' }, { icon: ClipboardCheck, title: 'Review' },
-];
-
-function WelcomePreview({ d }: { d: Draft }) {
-  const first = d.contactName.trim().split(' ')[0] || 'there';
-  return (
-    <div className="overflow-hidden rounded-xl border border-slate-200 bg-white text-sm shadow-sm">
-      <div className="flex items-center justify-between border-b border-slate-100 px-4 py-2.5">
-        <span className="flex items-center gap-2 font-semibold text-slate-900">
-          <span className="flex h-6 w-6 items-center justify-center rounded-md bg-brand-600 text-white"><Mail className="h-3.5 w-3.5" /></span>
-          Coastline Living <span className="font-normal text-slate-400">Supplier Setup</span>
-        </span>
-        <span className="text-[0.7857rem] text-slate-400">Powered by Flxpoint</span>
-      </div>
-      <div className="space-y-3 px-4 py-4">
-        <p className="text-base font-semibold text-slate-900">Hi {first}, Coastline Living wants to sell your products.</p>
-        <p className="rounded-lg bg-slate-50 p-3 italic text-slate-600">"{d.note.trim() || TEMPLATE_NOTE}"</p>
-        <ol className="grid grid-cols-2 gap-2">
-          {GROUPS.map(({ icon: Icon, title }, i) => (
-            <li key={title} className="flex items-center gap-2 rounded-lg border border-slate-200 px-2.5 py-2 text-slate-700">
-              <Icon className="h-3.5 w-3.5 text-brand-700" /> {i + 1}. {title}
-            </li>
-          ))}
-        </ol>
-        <div className="rounded-lg border border-slate-200 p-3">
-          <p className="mb-1 font-medium text-slate-900">Coastline's requirements, checked as you go</p>
-          <ul className="list-disc space-y-0.5 pl-5 text-slate-600">
-            {needs(d.requirements).map((n) => <li key={n}>{n}</li>)}
-          </ul>
-        </div>
-        <p className="text-xs text-slate-500">About 15 minutes · You can leave and come back</p>
-      </div>
     </div>
   );
 }

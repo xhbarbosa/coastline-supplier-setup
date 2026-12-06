@@ -1,11 +1,12 @@
 import { useState, type ReactNode } from 'react';
-import { CalendarClock, Gift, Hammer, PenLine } from 'lucide-react';
+import { CalendarClock, Gift, Hammer, ListPlus, PenLine } from 'lucide-react';
 import { AiBadge, Badge, Card, Checkbox, Expandable, RadioCards } from '../../../components/ui';
 import { variantLabel } from '../../../data/saltmarshShopify';
 import {
   bundleAvailability, catalogQuestions, deriveShopifyProducts, flowOf, type BundlePart,
 } from '../../../lib/shopify/flow';
 import { useProtoNotes } from '../../../demo/protoNotes';
+import { ExtraInfoRows, missingExtra } from '../ExtraInfo';
 import { useSetup } from '../SetupContext';
 import { StepFrame } from '../StepFrame';
 
@@ -23,6 +24,7 @@ export function Questions() {
   const [personal, setPersonal] = useState(flow.personalization);
 
   const byProduct = groupBy(q.madeToOrder, (v) => v.productTitle);
+  const extraLeft = missingExtra(supplier).length;
   const leadOk = lead.max <= maxLead && supplier.requirements.madeToOrder.allowed;
 
   const confirm = () => {
@@ -46,7 +48,15 @@ export function Questions() {
       subtitle="We looked at your Shopify catalog and your price list notes. Each question already has our best guess picked: change only what's wrong, then confirm."
       onContinue={confirm}
       continueLabel="Confirm all"
+      continueDisabled={extraLeft > 0}
+      continueHint={extraLeft ? `Fill in what Coastline also asked for` : undefined}
     >
+      {(supplier.requirements.customFields?.length ?? 0) > 0 && (
+        <QCard icon={<ListPlus className="h-4 w-4" />} title="Coastline also asked for this"
+          sub="Your Shopify products don't carry it, so tell us once and we add it to every product.">
+          <Card className="overflow-hidden"><ExtraInfoRows /></Card>
+        </QCard>
+      )}
       <QCard icon={<Hammer className="h-4 w-4" />} title={`${q.madeToOrder.length} products show 0 in stock. Can Coastline sell these anyway?`}
         sub={<>They look made to order. Your list says "made to order {lead.min}-{lead.max} days". <AiBadge label="Found in your price list" /></>}>
         <RadioCards<'yes' | 'no'>

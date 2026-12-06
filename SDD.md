@@ -143,8 +143,9 @@ export type FlxField =
 
 export interface Requirements {
   requiredFields: FlxField[];                       // e.g. ['sku','title','cost','quantity','msrp','upc']
-  minUpdateFrequency: 'hourly' | 'every4h' | 'daily';
-  maxHandlingDays: number;                          // 3
+  customFields?: string[];                          // reseller's own extra info, e.g. 'Country of origin'
+  // Dec 7: minUpdateFrequency / maxHandlingDays removed from the invite (kept optional for old data);
+  // the supplier states their own update schedule and handling time and the reseller judges them at approval.
   trackingRequired: boolean;                        // true
   mapPolicyRequired: boolean;                       // supplier must state a selling-rules answer
   madeToOrder: { allowed: boolean; maxLeadDays: number };  // true, 7
@@ -259,8 +260,7 @@ Every supplier action updates `lastActivityAt = now` and appends a timeline even
 
 Default Coastline requirements:
 - Required fields: sku, title, cost, quantity, msrp
-- Min update: daily
-- Max handling: 3 days, tracking required
+- Tracking required
 - Selling-rules answer required
 - Made to order allowed, max 7 days
 - Business docs off
@@ -493,10 +493,10 @@ Generated from the catalog + notes:
 **R2 Invite drawer (`/coastline/invite`)**
 - Left form:
   - Supplier company, contact name, email
-  - "What kind of supplier?" (helps the copy; optional)
-  - Requirements: required-field chips; update frequency select; max handling days; tracking required toggle; "Ask for selling rules (MAP)" toggle; made to order allowed + max lead days; business documents toggle
+  - Requirements: required-field chips, one per line, plus **Add other info** (free text, e.g. "Country of origin"; the supplier must answer each one: a column of their file or one value for every product, in Review your products or, on Shopify, in A few questions); tracking required toggle; "Ask for selling rules (MAP)" toggle; accept made-to-order products + max days to make and ship; business documents toggle
   - Personal note
-- Right: live preview tabs, **Email** | **Welcome page**.
+  - Dec 7: "What kind of supplier?", update frequency and max handling days removed. The supplier picks their own path in the flow, and a reseller can't enforce an update schedule or handling time by asking: the supplier states theirs and the reseller judges it at approval.
+- Right: **Supplier's email preview** (the welcome page tab was removed).
 - Send → creates the supplier (stage invited), toast, and the board row appears.
 - Prefill button "Use my usual template".
 - Security note: "The invite link is unique to this supplier and expires in 14 days."
@@ -633,7 +633,7 @@ Continue needs: no pending column, no missing required field, no unresolved bloc
 **shipping**
 - Carriers (chips: USPS, UPS, FedEx, DHL, Other).
 - Ship days (Mon–Fri toggles).
-- Handling time (select 1–5 business days; a warning if > Coastline's max 3).
+- Handling time (select 1–5 business days; no minimum from the reseller, who sees it at approval).
 - "Items that ship in their own box" (pre-filled from notes: reed diffusers).
 - **Selling rules** (plain words), pre-filled from the price-list footer with an AiBadge "Found in your price list":
   - ☑ "Don't advertise below my suggested retail price"

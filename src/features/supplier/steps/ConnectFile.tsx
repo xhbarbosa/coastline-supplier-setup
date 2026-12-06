@@ -40,11 +40,9 @@ export function ConnectFile() {
   const hostedPassword = useMemo(() => `cl-${supplier.id.slice(0, 4)}-${Math.random().toString(36).slice(2, 8)}-${Math.random().toString(36).slice(2, 6)}`, [supplier.id]);
 
   const freq = conn.inventoryFrequency ?? 'daily';
-  const minRank = FREQ.find((f) => f.id === supplier.requirements.minUpdateFrequency)!.rank;
-  const freqOk = FREQ.find((f) => f.id === freq)!.rank >= minRank;
   const src = supplier.fileSource;
   const serverOk = where !== 'ftp_theirs' || (result?.ok ?? false);
-  const ready = !!src && serverOk && freqOk;
+  const ready = !!src && serverOk;
 
   const patchConn = (p: Partial<Connection>, activity = true) =>
     dispatch({ type: 'UPDATE_SUPPLIER', id: supplier.id, patch: (s) => ({ connection: { ...s.connection!, ...p } }), activity });
@@ -94,7 +92,7 @@ export function ConnectFile() {
       subtitle="Tell us where your product file lives. We'll test it and read a sample, so nothing is guessed."
       onContinue={() => complete(`Connected the product file (${where === 'ftp_theirs' ? `SFTP ${ftp.host}${ftp.folder}` : where === 'ftp_hosted' ? 'Flxpoint-hosted folder' : 'upload'}, updates ${REQ_LABEL[freq]})`)}
       continueDisabled={!ready}
-      continueHint={!serverOk ? 'Test the connection first' : !src ? 'Get a sample file' : !freqOk ? 'Update more often' : undefined}
+      continueHint={!serverOk ? 'Test the connection first' : !src ? 'Get a sample file' : undefined}
     >
       <section className="space-y-3">
         <StepNumber n={1} title="Where is the file?" done={serverOk && where !== undefined && (where !== 'ftp_theirs' || !!result?.ok)} />
@@ -222,14 +220,12 @@ export function ConnectFile() {
       </section>
 
       <section className="space-y-3">
-        <StepNumber n={3} title="How often will the file update?" done={freqOk} />
+        <StepNumber n={3} title="How often will the file update?" done />
         <div className="flex flex-wrap items-center gap-3">
           <Select className="w-56" value={freq} onChange={(e) => patchConn({ inventoryFrequency: e.target.value as typeof freq })}>
             {FREQ.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
           </Select>
-          <span className={freqOk ? 'text-sm text-emerald-700' : 'text-sm text-amber-700'}>
-            Coastline needs at least {REQ_LABEL[supplier.requirements.minUpdateFrequency]} {freqOk ? '✓' : '. Please update more often.'}
-          </span>
+          <span className="text-sm text-slate-500">The more often, the fewer orders for items you just sold out of.</span>
         </div>
         <p className="text-xs text-slate-500">Flxpoint reads the newest file on this schedule. <ProtoNote><Tech>Get Inventory [Primary] + [Secondary]</Tech></ProtoNote></p>
       </section>

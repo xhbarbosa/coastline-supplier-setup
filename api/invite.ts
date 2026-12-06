@@ -17,8 +17,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 interface Requirements {
   requiredFields: string[];
-  minUpdateFrequency: string;
-  maxHandlingDays: number;
+  customFields?: string[];
   trackingRequired: boolean;
   mapPolicyRequired: boolean;
   madeToOrder: { allowed: boolean; maxLeadDays: number };
@@ -89,13 +88,12 @@ export async function POST(request: Request): Promise<Response> {
   return json({ sent: true, id, to, link });
 }
 
-// Mirrors the "What they receive" preview in src/features/retailer/InviteDrawer.tsx: keep the two in step.
+// Mirrors the "Supplier's email preview" in src/features/retailer/InviteDrawer.tsx: keep the two in step.
 const TEMPLATE_NOTE = "We'd love to carry your products. Once this setup is done, your stock, orders and tracking connect to Coastline on their own.";
 const PLAIN: Record<string, string> = {
   sku: 'SKU', title: 'name', cost: 'wholesale cost', quantity: 'stock', msrp: 'retail price', map: 'MAP',
   upc: 'UPC', brand: 'brand', weight: 'weight', image: 'image',
 };
-const FREQ_LABEL: Record<string, string> = { hourly: 'every hour', every4h: 'every 4 hours', daily: 'once a day' };
 const HANDY: Record<string, string> = {
   small_brand: 'Your Shopify login (if you use Shopify) and your wholesale price list.',
   mid_distributor: 'Your product file or server details. You can send any step to your IT person.',
@@ -104,10 +102,10 @@ const HANDY: Record<string, string> = {
 
 function needs(r: Requirements): string[] {
   return [
-    `Your products with ${r.requiredFields.map((f) => PLAIN[f] ?? f).join(', ')}`,
-    `Stock updated at least ${FREQ_LABEL[r.minUpdateFrequency] ?? 'once a day'}`,
-    `Orders shipped within ${r.maxHandlingDays} business day${r.maxHandlingDays > 1 ? 's' : ''}${r.trackingRequired ? ', with tracking' : ''}`,
-    r.madeToOrder.allowed && `Made-to-order items are fine (up to ${r.madeToOrder.maxLeadDays} days)`,
+    `Your products with ${[...r.requiredFields.map((f) => PLAIN[f] ?? f), ...(r.customFields ?? []).map((c) => c.toLowerCase())].join(', ')}`,
+    'How you want to receive orders and send tracking back',
+    r.trackingRequired && 'A tracking number for every order',
+    r.madeToOrder.allowed && `Made-to-order items are fine (up to ${r.madeToOrder.maxLeadDays} days to make and ship)`,
     r.mapPolicyRequired && 'Any rules on where or how low your products can be sold',
     r.businessDocs && 'Payment terms, a W-9 and your returns policy',
   ].filter(Boolean) as string[];

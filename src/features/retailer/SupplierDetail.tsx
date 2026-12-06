@@ -13,6 +13,7 @@ import { ballWith, visibleSteps } from '../../store/selectors';
 import { isPlaceholderMethod, stepMeta } from '../../store/steps';
 import type { StepId, Supplier } from '../../store/types';
 import { useStore, useSupplier } from '../../store/useStore';
+import { describeExtra } from '../supplier/ExtraInfo';
 import { pickPreview } from '../supplier/steps/Review';
 
 const FREQ = { hourly: 'every hour', every4h: 'every 4 hours', daily: 'once a day' } as const;
@@ -120,7 +121,7 @@ function Connected({ s }: { s: Supplier }) {
   const m = s.connection?.method;
   const c = s.connection;
   const stepDone = (id: StepId) => s.steps.find((x) => x.id === id)?.status === 'done';
-  const freq = c?.inventoryFrequency ? FREQ[c.inventoryFrequency] : FREQ[s.requirements.minUpdateFrequency];
+  const freq = c?.inventoryFrequency ? FREQ[c.inventoryFrequency] : FREQ.daily;
   const testOk = c?.testOrder?.status === 'passed';
 
   if (isPlaceholderMethod(m) || !m) {
@@ -201,6 +202,11 @@ function ProductsSection({ s }: { s: Supplier }) {
             .map(([r, n]) => `${n} · ${r.toLowerCase()}`).join(', ')}
         </p>
       )}
+      {(s.requirements.customFields?.length ?? 0) > 0 && (
+        <dl className="mt-3 space-y-1.5 text-sm">
+          {s.requirements.customFields!.map((f) => <Row key={f} label={f}>{describeExtra(s.extraInfo?.[f])}</Row>)}
+        </dl>
+      )}
     </Section>
   );
 }
@@ -212,11 +218,10 @@ function ShippingSection({ s }: { s: Supplier }) {
     s.policies?.blockedMarketplaces.length && `Not on ${s.policies.blockedMarketplaces.join(', ')}`,
     s.policies?.otherRule,
   ].filter(Boolean).join(' · ') || 'No selling rules';
-  const slow = s.shipping && s.shipping.handlingDays > s.requirements.maxHandlingDays;
   return (
     <Section title="Shipping & rules">
       <dl className="space-y-1.5 text-sm">
-        {s.shipping && <Row label="Shipping">{s.shipping.carriers.join(', ')} · ships {s.shipping.shipDays.join(', ')} · <span className={slow ? 'font-medium text-amber-700' : ''}>{s.shipping.handlingDays}-day handling{slow ? ` (you asked for ${s.requirements.maxHandlingDays})` : ''}</span></Row>}
+        {s.shipping && <Row label="Shipping">{s.shipping.carriers.join(', ')} · ships {s.shipping.shipDays.join(', ')} · {s.shipping.handlingDays}-day handling</Row>}
         {s.shipping?.separateSkus.length ? <Row label="Own box">{s.shipping.separateSkus.join(', ')}</Row> : null}
         <Row label="Selling rules">{rules}</Row>
         {s.policies?.rawNote && <Row label="Their words">"{s.policies.rawNote}"</Row>}

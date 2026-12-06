@@ -10,6 +10,7 @@ import { isFileMethod, isPlaceholderMethod, METHOD_LABEL } from '../../../store/
 import type { Product, StepId } from '../../../store/types';
 import { useSetup } from '../SetupContext';
 import { pickFilePreview } from './Mapping';
+import { describeExtra } from '../ExtraInfo';
 import { StepFrame } from '../StepFrame';
 
 const CHANNEL_LABEL = { shopify: 'In your Shopify admin', email: 'By email', file: 'As a file on your SFTP server', api: 'Through the API', edi: 'By EDI', webhook: 'Sent to your system (webhook)' } as const;
@@ -111,6 +112,7 @@ export function Review() {
                 </span>
               </Line>
             )}
+            {(supplier.requirements.customFields ?? []).map((f) => <Line key={f} label={f}>{describeExtra(supplier.extraInfo?.[f])}</Line>)}
             {supplier.shopifyFlow?.priceSource === 'discount' && <Line label="Your price">{supplier.shopifyFlow.discountPct}% off your Shopify price</Line>}
             {!supplier.seedSummary && supplier.products.length > 0 && <ProductTable products={supplier.products} />}
           </Summary>

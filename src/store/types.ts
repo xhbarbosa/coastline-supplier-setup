@@ -15,8 +15,11 @@ export type FlxField =
 
 export interface Requirements {
   requiredFields: FlxField[];
-  minUpdateFrequency: 'hourly' | 'every4h' | 'daily';
-  maxHandlingDays: number;
+  /** extra product info the reseller typed in the invite (e.g. "Country of origin"); the supplier must answer each one */
+  customFields?: string[];
+  /** no longer asked in the invite (the supplier states their own and the reseller judges at approval); kept for older data */
+  minUpdateFrequency?: 'hourly' | 'every4h' | 'daily';
+  maxHandlingDays?: number;
   trackingRequired: boolean;
   mapPolicyRequired: boolean;
   madeToOrder: { allowed: boolean; maxLeadDays: number };
@@ -105,7 +108,8 @@ export interface Supplier {
   id: SupplierId; name: string; initials: string; color: string;
   /** secret in the supplier's link (/invite/<token>); the only key to the supplier side */
   inviteToken?: string;
-  persona: Persona;
+  /** optional: the invite no longer asks for it, the supplier picks their path in the flow */
+  persona?: Persona;
   contacts: Partial<Record<ContactRole, Party>>;
   primary: Party; requirements: Requirements; inviteNote: string;
   stage: Stage; steps: StepState[]; connection?: Connection;
@@ -128,7 +132,11 @@ export interface Supplier {
   fileSource?: { name: string; text: string; from: 'server' | 'hosted' | 'upload' };
   /** File path: values the supplier typed straight into the Fix issues table, by SKU (upper case) */
   cellEdits?: CellEdits;
+  /** answers to the reseller's custom fields: a column of their file, or one value for every product */
+  extraInfo?: Record<string, ExtraAnswer>;
 }
+
+export interface ExtraAnswer { column?: string; value?: string }
 
 export type EditableCol = 'quantity' | 'cost' | 'msrp';
 export type CellEdits = Record<string, Partial<Record<EditableCol, string>>>;

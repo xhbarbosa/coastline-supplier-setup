@@ -10,8 +10,6 @@ export const DANA: Party = { name: 'Dana Ruiz', email: 'dana@coastline-example.c
 
 export const DEFAULT_REQUIREMENTS: Requirements = {
   requiredFields: ['sku', 'title', 'cost', 'quantity', 'msrp'],
-  minUpdateFrequency: 'daily',
-  maxHandlingDays: 3,
   trackingRequired: true,
   mapPolicyRequired: true,
   madeToOrder: { allowed: true, maxLeadDays: 7 },

@@ -16,7 +16,6 @@ import { StepFrame } from '../StepFrame';
 
 const SAMPLE = 'summit-national_edi-846-sample.edi';
 const FLXPECTOR = 'https://www.edihelpcenter.flxpoint.com/flxpector';
-const FREQ = { hourly: 'every hour', every4h: 'every 4 hours', daily: 'once a day' } as const;
 
 const DOCS: { code: string; name: string; dir: 'you' | 'flx' | 'both'; what: string }[] = [
   { code: '846', name: 'Inventory advice', dir: 'you', what: 'Stock (and optionally price) for every SKU' },
@@ -42,7 +41,6 @@ export function ConnectEdi() {
   const [fixed, setFixed] = useState<{ text: string; removed: string[] } | null>(null);
   const [busy, setBusy] = useState(false);
   const restock = supplier.edi?.restockDates ?? {};
-  const freq = FREQ[supplier.requirements.minUpdateFrequency];
 
   const save = (r: Validation, text: string, dates: Record<string, string>) => {
     const ok = r.status !== 'rejected';
@@ -129,7 +127,7 @@ export function ConnectEdi() {
             <span className="block">Only <Code>BIA REF LIN PID CTP QTY</Code>. No <Code>CTT</Code>, no <Code>DTM</Code>.</span>
             <span className="block">Each item: <Code>LIN → PID → CTP → QTY</Code>, with <Code>QTY*33*&lt;whole number&gt;*EA</Code></span>
           </Spec>
-          <Spec label="How often">Send the 846 at least {freq} (Coastline's requirement)</Spec>
+          <Spec label="How often">Send the 846 whenever your stock changes; once a day at the very least keeps listings accurate</Spec>
         </Card>
         <Card className="overflow-hidden">
           <table className="w-full text-sm">

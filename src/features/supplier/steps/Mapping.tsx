@@ -10,6 +10,7 @@ import { fmtMoney, parseMoney, parseQty, parseWeight } from '../../../lib/csv/no
 import { isResolved } from '../../../lib/rules';
 import { toFeedRows, type FeedRow } from '../../../lib/rules/context';
 import type { CellEdits, EditableCol, FieldMapping, FlxField, Issue, Product } from '../../../store/types';
+import { ExtraInfoRows, missingExtra } from '../ExtraInfo';
 import { feedTable, recompute } from '../feed';
 import { useSetup } from '../SetupContext';
 import { StepFrame } from '../StepFrame';
@@ -135,12 +136,13 @@ export function Mapping() {
   const pending = mapping.filter((m) => !m.confirmed);
   const mapped = new Set(mapping.filter((m) => m.target !== 'ignore').map((m) => m.target));
   const missingRequired = supplier.requirements.requiredFields.filter((f) => !mapped.has(f));
+  const extraLeft = missingExtra(supplier).length;
   const blocking = issues.filter((i) => i.severity === 'blocking');
   const unresolved = blocking.filter((i) => !isResolved(i));
   const warnings = issues.filter((i) => i.severity === 'warning');
   const autos = issues.filter((i) => i.severity === 'auto');
-  const todo = pending.length + unresolved.length + missingRequired.length;
-  const totalTodo = pending.length + blocking.length + missingRequired.length;
+  const todo = pending.length + unresolved.length + missingRequired.length + extraLeft;
+  const totalTodo = pending.length + blocking.length + missingRequired.length + (supplier.requirements.customFields?.length ?? 0);
 
   const bySku = new Map<string, Issue[]>();
   issues.forEach((i) => i.skus.forEach((s) => bySku.set(s, [...(bySku.get(s) ?? []), i])));
@@ -176,7 +178,7 @@ export function Mapping() {
       {/* sticky progress: the whole page in one line */}
       <div className="sticky top-[4.5714rem] z-20 -mb-4 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm shadow-sm">
         <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
-          <Progress done={!pending.length && !missingRequired.length} label={pending.length ? `${pending.length} column${pending.length > 1 ? 's' : ''} to confirm` : missingRequired.length ? 'A required column is missing' : `${mapping.length} columns matched`} />
+          <Progress done={!pending.length && !missingRequired.length && !extraLeft} label={pending.length ? `${pending.length} column${pending.length > 1 ? 's' : ''} to confirm` : missingRequired.length ? 'A required column is missing' : extraLeft ? `${extraLeft} more info Coastline asked for` : `${mapping.length} columns matched`} />
           <Progress done={!unresolved.length} label={blocking.length ? `${blocking.length - unresolved.length} of ${blocking.length} decisions made` : 'No decisions needed'} />
           <span className="flex items-center gap-1.5 text-slate-500"><span className="h-2 w-2 rounded-full bg-amber-400" /> {warnings.length} defaults to check</span>
           <span className="flex items-center gap-1.5 text-slate-500"><span className="h-2 w-2 rounded-full bg-sky-400" /> {autos.length} fixed for you</span>
@@ -190,7 +192,7 @@ export function Mapping() {
       </div>
 
       {/* 1. columns */}
-      <Section n={1} title="Your columns" done={!pending.length && !missingRequired.length}
+      <Section n={1} title="Your columns" done={!pending.length && !missingRequired.length && !extraLeft}
         hint={pending.length ? `We matched ${mapping.length - pending.length} of ${mapping.length} on our own. Confirm ${pending.length > 1 ? 'these' : 'this one'}.` : `All ${mapping.length} matched.`}
         action={pending.length > 0 && <Button size="sm" onClick={acceptAll}><Check className="h-3.5 w-3.5" /> Use our suggestion{pending.length > 1 ? 's' : ''}</Button>}>
         <Card className="divide-y divide-slate-100 overflow-hidden">
@@ -199,6 +201,7 @@ export function Mapping() {
               <AlertOctagon className="h-4 w-4 shrink-0" /> Coastline needs {missingRequired.map((f) => FIELD[f].label).join(', ')}. Pick which of your columns has {missingRequired.length > 1 ? 'them' : 'it'}.
             </p>
           )}
+          <ExtraInfoRows columns={table.headers} />
           {pending.map((m) => {
             const def = m.target !== 'ignore' ? FIELD[m.target] : undefined;
             return (
@@ -609,7 +612,7 @@ function StockRulesCard() {
     [discOn, 'Discontinued → not listed', discOn ? 'Rows marked DISC or discontinued stay off Coastline.' : 'You said the discontinued item is still active.'],
     [true, 'Backorder with a date → 0, keep the date', 'Shoppers see when it is back.'],
     [true, 'Blank, text or negative stock → 0', 'Unless you set a number above. Nothing oversells.'],
-    [true, `Your file updates ${FREQ[freq]}`, <>Coastline needs at least {FREQ[supplier.requirements.minUpdateFrequency]}. <ProtoNote><Tech>Get Inventory [Secondary]</Tech></ProtoNote></>],
+    [true, `Your file updates ${FREQ[freq]}`, <>Change it in the connect step. <ProtoNote><Tech>Get Inventory [Secondary]</Tech></ProtoNote></>],
   ];
   return (
     <Card className="p-3.5">

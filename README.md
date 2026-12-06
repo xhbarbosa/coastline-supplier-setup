@@ -105,6 +105,8 @@ Checked against Flxpoint's help center, EDI Help Center and API docs:
 
 - **Separate Match columns / Fix issues / Stock rules screens**: merged into one spreadsheet-style screen after a test run. Going screen to screen, the supplier forgot what the previous one said; seeing every row with its values and problems at once is closer to the spreadsheet they already know.
 - **Abuse limits on the test-order endpoint**: it checks the invite token, sends fixed content to one recipient and only POSTs to public https URLs, but a real version would also rate-limit per token and sign webhooks (HMAC header with a per-supplier secret).
+- **Update frequency and handling time as invite requirements**: removed. The reseller needs the supplier more than the other way round, and a supplier can tick "once a day" and not deliver. The supplier states their own schedule and handling time; the reseller sees both at approval.
+- **"Use my usual template" settings page**: the button fills in the usual requirements; editing that template in Settings is not built.
 - **Product photos**: the sample files point at fictional image URLs, so cards show a stand-in picture drawn from the product name and color.
 
 - **Real integrations and auth.** Mocked per the brief, with realistic failures (wrong password, folder not found, no matching file) so the error UX is real.

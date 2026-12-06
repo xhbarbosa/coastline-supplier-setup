@@ -7,18 +7,16 @@ import { useSetup } from '../SetupContext';
 import { StepFrame } from '../StepFrame';
 
 export const API_DOCS = 'https://www.apihelpcenter.flxpoint.com/docs/guides/integrating-as-a-source';
-const FREQ = { hourly: 'every hour', every4h: 'every 4 hours', daily: 'once a day' } as const;
-
 export function ConnectApi() {
   const { supplier, complete, openHandOff, viewer } = useSetup();
   const req = supplier.requirements;
   const isDev = /develop|engineer|it\b|tech/i.test(viewer.title ?? '');
 
   const steps: { title: string; call: ReactNode; text: string }[] = [
-    { title: 'Send your inventory', call: <>push products, cost and quantity</>, text: `At least ${FREQ[req.minUpdateFrequency]}. Coastline needs ${req.requiredFields.map((f) => FIELD[f].flx).join(', ')}.` },
+    { title: 'Send your inventory', call: <>push products, cost and quantity</>, text: `As often as your stock changes. Coastline needs ${[...req.requiredFields.map((f) => FIELD[f].flx), ...(req.customFields ?? [])].join(', ')}.` },
     { title: "Pick up Coastline's orders", call: <Code>GET /fulfillment-requests</Code>, text: 'Poll for new orders on a schedule.' },
     { title: 'Confirm you got each order', call: <Code>PATCH …/acknowledge</Code>, text: 'So Coastline knows the order reached you.' },
-    { title: 'Send tracking', call: <Code>POST /shipments</Code>, text: `Carrier and tracking number${req.trackingRequired ? ' (required on every order)' : ''}, within ${req.maxHandlingDays} business day${req.maxHandlingDays > 1 ? 's' : ''}.` },
+    { title: 'Send tracking', call: <Code>POST /shipments</Code>, text: `Carrier and tracking number${req.trackingRequired ? ' (required on every order)' : ''}, as soon as the order ships.` },
   ];
 
   return (

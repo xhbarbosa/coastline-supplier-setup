@@ -40,7 +40,7 @@ export function warningCount(s: Supplier): number {
 const LIKELY_METHOD: Record<Persona, Method> = { small_brand: 'shopify', mid_distributor: 'ftp_theirs', large_distributor: 'edi' };
 
 export function minutesLeft(s: Supplier): number {
-  const m = s.connection?.method ?? LIKELY_METHOD[s.persona];
+  const m = s.connection?.method ?? (s.persona ? LIKELY_METHOD[s.persona] : 'shopify');
   return visibleStepIds(m)
     .map((id) => s.steps.find((x) => x.id === id))
     .filter((x): x is StepState => !!x && x.status !== 'done')

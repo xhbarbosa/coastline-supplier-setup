@@ -97,7 +97,7 @@ export function reducer(state: AppState, a: Action): AppState {
       const primary: Party = { name: d.contactName, email: d.email, kind: 'supplier' };
       const supplier: Supplier = {
         id, inviteToken: d.token ?? crypto.randomUUID(), name: d.company, initials: initialsOf(d.company), color: COLORS[state.suppliers.length % COLORS.length]!,
-        persona: d.persona ?? 'small_brand',
+        persona: d.persona,
         contacts: {}, teammates: [], primary, requirements: d.requirements, inviteNote: d.note,
         stage: 'invited',
         steps: STEP_ORDER.map((sid) => ({ id: sid, group: stepMeta(sid).group, status: 'todo', owner: primary, activeMs: 0 })),

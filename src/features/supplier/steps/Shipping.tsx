@@ -105,15 +105,12 @@ export function Shipping() {
           </div>
         </div>
         <div className="max-w-xs">
-          <Field label="Handling time" hint={`From order to shipped. Coastline needs ${req.maxHandlingDays} business days or less.`}>
+          <Field label="Handling time" hint="From order to shipped, on a normal week.">
             <Select value={handling} onChange={(e) => setHandling(Number(e.target.value))}>
               {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n} business day{n > 1 ? 's' : ''}</option>)}
             </Select>
           </Field>
-          {handling > req.maxHandlingDays && (
-            <Callout tone="warn" className="mt-2">That's longer than Coastline's {req.maxHandlingDays} days. Dana will see this and may ask about it.</Callout>
-          )}
-          {days.length > 0 && days.length < 3 && handling <= req.maxHandlingDays && (
+          {days.length > 0 && days.length < 3 && (
             <p className="mt-2 text-xs text-slate-500">Shipping {days.length} day{days.length > 1 ? 's' : ''} a week still fits a {handling}-day handling time.</p>
           )}
         </div>

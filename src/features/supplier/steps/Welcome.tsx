@@ -56,7 +56,7 @@ export function Welcome() {
 
       <div className="rounded-xl bg-white p-4 text-sm text-slate-700 ring-1 ring-slate-200">
         <p className="font-medium text-slate-900">Have handy</p>
-        <p className="mt-1">{HANDY[supplier.persona]}</p>
+        <p className="mt-1">{supplier.persona ? HANDY[supplier.persona] : 'Where your products live today (your Shopify login, a spreadsheet or your server details) and your wholesale prices. You can send any step to a teammate.'}</p>
       </div>
 
       <p className="text-xs text-slate-500">

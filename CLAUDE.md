@@ -1,11 +1,44 @@
 # Supplier Onboarding Prototype (Flxpoint take-home)
 
-> **Status (Dec 4, 2026): the build is complete.** All SDD §10 phases (0–7) are done, committed and deployed. Do not restart the build: we are now iterating on changes Gabriel asks for.
+> **Status (Dec 6, 2026): the build is complete.** All SDD §10 phases (0–7) are done, committed and deployed. Do not restart the build: we are now iterating on changes Gabriel asks for.
 > - Live: https://coastline-supplier-setup.vercel.app (Vercel project `coastline-supplier-setup`; every push to `master` on the private GitHub repo `xhbarbosa/coastline-supplier-setup` redeploys production).
 > - `SDD.md` is still the spec of record and `README.md` describes what exists; keep both true when changing behavior.
 > - Run: `npm run dev` (Node is in `C:\Program Files\nodejs`; in Bash prepend it to PATH). `npm test` (18 tests) and `npm run build` must pass before pushing.
-> - Code map: `src/features/retailer` (board, invite, detail), `src/features/supplier/steps` (one file per step), `src/store` (state, reducer, steps), `src/lib` (CSV/Shopify/EDI parsing and validation), `public/samples` (sample files). State lives in Supabase (project `coastline-supplier-setup`, ref `fdrgmlulbizknbrqudmf`): `workspaces` + `suppliers` tables, RLS per reseller, `get_invite`/`save_invite` RPCs for the supplier link `/invite/<token>`. `src/store/StoreProvider.tsx` loads, saves (debounced) and polls. Routes: `/login`, `/coastline/*` (auth), `/invite/:token/*` (no auth). `api/invite.ts` emails the invite via Resend (env `RESEND_API_KEY`, `EMAIL_FROM`). Demo login: dana@coastline-example.com / coastline-demo.
-> - Workflow: reply in Portuguese, UI copy in English; check changes in the browser before committing; commit only when Gabriel approves.
+> - Code map: `src/features/retailer` (board, invite, detail), `src/features/supplier/steps` (one file per step), `src/store` (state, reducer, steps), `src/lib` (CSV/Shopify/EDI parsing and validation), `public/samples` (sample files). State lives in Supabase (project `coastline-supplier-setup`, ref `fdrgmlulbizknbrqudmf`): `workspaces` + `suppliers` tables, RLS per reseller, `get_invite`/`save_invite` RPCs for the supplier link `/invite/<token>`. `src/store/StoreProvider.tsx` loads, saves (debounced) and polls. Routes: `/login`, `/coastline/*` (auth), `/invite/:token/*` (no auth). `api/invite.ts` emails the invite via Resend (env `RESEND_API_KEY`, `EMAIL_FROM`, set in Vercel production only; not in local `.env.local`, so locally emails fall back to showing the link). `api/test-order.ts` sends the real test order (email or webhook). `vite.config.ts` serves both `api/*` files in dev. Demo login: dana@coastline-example.com / coastline-demo.
+> - Workflow: reply in Portuguese, UI copy in English; check changes in the browser before committing; commit only when Gabriel approves. Gabriel often batches feedback ("segura o commit e push, vamos fazer todas as mudanças de uma vez"): keep working uncommitted until he says commit/push.
+> - **Read "Session log" below first.** It records what Gabriel tested, what he asked for and what is still open.
+
+## Session log
+
+### Dec 6, 2026 (commits `141d771`, `70ba9c0`, both pushed and live)
+Gabriel walked the whole flow himself as a supplier (Driftwood Home Goods test supplier, Ridgeline CSV via "Connect your file" → "Fetch from your server" with the **Fill in demo server** button) and gave feedback screen by screen. Everything below was built, checked in the browser at 1440px, and deployed.
+
+Done in `141d771`: reseller login (Supabase auth), state in Supabase, supplier link `/invite/<token>`, real invite email through Resend. Gabriel confirmed he received the invite email as the supplier.
+
+Done in `70ba9c0` (his feedback → what changed):
+- Invite email had no logo → Coastline mark (`public/email/coastline-mark.png`) in the email header.
+- "Your team" step (who handles products/orders/shipping/billing) felt like useless friction → step removed; reason in README and SDD.
+- Bottom demo bar disliked → removed entirely (`src/demo/DemoBar.tsx` deleted).
+- Connect your file: "Upload it here" always first; "On our server" has **Fill in demo server** (SFTP is simulated, per the brief's "mock it all").
+- "Where do your products live today?": Shopify and spreadsheet are the two big cards; SFTP, API, EDI, Mixed always visible below as smaller cards (no collapsed toggle).
+- AI suggestion tooltip was clipped/unreadable → tooltip is now a portal (`components/ui/basics.tsx`).
+- Confusing labels: "Your Cost" column = what Coastline pays = **Wholesale price**; MAP explained as **Minimum advertised price**; the Dry Bag $31.00 wholesale vs $24.99 retail is a planted typo in the Ridgeline CSV (blue variant costs $7.80).
+- **Match columns + Fix issues + Stock rules merged into one spreadsheet-style screen, "Review your products"** (step id `mapping`, `steps/Mapping.tsx`; `issues` and `stockRules` step ids removed). He wanted to see every row and value at once "like a spreadsheet", resolve everything on one screen, and not forget what a previous screen said. Sections: columns to confirm → findings (decisions + defaults) → editable product sheet (stock/wholesale/retail cells; typing values for every row of a finding settles it, stored in `Supplier.cellEdits`) → handled automatically + rules for future files.
+- Orders & tracking: "As a file in my folder" made no sense for a spreadsheet uploader → only offered when the supplier connected an SFTP server. **By email is first** and the test is real: email with the order + **Add tracking** button → `/invite/<token>/orders?test=<PO>` → carrier + number → test passes. New **webhook** option: real HTTPS POST of a JSON order (public hosts only), passes on 2xx; marked as our assumption (Flxpoint's documented API has the source pull orders).
+- Shipping: "Other" carrier now opens a text field; "Items that ship in their own box" opens a searchable list of the supplier's products.
+- Review & submit: shows the column list and the full product table (with stand-in product pictures; sample image URLs are fictional), removed "N issues fixed by you / automatically", big "I confirm these details are correct" block, no "your time" on Review or on the Sent screen.
+- Layout: step list on the left was too big and the center too small, nothing grew on his ultrawide → sidebar narrower/compact, all sizes in rem, root font scales with viewport (`src/index.css`: 14px at 1440 up to 20px).
+- Too much repeated "this replaces the email back-and-forth" copy → removed from invite note, email and Welcome.
+
+Not yet verified:
+- **Real test-order email in production** (locally there's no Resend key; only the fallback link path was tested). Gabriel will test it: put his email in "Send orders to", send, click Add tracking in the email.
+- The webhook option was only tested for its guards (http, localhost, private IP rejected, bad token). A real POST to a public URL (e.g. webhook.site) was not tried.
+- Shopify path (Saltmarsh) was not re-walked after the layout/rem changes.
+
+Open / next:
+- Gabriel will re-test everything above in a new session and ask **which other scenarios to test**. Good candidates: Shopify path end to end (Saltmarsh: SKU check, price list match, made-to-order/bundle questions); reseller side (invite with custom requirements, board "who has the ball", nudge, detail page, Request changes → supplier sees it → Approve/Go live); hand-off of one step to a teammate; API / EDI (Summit 846 validator) / Mixed placeholders; SFTP "Test connection" failures (wrong password, folder, pattern); uploading a different CSV; leaving mid-flow and resuming from the link.
+- **Visual redesign**: he finds the UI "looks made by AI" and wants a redesign pass across all screens, possibly using UX/design skills. Not started.
+- Ideas raised, not built: per-token rate limit and HMAC signing for test orders (noted in README "What I left out").
 
 This file is the full brief for this project. Read it completely before planning.
 
