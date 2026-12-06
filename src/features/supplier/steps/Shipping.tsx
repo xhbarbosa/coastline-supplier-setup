@@ -5,7 +5,7 @@ import {
   AiBadge, Callout, Card, Checkbox, Field, Input, ProductPicker, SecurityNote, Select, Textarea,
 } from '../../../components/ui';
 import type { Business, Policies, Shipping as Ship } from '../../../store/types';
-import { isFileMethod } from '../../../store/steps';
+import { businessItemsOf, isFileMethod } from '../../../store/steps';
 import { useSetup } from '../SetupContext';
 import { StepFrame } from '../StepFrame';
 
@@ -41,6 +41,7 @@ export function Shipping() {
   const [noRules, setNoRules] = useState(false);
 
   const [biz, setBiz] = useState<Business>(supplier.business ?? { paymentTerms: 'net30' });
+  const bizItems = businessItemsOf(req);
 
   // a file with its own MAP column keeps those values; the checkbox only records the rule
   const fileMap = isFileMethod(supplier.connection?.method) || supplier.mapping.some((m) => m.target === 'map');
@@ -69,7 +70,7 @@ export function Shipping() {
       type: 'UPDATE_SUPPLIER', id: supplier.id,
       patch: (s) => ({
         shipping, policies,
-        business: req.businessDocs ? biz : s.business,
+        business: bizItems.length ? biz : s.business,
         products: fileMap ? s.products : s.products.map((p) => ({ ...p, map: noBelow ? p.msrp : undefined })),
       }),
     });
@@ -156,26 +157,26 @@ export function Shipping() {
         )}
       </Card>
 
-      {req.businessDocs && (
+      {bizItems.length > 0 && (
         <Card className="space-y-4 p-5">
           <h2 className="font-semibold text-slate-900">Business details</h2>
-          <div className="grid max-w-lg gap-4 md:grid-cols-2">
-            <Field label="Payment terms">
+          {(bizItems.includes('terms') || bizItems.includes('w9')) && <div className="grid max-w-lg gap-4 md:grid-cols-2">
+            {bizItems.includes('terms') && <Field label="Payment terms">
               <Select value={biz.paymentTerms} onChange={(e) => setBiz({ ...biz, paymentTerms: e.target.value as Business['paymentTerms'] })}>
                 <option value="net30">Net 30</option><option value="net15">Net 15</option><option value="prepaid">Prepaid</option>
               </Select>
-            </Field>
-            <Field label="W-9 tax form">
+            </Field>}
+            {bizItems.includes('w9') && <Field label="W-9 tax form">
               <label className="flex h-10 cursor-pointer items-center rounded-lg border border-dashed border-slate-300 px-3 text-sm text-slate-600 hover:bg-slate-50">
                 {biz.w9FileName ?? 'Choose a PDF…'}
                 <input type="file" accept=".pdf" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) setBiz({ ...biz, w9Uploaded: true, w9FileName: f.name }); }} />
               </label>
-            </Field>
-          </div>
-          <Field label="Returns policy"><Textarea rows={2} value={biz.returnsPolicy ?? ''} onChange={(e) => setBiz({ ...biz, returnsPolicy: e.target.value })} /></Field>
-          <SecurityNote why="A W-9 carries a tax ID. Emailing it leaves copies in several inboxes.">
+            </Field>}
+          </div>}
+          {bizItems.includes('returns') && <Field label="Returns policy"><Textarea rows={2} value={biz.returnsPolicy ?? ''} onChange={(e) => setBiz({ ...biz, returnsPolicy: e.target.value })} /></Field>}
+          {bizItems.includes('w9') && <SecurityNote why="A W-9 carries a tax ID. Emailing it leaves copies in several inboxes.">
             Tax forms contain your EIN/SSN. In production this is stored encrypted and visible only to Coastline's billing team.
-          </SecurityNote>
+          </SecurityNote>}
         </Card>
       )}
     </StepFrame>

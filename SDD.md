@@ -150,6 +150,7 @@ export interface Requirements {
   mapPolicyRequired: boolean;                       // supplier must state a selling-rules answer
   madeToOrder: { allowed: boolean; maxLeadDays: number };  // true, 7
   businessDocs: boolean;                            // false by default
+  businessItems?: ('terms' | 'w9' | 'returns')[];  // which documents to ask for; missing = all three
 }
 
 export type GroupId = 'connect' | 'products' | 'orders' | 'shipping' | 'review';
@@ -493,7 +494,7 @@ Generated from the catalog + notes:
 **R2 Invite drawer (`/coastline/invite`)**
 - Left form:
   - Supplier company, contact name, email
-  - Requirements: required-field chips, one per line, plus **Add other info** (free text, e.g. "Country of origin"; the supplier must answer each one: a column of their file or one value for every product, in Review your products or, on Shopify, in A few questions); tracking required toggle; "Ask for selling rules (MAP)" toggle; accept made-to-order products + max days to make and ship; business documents toggle
+  - Requirements: required-field chips, one per line, plus **Add other info** (free text, e.g. "Country of origin"; the supplier must answer each one: a column of their file or one value for every product, in Review your products or, on Shopify, in A few questions); tracking required toggle; "Ask for selling rules (MAP)" toggle; accept made-to-order products + max days to make and ship; business documents toggle with one checkbox per document (Payment terms, W-9, Returns policy) so the reseller asks only for what it needs; unchecking all turns the toggle off
   - Personal note
   - Dec 7: "What kind of supplier?", update frequency and max handling days removed. The supplier picks their own path in the flow, and a reseller can't enforce an update schedule or handling time by asking: the supplier states theirs and the reseller judges it at approval.
 - Right: **Supplier's email preview** (the welcome page tab was removed).
@@ -646,7 +647,7 @@ Continue needs: no pending column, no missing required field, no unresolved bloc
   - ☐ "Other rule" (text)
 
   Translation line: "For Coastline this means: MAP = suggested retail on all products · Amazon excluded."
-- Optional **Business details** section only if requirements.businessDocs: payment terms select, W-9 upload (fake, filename only, SecurityNote "Tax forms contain your EIN/SSN. In production this is stored encrypted and visible only to Coastline's billing team."), returns policy text.
+- Optional **Business details** section only if requirements.businessDocs, showing only the documents the reseller picked: payment terms select, W-9 upload (fake, filename only, SecurityNote "Tax forms contain your EIN/SSN. In production this is stored encrypted and visible only to Coastline's billing team."), returns policy text.
 
 **review**
 - A summary card per group with Edit links.

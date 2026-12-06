@@ -2,13 +2,14 @@ import clsx from 'clsx';
 import { Check, CheckCircle2, Lock, MailWarning, Plus, Send, Sparkles, X } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import {
-  Button, CopyField, Drawer, Field, Input, Modal, SecurityNote, Textarea, Toggle, Tooltip, useToast,
+  Button, Checkbox, CopyField, Drawer, Field, Input, Modal, SecurityNote, Textarea, Toggle, Tooltip, useToast,
 } from '../../components/ui';
 import { supabase } from '../../lib/supabase';
 import { FIELD } from '../../data/flxFields';
 import { DANA, DEFAULT_REQUIREMENTS } from '../../store/seed';
 import type { FlxField, Requirements } from '../../store/types';
 import { useStore } from '../../store/useStore';
+import { BUSINESS_ITEMS, businessItemsOf } from '../../store/steps';
 
 const FIELD_CHOICES: FlxField[] = ['sku', 'title', 'cost', 'quantity', 'msrp', 'map', 'upc', 'brand', 'weight', 'image'];
 /** Always required: without these Coastline can't list or order a product. */
@@ -202,7 +203,20 @@ export function InviteDrawer({ open, onClose }: { open: boolean; onClose: () => 
                   </span>
                 )}
               </div>
-              <Toggle checked={req.businessDocs} onChange={(v) => setReq({ businessDocs: v })} label={<>Business documents <span className="text-slate-400">(payment terms, W-9, returns policy)</span></>} />
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                <Toggle checked={req.businessDocs} onChange={(v) => setReq({ businessDocs: v, businessItems: v ? businessItemsOf({ ...req, businessDocs: true }) : req.businessItems })}
+                  label={<>Business documents {!req.businessDocs && <span className="text-slate-400">(payment terms, W-9, returns policy)</span>}</>} />
+                {req.businessDocs && BUSINESS_ITEMS.map((b) => {
+                  const items = businessItemsOf(req);
+                  return (
+                    <Checkbox key={b.id} label={b.label} checked={items.includes(b.id)}
+                      onChange={(c) => {
+                        const next = c ? [...items, b.id] : items.filter((x) => x !== b.id);
+                        setReq({ businessItems: next, businessDocs: next.length > 0 });
+                      }} />
+                  );
+                })}
+              </div>
             </div>
           </Section>
 
@@ -286,7 +300,7 @@ function needs(r: Requirements): string[] {
     r.trackingRequired && 'A tracking number for every order',
     r.madeToOrder.allowed && `Made-to-order items are fine (up to ${r.madeToOrder.maxLeadDays} days to make and ship)`,
     r.mapPolicyRequired && 'Any rules on where or how low your products can be sold',
-    r.businessDocs && 'Payment terms, a W-9 and your returns policy',
+    businessItemsOf(r).length > 0 && sentence(BUSINESS_ITEMS.filter((b) => businessItemsOf(r).includes(b.id)).map((b) => b.plain)),
   ].filter(Boolean) as string[];
 }
 
@@ -316,4 +330,10 @@ function EmailPreview({ d }: { d: Draft }) {
       <p className="border-t border-slate-100 px-4 py-2 text-[0.7857rem] text-slate-400">Coastline Living Supplier Setup · Powered by Flxpoint</p>
     </div>
   );
+}
+
+/** "a", "a and b", "a, b and c", first letter capitalized */
+function sentence(xs: string[]): string {
+  const t = xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}` : xs[0] ?? '';
+  return t.charAt(0).toUpperCase() + t.slice(1);
 }

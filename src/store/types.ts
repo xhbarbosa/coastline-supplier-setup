@@ -24,7 +24,11 @@ export interface Requirements {
   mapPolicyRequired: boolean;
   madeToOrder: { allowed: boolean; maxLeadDays: number };
   businessDocs: boolean;
+  /** which business documents to ask for when businessDocs is on; missing = all three (older invites) */
+  businessItems?: BusinessItem[];
 }
+
+export type BusinessItem = 'terms' | 'w9' | 'returns';
 
 export type GroupId = 'connect' | 'products' | 'orders' | 'shipping' | 'review';
 export type StepId =

@@ -10,7 +10,7 @@ import { isResolved } from '../../lib/rules';
 import { productStats } from '../../lib/shopify/flow';
 import { fmtDate, fmtDateTime } from '../../lib/time';
 import { ballWith, visibleSteps } from '../../store/selectors';
-import { isPlaceholderMethod, stepMeta } from '../../store/steps';
+import { businessItemsOf, isPlaceholderMethod, stepMeta } from '../../store/steps';
 import type { StepId, Supplier } from '../../store/types';
 import { useStore, useSupplier } from '../../store/useStore';
 import { describeExtra } from '../supplier/ExtraInfo';
@@ -225,8 +225,12 @@ function ShippingSection({ s }: { s: Supplier }) {
         {s.shipping?.separateSkus.length ? <Row label="Own box">{s.shipping.separateSkus.join(', ')}</Row> : null}
         <Row label="Selling rules">{rules}</Row>
         {s.policies?.rawNote && <Row label="Their words">"{s.policies.rawNote}"</Row>}
-        {s.business && s.requirements.businessDocs && (
-          <Row label="Business">{[s.business.paymentTerms?.toUpperCase().replace('NET', 'Net '), s.business.w9Uploaded && 'W-9 on file', s.business.returnsPolicy && 'returns policy added'].filter(Boolean).join(' · ') || '–'}</Row>
+        {s.business && businessItemsOf(s.requirements).length > 0 && (
+          <Row label="Business">{[
+            businessItemsOf(s.requirements).includes('terms') && s.business.paymentTerms?.toUpperCase().replace('NET', 'Net ').replace('PREPAID', 'Prepaid'),
+            businessItemsOf(s.requirements).includes('w9') && (s.business.w9Uploaded ? 'W-9 on file' : 'W-9 missing'),
+            businessItemsOf(s.requirements).includes('returns') && (s.business.returnsPolicy ? 'returns policy added' : 'no returns policy'),
+          ].filter(Boolean).join(' · ') || '–'}</Row>
         )}
       </dl>
     </Section>

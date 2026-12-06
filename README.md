@@ -41,7 +41,7 @@ Today, connecting one supplier takes 2 days to 3 weeks. The sample email thread 
 | EDI | Large distributor (Summit) | Specs + a real 846 validator and fixer |
 | API | Distributor with developers (Bluefin) | Specs, the 4 calls to build, send to developer |
 | Mixed | Anyone | Pick a channel and an owner per job; each person gets only their part |
-| Retailer console | Coastline (Dana) | Invite with requirements and a live preview; board with ball owner, idle days, nudges (manual and automatic); detail page with approve / request changes |
+| Retailer console | Coastline (Dana) | Invite with requirements (including which business documents: payment terms, W-9, returns policy) and a live preview; board with ball owner, idle days, nudges (manual and automatic); detail page with approve / request changes |
 
 ## How each problem from the email thread is removed
 
@@ -53,7 +53,7 @@ Today, connecting one supplier takes 2 days to 3 weeks. The sample email thread 
 | 4 | "What's MAP?" | "Any rules on where or how low your products can be sold?" with plain options, translated to MAP |
 | 5 | Tech person away for a week | "Send this step to a teammate", scoped to one step; the retailer sees who has the ball |
 | 6 | Made-to-order items at qty 0 won't list | Zero-stock items are detected: "Are any of these made to order?" → always available, 5–7 day lead time |
-| 7 | Bundles don't match the gift sets | Bundles are detected from the notes and their components confirmed |
+| 7 | Bundles don't match the gift sets | Bundles are detected from the notes and their components confirmed; the supplier chooses which sets Coastline may sell |
 | 8 | Shopify price is retail, not wholesale | "Which price is what you charge us?" asked during setup |
 | 9 | Carriers and ship days come out on day 16 | Shipping step: carriers, ship days, handling time, items that ship separately |
 | 10 | "We mark orders fulfilled in Shopify, is that enough?" | Answered in the flow and proven with a test order (simulated for Shopify; a real email or webhook for the other paths) |
@@ -99,6 +99,8 @@ Checked against Flxpoint's help center, EDI Help Center and API docs:
 - The UPC, MPN, image and variant-option field names, which are not in Flxpoint's CSV field tables.
 - The exact FTP order and tracking file templates, which Flxpoint provides per account. They are shown as examples.
 - That delimiters are read from the ISA envelope.
+
+**Also assumed (stated in the UI copy, not tagged):** that Coastline's orders can't carry a shopper's personalization text (the Custom Label Candle case), so those items are left out by default; the supplier can still choose "List anyway".
 
 **A doc inconsistency noticed while planning:** the API auth matrix lists `/shipments` under Account/Channel tokens, while the source integration guide uses it with a Source token.
 

@@ -1,4 +1,4 @@
-import type { GroupId, Method, StepId } from './types';
+import type { BusinessItem, GroupId, Method, Requirements, StepId } from './types';
 
 export interface StepMeta { id: StepId; group: GroupId; title: string; est: number }
 
@@ -44,6 +44,18 @@ export function stepMeta(id: StepId, method?: Method): StepMeta {
   const base = { id, ...BASE[id] };
   if (id === 'connect' && method && CONNECT_TITLE[method]) return { ...base, ...CONNECT_TITLE[method]! };
   return base;
+}
+
+export const BUSINESS_ITEMS: { id: BusinessItem; label: string; plain: string }[] = [
+  { id: 'terms', label: 'Payment terms', plain: 'payment terms' },
+  { id: 'w9', label: 'W-9', plain: 'a W-9' },
+  { id: 'returns', label: 'Returns policy', plain: 'your returns policy' },
+];
+
+/** The business documents this invite asks for (none when the section is off). */
+export function businessItemsOf(r: Requirements): BusinessItem[] {
+  if (!r.businessDocs) return [];
+  return r.businessItems ?? BUSINESS_ITEMS.map((b) => b.id);
 }
 
 export function isFileMethod(m?: Method) {
