@@ -32,7 +32,7 @@ export function Price() {
       if (!r.totalLines) throw new Error('empty');
       setError(undefined);
       setFileName(name);
-      setFlow({ priceSource: 'list', priceList: r, acceptInherited: true, priceSplit: undefined, priceSame: undefined, lineMatches: undefined, priceEdits: undefined, inheritSplit: undefined }, `Uploaded the price list (${r.matchedLines} of ${r.totalLines} lines matched)`);
+      setFlow({ priceSource: 'list', priceList: r, acceptInherited: true, priceSplit: undefined, priceSame: undefined, lineMatches: undefined, priceEdits: undefined, inheritSplit: undefined, inheritSame: undefined }, `Uploaded the price list (${r.matchedLines} of ${r.totalLines} lines matched)`);
     } catch {
       setError("We couldn't read prices from that file. Is it a CSV with product names and a wholesale column?");
     }
@@ -147,13 +147,12 @@ function MatchSummary({ flow, setFlow, fileName, priced, onReplace }: {
 }) {
   const r = flow.priceList!;
   const catalog = SALTMARSH_CATALOG;
-  const acceptInherited = flow.acceptInherited;
-  const inheritedCount = r.inherit.reduce((a, i) => a + i.variantKeys.length, 0);
   const [showAll, setShowAll] = useState(false);
   const picker = useMemo(pickerOptions, []);
   const matched = matchedLineCount(flow);
   // exact matches are folded away; only the lines worth a glance are listed by default
   const unsure = useMemo(() => r.rows.filter((m) => m.confidence !== 'exact'), [r]);
+  const lookCount = unsure.length + r.inherit.length;
   const rows = showAll ? r.rows : unsure;
 
   const setEdit = (k: string, v: number | undefined) => {
@@ -199,48 +198,9 @@ function MatchSummary({ flow, setFlow, fileName, priced, onReplace }: {
         </ul>
       </Callout>
 
-      {r.inherit.map((inh) => {
-        const split = !!flow.inheritSplit?.[inh.product];
-        return (
-          <Card key={inh.product} className="p-4">
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="flex-1 text-sm">
-                <p className="font-medium text-slate-900">
-                  {inh.variantKeys.length} {inh.product.toLowerCase()} scents aren't on your list. Use {fmtMoney(inh.wholesale).replace('.00', '')} like the others?
-                </p>
-                <p className="text-xs text-slate-500">{inh.variantKeys.map((k) => find(k).options.Scent).join(', ')}</p>
-              </div>
-              {split ? (
-                <button type="button" className="text-xs text-slate-500 underline hover:text-slate-800"
-                  onClick={() => setFlow({ acceptInherited: true, inheritSplit: { ...flow.inheritSplit, [inh.product]: false }, priceEdits: clearEdits(inh.variantKeys) })}>
-                  Use {fmtMoney(inh.wholesale)} for all
-                </button>
-              ) : acceptInherited ? (
-                <span className="flex items-center gap-2 text-sm text-emerald-700">
-                  <CheckCircle2 className="h-4 w-4" /> Yes, {fmtMoney(inh.wholesale)}
-                  <button className="text-xs text-slate-500 underline" onClick={() => setFlow({ acceptInherited: false })}>Undo</button>
-                </span>
-              ) : (
-                <div className="flex gap-2">
-                  <Button size="sm" onClick={() => setFlow({ acceptInherited: true }, `Priced ${inh.variantKeys.length} ${inh.product} scents like the others`)}>Yes</Button>
-                  <Button size="sm" variant="secondary"
-                    onClick={() => setFlow({
-                      inheritSplit: { ...flow.inheritSplit, [inh.product]: true },
-                      priceEdits: { ...flow.priceEdits, ...Object.fromEntries(inh.variantKeys.map((k) => [k, flow.priceEdits?.[k] ?? inh.wholesale])) },
-                    }, `Set prices for ${inh.variantKeys.length} ${inh.product} scents`)}>
-                    No, I'll set them
-                  </Button>
-                </div>
-              )}
-            </div>
-            {split && <VariantPrices keys={inh.variantKeys} fallback={inh.wholesale} edits={flow.priceEdits} onEdit={setEdit} className="mt-3" />}
-          </Card>
-        );
-      })}
-
       <Card className="overflow-visible">
         <div className="flex items-center justify-between border-b border-slate-200 px-4 py-2.5">
-          <p className="text-sm font-medium text-slate-800">{showAll ? 'How we matched your list' : `Worth a quick look (${unsure.length})`}</p>
+          <p className="text-sm font-medium text-slate-800">{showAll ? 'How we matched your list' : `Worth a quick look (${lookCount})`}</p>
           <AiBadge />
         </div>
         <table className="w-full text-sm">
@@ -315,14 +275,54 @@ function MatchSummary({ flow, setFlow, fileName, priced, onReplace }: {
                 </Fragment>
               );
             })}
-            {acceptInherited && r.inherit.filter((inh) => !flow.inheritSplit?.[inh.product]).map((inh) => (
-              <tr key={`inh-${inh.product}`} className="bg-amber-50/40">
-                <td className="px-4 py-2 text-slate-500">(same as {inh.product})</td>
-                <td className="px-3 py-2 text-slate-600">{inh.variantKeys.length} more scents</td>
-                <td className="px-3 py-2 text-right font-medium text-slate-800">{fmtMoney(inh.wholesale)}</td>
-                <td className="px-4 py-2"><ConfidenceDot value={0.7} /></td>
-              </tr>
-            ))}
+            {r.inherit.map((inh) => {
+              const split = !!flow.inheritSplit?.[inh.product];
+              const same = !!flow.inheritSame?.[inh.product];
+              const n = inh.variantKeys.length;
+              const set = (a: 'same' | 'differ' | undefined, text?: string) => setFlow({
+                acceptInherited: true,
+                inheritSame: { ...flow.inheritSame, [inh.product]: a === 'same' },
+                inheritSplit: { ...flow.inheritSplit, [inh.product]: a === 'differ' },
+                priceEdits: a === 'differ' ? flow.priceEdits : clearEdits(inh.variantKeys),
+              }, text);
+              return (
+                <Fragment key={`inh-${inh.product}`}>
+                  <tr className="align-top">
+                    <td className="px-4 py-2.5">
+                      <p className="text-slate-800">{inh.product}: {n} scents not on your list</p>
+                      <p className="text-xs text-slate-400">{inh.variantKeys.map((k) => find(k).options.Scent).join(', ')}</p>
+                      {!split && !same && (
+                        <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                          <span className="text-xs text-amber-700">Same {fmtMoney(inh.wholesale)} as your other {inh.product.toLowerCase()}s?</span>
+                          <Button size="sm" variant="secondary" onClick={() => set('same', `Priced ${n} ${inh.product} scents like the others`)}>Yes, same price</Button>
+                          <Button size="sm" variant="secondary" onClick={() => set('differ', `Set prices for ${n} ${inh.product} scents`)}>No, prices differ</Button>
+                        </div>
+                      )}
+                      {same && (
+                        <p className="mt-1 flex items-center gap-1.5 text-xs text-emerald-700">
+                          <CheckCircle2 className="h-3.5 w-3.5" /> Same price as the others
+                          <button type="button" className="text-slate-500 underline" onClick={() => set(undefined)}>Undo</button>
+                        </p>
+                      )}
+                    </td>
+                    <td className="px-3 py-2.5 text-slate-600">{n} variants <span className="text-xs text-slate-400">(not on your list)</span></td>
+                    <td className="px-3 py-2.5 text-right font-medium text-slate-800">{split ? <span className="text-slate-500">per variant ↓</span> : fmtMoney(inh.wholesale)}</td>
+                    <td className="px-4 py-2.5"><ConfidenceDot value={same || split ? 0.95 : 0.7} /></td>
+                  </tr>
+                  {split && (
+                    <tr className="bg-slate-50/60">
+                      <td colSpan={4} className="px-4 pb-3 pt-1">
+                        <div className="mb-2 flex items-center justify-between">
+                          <p className="text-xs text-slate-500">Change only the ones that differ from {fmtMoney(inh.wholesale)}.</p>
+                          <button type="button" className="text-xs text-slate-500 underline hover:text-slate-800" onClick={() => set('same')}>Use one price for all</button>
+                        </div>
+                        <VariantPrices keys={inh.variantKeys} fallback={inh.wholesale} edits={flow.priceEdits} onEdit={setEdit} />
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
+              );
+            })}
           </tbody>
         </table>
         <button type="button" onClick={() => setShowAll((v) => !v)} className="flex w-full items-center justify-center gap-1.5 border-t border-slate-100 bg-slate-50 px-4 py-2.5 text-sm font-medium text-slate-600 hover:text-brand-700">
@@ -330,7 +330,7 @@ function MatchSummary({ flow, setFlow, fileName, priced, onReplace }: {
           {showAll ? 'Show only the ones worth a look' : `Show all ${r.rows.length} lines (${r.rows.length - unsure.length} matched exactly)`}
         </button>
         <p className="border-t border-slate-100 px-4 py-2 text-xs text-slate-500">
-          {inheritedCount > 0 && !acceptInherited && priced < catalog.length ? `${catalog.length - priced} products still need a price. ` : ''}
+          {priced < catalog.length ? `${catalog.length - priced} products still need a price. ` : ''}
           The "In stock?" column is ignored: stock comes from Shopify.
         </p>
       </Card>

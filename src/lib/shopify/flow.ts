@@ -20,6 +20,8 @@ export interface ShopifyFlow {
   priceSame?: Record<number, boolean>;
   /** inherited families the supplier wants to price per variant (product title → true) */
   inheritSplit?: Record<string, boolean>;
+  /** inherited families the supplier confirmed at the family price */
+  inheritSame?: Record<string, boolean>;
   /** "No match" lines the supplier matched by hand: line number → variant keys */
   lineMatches?: Record<number, string[]>;
   /** wholesale typed by the supplier for one variant; wins over the list */

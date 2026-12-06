@@ -357,7 +357,7 @@ Product preview (3 cards) defaults to RD-10021 (water bottle variant), RD-10050 
 - **Footer:** trailing rows with ≤ 1 non-empty cell become `notes[]`. Detect selling rules with `/amazon|below .*retail|MAP/i` → pre-fill `Policies` { minPrice: 'msrp', blockedMarketplaces: ['Amazon'], rawNote }.
 - **Matching to Shopify:** key = normalize(product) + normalize(scent) + normalize(size). Product titles map exactly; scent "Any" matches all scents; "Assorted" matches all set variants; size "3 x 4 oz"/"2 x 8 oz" maps to the gift set by title.
   - Result: **16 of 16 lines matched → 31 variants priced**.
-  - The 4 diffuser scents not on the list (MG, Bayberry, Low Tide, Beach Rose) inherit the "Reed Diffuser" line ($14): "4 diffuser scents aren't on your list. Use $14 like the others?" [Yes].
+  - The 4 diffuser scents not on the list (MG, Bayberry, Low Tide, Beach Rose) inherit the "Reed Diffuser" line ($14): shown as a row of the match table: "Same $14 as your other reed diffusers?" [Yes, same price] [No, prices differ].
   - Show a confidence dot per row (exact = green, family = amber).
 - **Price sanity:** Wholesale < Suggested Retail on every line ✓. Suggested Retail equals the Shopify price → "Your Shopify prices are retail, so Wholesale is your price to Coastline."
 - **Notes column** (`readNotes.ts`, keyword rules, AI badge):
@@ -580,7 +580,7 @@ Dec 7: the optional website input (guessing Shopify from the address) was remove
 - After upload: parse summary (row 5, 16 of 16 matched, footer note found) + a match table (price-list line → Shopify variants, wholesale, confidence dot). Then the inherited-diffusers question. Continue applies the cost to products.
 - The supplier can correct every guess on the same screen (stored in `ShopifyFlow`):
   - A line that covers several variants ("Any", "Assorted") asks "Same price for all N variants?" → **Yes, same price** or **No, prices differ**. "Differ" opens one wholesale input per variant, pre-filled with the line's price; they change only the ones that differ (`priceEdits`).
-  - The inherited-diffusers card has **Yes** or **No, I'll set them** (same per-variant inputs).
+  - The diffuser scents missing from the list are a row in the same table (no separate card): "Same $14 as your other reed diffusers?" → **Yes, same price** or **No, prices differ** (same per-variant inputs).
   - A line with no matching product shows **"Which product is this?"**: a searchable list of the store's products (all variants) and single variants (`lineMatches`).
   - Typed prices win over the list; Review shows "N set by you".
 
