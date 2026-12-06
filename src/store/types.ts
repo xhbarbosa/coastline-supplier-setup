@@ -98,6 +98,8 @@ export type ContactRole = 'catalog' | 'orders' | 'shipping' | 'billing';
 
 export interface Supplier {
   id: SupplierId; name: string; initials: string; color: string;
+  /** secret in the supplier's link (/invite/<token>); the only key to the supplier side */
+  inviteToken?: string;
   persona: Persona;
   contacts: Partial<Record<ContactRole, Party>>;
   primary: Party; requirements: Requirements; inviteNote: string;

@@ -55,7 +55,7 @@ export function SupplierDetail() {
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <a href={`#/setup/${s.id}`} className="inline-flex items-center gap-1 rounded px-2 py-1 text-xs text-slate-400 hover:text-slate-700" title="Demo shortcut: see what the supplier sees">
+          <a href={`/invite/${s.inviteToken}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded px-2 py-1 text-xs text-slate-400 hover:text-slate-700" title="Demo shortcut: see what the supplier sees">
             <ExternalLink className="h-3.5 w-3.5" /> Open their setup (demo)
           </a>
           {submitted && (

@@ -4,12 +4,13 @@ A working prototype of the onboarding app a retailer sends to its suppliers so t
 
 **Live:** https://coastline-supplier-setup.vercel.app
 
-Everything runs in the browser. Integrations are mocked, but the sample files are parsed and validated for real.
+The reseller signs in (demo account: `dana@coastline-example.com` / `coastline-demo`, also shown on the login screen), invites a supplier, and the supplier gets a real email with a private link to their setup. The supplier needs no account: the link is the key. Progress is saved to a database, so the link works on any device and the reseller's board updates while the supplier works. Integrations (Shopify, SFTP, EDI) are still mocked, but the sample files are parsed and validated for real.
 
 ## Demo in 2 minutes
 
 The dark **Demo controls** bar at the bottom is not part of the product. It switches who you are, resets the data, and moves the clock forward. Its **prototype notes** checkbox shows the evaluator-facing annotations (Flxpoint job names, assumed field names, where an LLM would sit, demo shortcuts like "try a wrong password"). They are off by default so the supplier screens read like the real product.
 
+0. **Sign in and invite**: click **Invite supplier**, use your own email as the contact, and send. Open the email on another device: the link goes straight into the setup, and the board shows each step as it's done.
 1. **Coastline (Dana)**: the supplier board. The "Who has the ball" column shows who has to act next. Bluefin has been idle 6 days, so click **Nudge**.
 2. **Saltmarsh (Jenna)**: a small candle brand on Shopify. Install the app (mocked), fix 3 missing SKUs, upload the emailed price list, answer the made-to-order and bundle questions, run a test order, then submit. The end screen shows the supplier's minutes in the flow.
 3. **Back on Coastline**: open Saltmarsh and click **Approve & go live**, or **Request changes** to reopen a single step.
@@ -108,8 +109,9 @@ Checked against Flxpoint's help center, EDI Help Center and API docs:
 - **Full API and Mixed flows.** Specs, the calls to build and hand-offs only. The two full flows (Shopify, file) cover the most common suppliers and the most pain. EDI got a real 846 validator because that is that persona's actual pain.
 - **Exact FTP order/tracking templates.** Flxpoint provides them per account, so they are previews, not claimed specs.
 - **Pricing rules, sales channels, order routing.** These are configured after the source is live, per the brief.
-- **Real emails.** Invites, nudges and hand-offs are previews marked "simulated".
-- **Multiple users.** One browser plays everyone; the demo bar switches who you are.
+- **Real emails beyond the invite.** The invite is sent for real (Resend). Nudges and hand-offs are still previews marked "simulated".
+- **Real reseller accounts.** One demo reseller account, with its credentials on the login screen. Sign-up, password reset and team members are not built.
+- **Link expiry and revocation.** Invite links are long random tokens but don't expire yet; the copy describes the intended 14-day expiry.
 - **Mixed owners on the board.** The board shows the owner of the step, not of each part of a mix.
 - **The API inventory endpoint path.** Described, not named, because it wasn't confirmed in the docs.
 - **Mobile polish and multi-language.** Desktop first; not needed to prove the concept.
@@ -119,9 +121,10 @@ Checked against Flxpoint's help center, EDI Help Center and API docs:
 
 ```bash
 npm install
-npm run dev      # http://localhost:5173
+cp .env.example .env.local   # add RESEND_API_KEY and EMAIL_FROM to send real emails
+npm run dev      # http://localhost:5173 (also serves /api/invite)
 npm test         # Saltmarsh, Ridgeline and Summit parsing/validation tests
 npm run build
 ```
 
-Stack: Vite, React, TypeScript, Tailwind. State lives in the browser (localStorage). The sample files are in `sample-files/` (copied to `public/samples/`). All companies and people are fictional.
+Stack: Vite, React, TypeScript, Tailwind, Supabase (auth + Postgres), one Vercel function (`api/invite.ts`) that emails the invite through Resend. The reseller reads and writes only its own rows (row-level security); the supplier side reads and saves its one setup through two token-checked database functions. Without `RESEND_API_KEY`/`EMAIL_FROM` the invite is still created and the app shows the link to share by hand. The sample files are in `sample-files/` (copied to `public/samples/`). All companies and people are fictional.

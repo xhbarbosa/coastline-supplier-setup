@@ -6,23 +6,45 @@ import { DAY, fmtClock } from '../lib/time';
 import { runAutoNudges } from '../lib/nudges';
 import { useToast } from '../components/ui';
 import { setProtoNotes, useProtoNotes } from './protoNotes';
+import { useSession } from '../features/auth/session';
 
-const VIEWS = [
-  { value: '/coastline', label: 'Coastline (Dana)' },
-  { value: '/setup/saltmarsh', label: 'Saltmarsh (Jenna)' },
-  { value: '/setup/ridgeline', label: 'Ridgeline (Marcus)' },
-  { value: '/setup/summit', label: 'Summit (Priya)' },
+const DEMO_SUPPLIERS = [
+  { id: 'saltmarsh', label: 'Saltmarsh (Jenna)' },
+  { id: 'ridgeline', label: 'Ridgeline (Marcus)' },
+  { id: 'summit', label: 'Summit (Priya)' },
 ];
 
-/** Demo controls: deliberately not styled like product UI. */
+/**
+ * Demo controls: deliberately not styled like product UI.
+ * Shown to the signed-in reseller (also on a supplier page they opened), never to a real invited supplier.
+ */
 export function DemoBar() {
-  const { state, dispatch } = useStore();
+  const session = useSession();
+  const { mode } = useStore();
+  if (mode.kind === 'supplier' && !session) return null;
+  return <DemoBarInner />;
+}
+
+function DemoBarInner() {
+  const { state, dispatch, mode } = useStore();
   const nav = useNavigate();
   const loc = useLocation();
   const toast = useToast();
   const [confirming, setConfirming] = useState(false);
   const notes = useProtoNotes();
-  const current = VIEWS.find((v) => (v.value === '/coastline' ? loc.pathname.startsWith('/coastline') : loc.pathname.startsWith(v.value)))?.value ?? '';
+  const views = mode.kind === 'retailer'
+    ? [
+        { value: '/coastline', label: 'Coastline (Dana)' },
+        ...DEMO_SUPPLIERS.flatMap((d) => {
+          const s = state.suppliers.find((x) => x.id === d.id);
+          return s?.inviteToken ? [{ value: `/invite/${s.inviteToken}`, label: d.label }] : [];
+        }),
+      ]
+    : [
+        { value: '/coastline', label: 'Coastline (Dana)' },
+        { value: loc.pathname.split('/').slice(0, 3).join('/'), label: `${state.suppliers[0]?.name ?? 'Supplier'} (setup)` },
+      ];
+  const current = views.find((v) => (v.value === '/coastline' ? loc.pathname.startsWith('/coastline') : loc.pathname.startsWith(v.value)))?.value ?? '';
 
   const tick = (n: number) => {
     const count = (st: typeof state) => st.suppliers.reduce((k, s) => k + s.nudges.length, 0);
@@ -42,10 +64,11 @@ export function DemoBar() {
           className="h-7 rounded border border-zinc-600 bg-zinc-800 px-1.5 text-zinc-100 focus:outline-none"
         >
           {!current && <option value="">(other)</option>}
-          {VIEWS.map((v) => <option key={v.value} value={v.value}>{v.label}</option>)}
+          {views.map((v) => <option key={v.value} value={v.value}>{v.label}</option>)}
         </select>
       </label>
       <span className="h-5 w-px bg-zinc-700" />
+      {mode.kind === 'retailer' && <>
       <button onClick={() => tick(1)} className="flex h-7 items-center gap-1 rounded border border-zinc-600 px-2 hover:bg-zinc-700"><FastForward className="h-3 w-3" /> +1 day</button>
       <button onClick={() => tick(2)} className="flex h-7 items-center gap-1 rounded border border-zinc-600 px-2 hover:bg-zinc-700"><FastForward className="h-3 w-3" /> +2 days</button>
       <span className="h-5 w-px bg-zinc-700" />
@@ -58,6 +81,7 @@ export function DemoBar() {
       ) : (
         <button onClick={() => setConfirming(true)} className="flex h-7 items-center gap-1 rounded border border-zinc-600 px-2 hover:bg-zinc-700"><RotateCcw className="h-3 w-3" /> Reset demo</button>
       )}
+      </>}
       <span className="h-5 w-px bg-zinc-700" />
       <label className="flex cursor-pointer items-center gap-1.5" title="Flxpoint job names, assumptions and where AI would sit in production">
         <input type="checkbox" checked={notes} onChange={(e) => setProtoNotes(e.target.checked)} className="accent-yellow-400" />

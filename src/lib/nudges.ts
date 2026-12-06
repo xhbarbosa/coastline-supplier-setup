@@ -9,7 +9,8 @@ export function nudgeMessage(s: Supplier): { subject: string; body: string; step
   const stepTitle = step ? stepMeta(step.id, s.connection?.method).title : 'your setup';
   const mins = minutesLeft(s);
   const first = owner?.name.split(' ')[0] ?? 'there';
-  const link = `#/setup/${s.id}/${step?.id ?? ''}`;
+  const origin = typeof window === 'undefined' ? '' : window.location.origin;
+  const link = `${origin}/invite/${s.inviteToken ?? s.id}`;
   const est = step ? stepMeta(step.id, s.connection?.method).est : mins;
   const started = s.steps.some((x) => x.status === 'done');
   const left = `about ${mins} minute${mins === 1 ? '' : 's'}`;

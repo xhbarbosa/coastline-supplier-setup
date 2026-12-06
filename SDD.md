@@ -70,7 +70,7 @@ Judged on: UX of streamlined workflows, product thinking, and honesty about what
 
 - `npm create vite@latest . -- --template react-ts` in the project root. Keep `sample-files/`, `CLAUDE.md`, `PLAN.md` and `SDD.md` where they are.
 - Dependencies:
-  - `react-router-dom` (HashRouter, so deep links work on Vercel with no rewrites)
+  - `react-router-dom` (BrowserRouter; `vercel.json` rewrites non-API paths to `index.html`). *Updated Dec 6: login + real invite links.*
   - `papaparse` + `@types/papaparse`
   - `lucide-react`
   - `clsx`
@@ -79,7 +79,7 @@ Judged on: UX of streamlined workflows, product thinking, and honesty about what
 - Font: Inter (Google Fonts link in `index.html`).
 - Copy the 4 sample files into `public/samples/` (byte-identical) and load them with `fetch('/samples/…')`. Also allow drag-and-drop of any CSV/EDI file into the same parsers.
 - No backend, no real network calls besides loading the static samples.
-- State: React context + `useReducer`, persisted to `localStorage` key `flx-onboarding-v1`, with try/catch around storage. Reset restores the seed.
+- State: React context + `useReducer`, persisted to Supabase (*updated Dec 6*; was localStorage). Reseller: `workspaces`/`suppliers` rows under RLS. Supplier: one row through the invite token (`get_invite`/`save_invite`). Saves are debounced, the other side's changes are polled every 4 s. Reset restores the seed in the database.
 - Scripts: `dev`, `build`, `test` (vitest), `preview`.
 - Deploy: Vercel, framework preset Vite, output `dist`. Commit to git first (repo not initialised yet; `git init` in build session 1).
 

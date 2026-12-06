@@ -1,9 +1,10 @@
 import clsx from 'clsx';
-import { Package, Settings, ShoppingCart, Users, Waves } from 'lucide-react';
+import { LogOut, Package, Settings, ShoppingCart, Users, Waves } from 'lucide-react';
 import { useEffect } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
 import { Avatar, Tooltip } from '../../components/ui';
 import { useStore } from '../../store/useStore';
+import { supabase } from '../../lib/supabase';
 
 export function CoastlineMark({ size = 32 }: { size?: number }) {
   return (
@@ -54,6 +55,11 @@ export function RetailerShell() {
             <p className="truncate text-sm font-medium text-slate-800">{u.name}</p>
             <p className="truncate text-xs text-slate-400">{u.title}</p>
           </div>
+          <Tooltip text="Sign out" className="ml-auto">
+            <button onClick={() => supabase.auth.signOut()} aria-label="Sign out" className="rounded-md p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700">
+              <LogOut className="h-4 w-4" />
+            </button>
+          </Tooltip>
         </div>
         <p className="px-5 pb-3 text-[11px] text-slate-400">Powered by Flxpoint</p>
       </aside>

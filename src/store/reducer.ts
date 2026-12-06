@@ -10,10 +10,15 @@ import type {
 export interface InviteDraft {
   company: string; contactName: string; email: string; persona?: Persona;
   requirements: Requirements; note: string;
+  /** chosen by the caller so it can email the link right after */
+  token?: string;
 }
 
 export type Action =
   | { type: 'RESET' }
+  /** Replace state (or some suppliers) with what the server has. */
+  | { type: 'HYDRATE'; state: AppState }
+  | { type: 'MERGE_SUPPLIERS'; suppliers: Supplier[]; now?: number }
   | { type: 'ADVANCE_CLOCK'; ms: number }
   | { type: 'TICK_DAYS'; n: number }
   | { type: 'SET_AUTONUDGE'; enabled?: boolean; afterDays?: number }
@@ -58,6 +63,16 @@ export function reducer(state: AppState, a: Action): AppState {
     case 'RESET':
       return makeSeed();
 
+    case 'HYDRATE':
+      return a.state;
+
+    case 'MERGE_SUPPLIERS': {
+      const byId = new Map(a.suppliers.map((x) => [x.id, x]));
+      const kept = state.suppliers.map((x) => byId.get(x.id) ?? x);
+      const added = a.suppliers.filter((x) => !state.suppliers.some((y) => y.id === x.id));
+      return { ...state, now: Math.max(state.now, a.now ?? 0), suppliers: [...added, ...kept] };
+    }
+
     case 'ADVANCE_CLOCK':
       return { ...state, now: state.now + a.ms };
 
@@ -81,7 +96,7 @@ export function reducer(state: AppState, a: Action): AppState {
       const id = d.company.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '-' + Math.floor(now / 1000).toString(36).slice(-4);
       const primary: Party = { name: d.contactName, email: d.email, kind: 'supplier' };
       const supplier: Supplier = {
-        id, name: d.company, initials: initialsOf(d.company), color: COLORS[state.suppliers.length % COLORS.length]!,
+        id, inviteToken: d.token ?? crypto.randomUUID(), name: d.company, initials: initialsOf(d.company), color: COLORS[state.suppliers.length % COLORS.length]!,
         persona: d.persona ?? 'small_brand',
         contacts: {}, teammates: [], primary, requirements: d.requirements, inviteNote: d.note,
         stage: 'invited',

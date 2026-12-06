@@ -229,11 +229,14 @@ const fernhollow: Supplier = {
 };
 
 export function makeSeed(): AppState {
-  return structuredClone({
+  const seed: AppState = structuredClone({
     now: SEED_NOW,
     retailer: { name: 'Coastline Living' as const, user: { name: DANA.name, email: DANA.email, title: DANA.title }, autoNudge: { enabled: true, afterDays: 2 } },
     suppliers: [saltmarsh, ridgeline, summit, tidewater, mossbank, bluefin, fernhollow],
   });
+  // every supplier gets its own private link
+  seed.suppliers.forEach((s) => { s.inviteToken = crypto.randomUUID(); });
+  return seed;
 }
 
 /** Who is looking at the supplier setup in the demo (the demo bar's view select). */

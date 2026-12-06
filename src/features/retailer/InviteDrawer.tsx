@@ -1,9 +1,10 @@
 import clsx from 'clsx';
-import { ClipboardCheck, Lock, Mail, Package, Plug, Ruler, Send, Sparkles, Truck } from 'lucide-react';
+import { CheckCircle2, ClipboardCheck, Lock, Mail, MailWarning, Package, Plug, Ruler, Send, Sparkles, Truck } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import {
-  Button, Drawer, Field, Input, SecurityNote, Select, Tabs, Textarea, Toggle, useToast,
+  Button, CopyField, Drawer, Field, Input, Modal, SecurityNote, Select, Tabs, Textarea, Toggle, useToast,
 } from '../../components/ui';
+import { supabase } from '../../lib/supabase';
 import { FIELD } from '../../data/flxFields';
 import { DANA, DEFAULT_REQUIREMENTS } from '../../store/seed';
 import type { FlxField, Persona, Requirements } from '../../store/types';
@@ -35,8 +36,29 @@ interface Draft {
 const EMPTY: Draft = { company: '', contactName: '', email: '', persona: undefined, requirements: DEFAULT_REQUIREMENTS, note: '' };
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+interface SendResult { sent: boolean; reason?: 'email_not_configured' | 'send_failed' | 'error'; to: string; link: string; first: string; company: string }
+
+/** Ask the server to email the supplier their link. Never throws: falls back to showing the link. */
+async function emailInvite(token: string): Promise<Omit<SendResult, 'first' | 'company'> & { error?: string }> {
+  const link = `${window.location.origin}/invite/${token}`;
+  try {
+    const { data } = await supabase.auth.getSession();
+    const r = await fetch('/api/invite', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${data.session?.access_token ?? ''}` },
+      body: JSON.stringify({ token }),
+    });
+    const body = (await r.json().catch(() => ({}))) as { sent?: boolean; reason?: SendResult['reason']; to?: string; link?: string; error?: string };
+    return { sent: !!body.sent, reason: body.sent ? undefined : body.reason ?? 'error', to: body.to ?? '', link: body.link ?? link, error: body.error };
+  } catch {
+    return { sent: false, reason: 'error', to: '', link };
+  }
+}
+
 export function InviteDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { dispatch } = useStore();
+  const { dispatch, flush } = useStore();
+  const [sending, setSending] = useState(false);
+  const [result, setResult] = useState<SendResult>();
   const toast = useToast();
   const [d, setD] = useState<Draft>(EMPTY);
   const [tab, setTab] = useState<'email' | 'welcome'>('email');
@@ -48,12 +70,32 @@ export function InviteDrawer({ open, onClose }: { open: boolean; onClose: () => 
   const valid = d.company.trim() && d.contactName.trim() && emailOk;
 
   const close = () => { setD(EMPTY); setTouched(false); setTab('email'); onClose(); };
-  const send = () => {
+  const send = async () => {
     setTouched(true);
-    if (!valid) return;
-    dispatch({ type: 'SEND_INVITE', draft: { ...d, company: d.company.trim(), contactName: d.contactName.trim(), email: d.email.trim(), note: d.note.trim() || TEMPLATE_NOTE } });
-    toast(`Invite sent to ${d.contactName.trim().split(' ')[0]} at ${d.company.trim()} (simulated)`);
+    if (!valid || sending) return;
+    setSending(true);
+    const token = crypto.randomUUID();
+    const company = d.company.trim();
+    const first = d.contactName.trim().split(' ')[0]!;
+    dispatch({ type: 'SEND_INVITE', draft: { ...d, token, company, contactName: d.contactName.trim(), email: d.email.trim(), note: d.note.trim() || TEMPLATE_NOTE } });
+    try {
+      await flush(); // the server reads the supplier from the database
+    } catch {
+      setSending(false);
+      toast("We couldn't save the invite. Check your connection and try again.", 'info');
+      return;
+    }
+    const r = await emailInvite(token);
+    const id = (await supabase.from('suppliers').select('id').eq('invite_token', token).maybeSingle()).data?.id as string | undefined;
+    if (id) {
+      dispatch({
+        type: 'UPDATE_SUPPLIER', id, patch: {}, activity: false,
+        event: { who: 'System', text: r.sent ? `Invite emailed to ${r.to}` : 'Invite created (link shared by hand, email not sent)' },
+      });
+    }
+    setSending(false);
     close();
+    setResult({ ...r, to: r.to || d.email.trim(), first, company });
   };
   const useTemplate = () => setD((x) => ({ ...x, requirements: DEFAULT_REQUIREMENTS, note: TEMPLATE_NOTE }));
   const toggleField = (f: FlxField) => {
@@ -62,6 +104,8 @@ export function InviteDrawer({ open, onClose }: { open: boolean; onClose: () => 
   };
 
   return (
+    <>
+    <SentModal result={result} onClose={() => setResult(undefined)} />
     <Drawer
       open={open} onClose={close} width={1080}
       title="Invite a supplier"
@@ -69,7 +113,7 @@ export function InviteDrawer({ open, onClose }: { open: boolean; onClose: () => 
         <>
           {touched && !valid && <span className="mr-auto self-center text-sm text-red-600">Add the company, a contact name and a valid email.</span>}
           <Button variant="ghost" onClick={close}>Cancel</Button>
-          <Button onClick={send}><Send className="h-4 w-4" /> Send invite</Button>
+          <Button onClick={send} loading={sending}>{!sending && <Send className="h-4 w-4" />} Send invite</Button>
         </>
       }
     >
@@ -176,6 +220,39 @@ export function InviteDrawer({ open, onClose }: { open: boolean; onClose: () => 
         </div>
       </div>
     </Drawer>
+    </>
+  );
+}
+
+function SentModal({ result: r, onClose }: { result?: SendResult; onClose: () => void }) {
+  if (!r) return null;
+  return (
+    <Modal
+      open onClose={onClose} width={540}
+      title={r.sent ? `Invite sent to ${r.first}` : 'Invite created, but the email did not go out'}
+      footer={<Button onClick={onClose}>Done</Button>}
+    >
+      <div className="space-y-4 text-sm text-slate-600">
+        {r.sent ? (
+          <p className="flex gap-2.5">
+            <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
+            <span>We emailed <b className="text-slate-800">{r.to}</b> a private link to {r.company}'s setup. You'll see their progress on the board as they go.</span>
+          </p>
+        ) : (
+          <p className="flex gap-2.5">
+            <MailWarning className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
+            <span>
+              {r.reason === 'email_not_configured'
+                ? 'Email sending is not set up on this demo yet.'
+                : "The email service didn't accept the message."}{' '}
+              {r.company} is on the board; send {r.first} this link yourself.
+            </span>
+          </p>
+        )}
+        <CopyField label={`${r.company}'s setup link`} value={r.link} />
+        <p className="text-xs text-slate-500">The link opens {r.company}'s setup directly, with no account needed. Keep it private: anyone with it can fill in their setup.</p>
+      </div>
+    </Modal>
   );
 }
 

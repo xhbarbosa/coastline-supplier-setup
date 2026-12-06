@@ -17,13 +17,14 @@ const ACTIVE_TICK_MS = 5_000;
 const IDLE_AFTER_MS = 60_000;
 
 export function SetupShell() {
-  const { supplierId, stepId } = useParams();
+  const { token, stepId } = useParams();
   const { state, dispatch } = useStore();
   const nav = useNavigate();
   const [handOffOpen, setHandOffOpen] = useState(false);
   // the teammate who was sent one step finishes on a "done" screen, not on the next step
   const [handOffDone, setHandOffDone] = useState<StepId>();
-  const supplier = state.suppliers.find((s) => s.id === supplierId);
+  // supplier mode holds exactly one supplier: the one this invite link belongs to
+  const supplier = state.suppliers[0];
 
   const viewer: Party | undefined = useMemo(() => {
     if (!supplier) return undefined;
@@ -64,10 +65,10 @@ export function SetupShell() {
     return () => clearInterval(t);
   }, [supplier?.id, step?.id, submitted, dispatch]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const goTo = useCallback((id: StepId) => nav(`/setup/${supplierId}/${id}`), [nav, supplierId]);
+  const goTo = useCallback((id: StepId) => nav(`/invite/${token}/${id}`), [nav, token]);
 
-  if (!supplier || !viewer) return <Navigate to="/coastline" replace />;
-  if (!step) return <Navigate to={`/setup/${supplier.id}`} replace />;
+  if (!supplier || !viewer) return null;
+  if (!step) return <Navigate to={`/invite/${token}`} replace />;
 
   const idx = steps.indexOf(step);
   const activeMs = supplier.steps.reduce((a, s) => a + s.activeMs, 0);
