@@ -1,5 +1,6 @@
 import clsx from 'clsx';
 import { Package, Settings, ShoppingCart, Users, Waves } from 'lucide-react';
+import { useEffect } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
 import { Avatar, Tooltip } from '../../components/ui';
 import { useStore } from '../../store/useStore';
@@ -19,6 +20,7 @@ const DISABLED = [
 ];
 
 export function RetailerShell() {
+  useEffect(() => { document.title = 'Suppliers · Coastline Living'; }, []);
   const { state } = useStore();
   const u = state.retailer.user;
   return (

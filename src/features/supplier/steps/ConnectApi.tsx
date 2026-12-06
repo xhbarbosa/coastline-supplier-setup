@@ -26,6 +26,7 @@ export function ConnectApi() {
       title="Connect through the API"
       subtitle="Your developers connect your system to Flxpoint's API. This page has everything they need; you don't need to read it all."
       onContinue={() => complete('Shared the API guide with the team')}
+      hideHandOff={!isDev}
     >
       {!isDev && (
         <Card className="flex items-center justify-between gap-4 border-brand-200 bg-brand-50/60 p-4">

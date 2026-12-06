@@ -156,7 +156,7 @@ function Row({ s, now, onOpen, onNudge }: { s: Supplier; now: number; onOpen: ()
         ) : ballIsSupplierSide ? (
           <Button size="sm" variant="secondary" onClick={onNudge}><BellRing className="h-3.5 w-3.5" /> Nudge</Button>
         ) : (
-          <Button size="sm" variant="ghost" onClick={onOpen}>Open</Button>
+          <Button size="sm" variant="secondary" onClick={onOpen}>View</Button>
         )}
       </td>
     </tr>

@@ -34,7 +34,9 @@ export function FileDrop({ onFile, accept = '.csv,.txt', label = 'Drop a file he
 }
 
 // ---------- ProductPreviewCard ----------
-export function ProductPreviewCard({ p, highlight, compact }: { p: Product; highlight?: 'problem' | 'ok'; compact?: boolean }) {
+/** audience 'supplier' swaps COST / MSRP / MAP for plain words; the reseller keeps the trade terms. */
+export function ProductPreviewCard({ p, highlight, compact, audience = 'retailer' }: { p: Product; highlight?: 'problem' | 'ok'; compact?: boolean; audience?: 'retailer' | 'supplier' }) {
+  const sup = audience === 'supplier';
   const opts = Object.entries(p.options).filter(([, v]) => v);
   return (
     <div className={clsx(
@@ -49,9 +51,9 @@ export function ProductPreviewCard({ p, highlight, compact }: { p: Product; high
         <p className="font-mono text-[11px] text-slate-400">{p.sku}</p>
         {opts.length > 0 && !compact && <p className="text-xs text-slate-500">{opts.map(([k, v]) => `${k}: ${v}`).join(' · ')}</p>}
         <div className="grid grid-cols-3 gap-1 pt-1 text-xs">
-          <PriceCell label="Cost" value={p.cost} bad={p.cost == null || (p.msrp != null && p.cost > p.msrp)} />
-          <PriceCell label="MSRP" value={p.msrp} />
-          <PriceCell label="MAP" value={p.map} />
+          <PriceCell label={sup ? 'Wholesale' : 'Cost'} value={p.cost} bad={p.cost == null || (p.msrp != null && p.cost > p.msrp)} />
+          <PriceCell label={sup ? 'Retail' : 'MSRP'} value={p.msrp} />
+          <PriceCell label={sup ? 'Lowest ad' : 'MAP'} value={p.map} />
         </div>
         <div className="flex flex-wrap items-center gap-1 pt-1">
           {p.excluded ? <Badge tone="neutral">Left out · {p.excluded.reason}</Badge>

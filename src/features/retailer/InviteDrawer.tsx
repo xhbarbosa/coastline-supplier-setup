@@ -130,7 +130,7 @@ export function InviteDrawer({ open, onClose }: { open: boolean; onClose: () => 
               </Field>
               <Field label="Ships within (handling time)">
                 <Select value={req.maxHandlingDays} onChange={(e) => setReq({ maxHandlingDays: Number(e.target.value) })}>
-                  {[1, 2, 3, 5].map((n) => <option key={n} value={n}>{n} business day{n > 1 ? 's' : ''}</option>)}
+                  {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n} business day{n > 1 ? 's' : ''}</option>)}
                 </Select>
               </Field>
             </div>

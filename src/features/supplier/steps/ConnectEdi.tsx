@@ -106,6 +106,7 @@ export function ConnectEdi() {
       subtitle="Your EDI team trades standard X12 documents with Flxpoint. Here are the exact specs, and a check for your 846 before anything goes live."
       onContinue={() => complete(passed ? `Checked the 846: ${supplier.edi!.lastResult!.importedItems} of ${supplier.edi!.lastResult!.totalItems} items would import` : 'Shared the EDI specs with the team')}
       continueLabel={passed ? 'Continue' : 'Continue without a test'}
+      hideHandOff
     >
       <Card className="flex items-center justify-between gap-4 p-4">
         <div className="text-sm text-slate-700">

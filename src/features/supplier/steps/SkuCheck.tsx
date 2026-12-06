@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { CheckCircle2, RefreshCw } from 'lucide-react';
-import { Button, Callout, Card } from '../../../components/ui';
+import { CheckCircle2, ExternalLink, RefreshCw } from 'lucide-react';
+import { Button, Callout, Card, useToast } from '../../../components/ui';
 import { effectiveSku, SALTMARSH_CATALOG, variantLabel } from '../../../data/saltmarshShopify';
 import { flowOf } from '../../../lib/shopify/flow';
 import { useSetup } from '../SetupContext';
@@ -10,6 +10,7 @@ export function SkuCheck() {
   const { supplier, viewer, dispatch, complete } = useSetup();
   const flow = flowOf(supplier);
   const [checking, setChecking] = useState(false);
+  const toast = useToast();
   const missing = SALTMARSH_CATALOG.filter((v) => !v.sku);
   const total = SALTMARSH_CATALOG.length;
   const ready = SALTMARSH_CATALOG.filter((v) => effectiveSku(v, flow.skusFixed)).length;
@@ -55,7 +56,12 @@ export function SkuCheck() {
       {!allReady && (
         <>
           <div className="rounded-xl bg-white p-4 text-sm text-slate-700 ring-1 ring-slate-200">
-            <p className="font-medium text-slate-900">How to fix it in Shopify</p>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="font-medium text-slate-900">How to fix it in Shopify</p>
+              <Button size="sm" variant="secondary" onClick={() => toast('In the real app this opens the product in your Shopify admin, in a new tab.', 'info')}>
+                <ExternalLink className="h-3.5 w-3.5" /> Open it in Shopify
+              </Button>
+            </div>
             <ol className="mt-2 list-decimal space-y-1 pl-5">
               <li>Open <b>Products</b> and click <b>Holiday Gift Set (2 jars)</b>.</li>
               <li>Click each variant (Classic Duo, Marsh Duo, Driftwood Duo).</li>

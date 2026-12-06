@@ -5,12 +5,14 @@ import { variantLabel } from '../../../data/saltmarshShopify';
 import {
   bundleAvailability, catalogQuestions, deriveShopifyProducts, flowOf, type BundlePart,
 } from '../../../lib/shopify/flow';
+import { useProtoNotes } from '../../../demo/protoNotes';
 import { useSetup } from '../SetupContext';
 import { StepFrame } from '../StepFrame';
 
 export function Questions() {
   const { supplier, dispatch, complete } = useSetup();
   const flow = flowOf(supplier);
+  const notes = useProtoNotes();
   const q = catalogQuestions(supplier);
   const maxLead = supplier.requirements.madeToOrder.maxLeadDays;
   const lead = q.leadHint ?? { min: 5, max: 7 };
@@ -41,7 +43,7 @@ export function Questions() {
   return (
     <StepFrame
       title="A few questions about your products"
-      subtitle="We looked at your Shopify catalog and your price list notes. Each question has our best guess already picked."
+      subtitle="We looked at your Shopify catalog and your price list notes. Each question already has our best guess picked: change only what's wrong, then confirm."
       onContinue={confirm}
       continueLabel="Confirm all"
     >
@@ -52,7 +54,7 @@ export function Questions() {
           value={mtoOn ? 'yes' : 'no'}
           onChange={(v) => setMtoOn(v === 'yes')}
           options={[
-            { value: 'yes', title: `Yes, ships in ${lead.min}–${lead.max} days`, subtitle: 'Coastline shows them as available with your lead time.', tech: 'Allow backorders · lead time' },
+            { value: 'yes', title: `Yes, ships in ${lead.min}–${lead.max} days`, subtitle: 'Coastline shows them as available with your lead time.', tech: notes ? 'Allow backorders · lead time' : undefined },
             { value: 'no', title: 'No, only sell what I have', subtitle: 'They stay hidden until Shopify shows stock.' },
           ]}
         />

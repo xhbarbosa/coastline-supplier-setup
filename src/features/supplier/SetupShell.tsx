@@ -40,6 +40,8 @@ export function SetupShell() {
     if (supplier && step && step.status === 'todo') dispatch({ type: 'START_STEP', id: supplier.id, stepId: step.id });
   }, [supplier?.id, step?.id, step?.status, dispatch]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  useEffect(() => { document.title = 'Supplier Setup · Coastline Living'; }, []);
+
   // each step starts at the top of the page
   useEffect(() => { window.scrollTo(0, 0); setHandOffDone(undefined); }, [stepId]);
 

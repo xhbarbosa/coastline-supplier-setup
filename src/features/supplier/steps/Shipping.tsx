@@ -1,6 +1,6 @@
 import clsx from 'clsx';
 import { useMemo, useState } from 'react';
-import { X } from 'lucide-react';
+import { Check, Plus, X } from 'lucide-react';
 import {
   AiBadge, Callout, Card, Checkbox, Field, Input, SecurityNote, Select, Textarea,
 } from '../../../components/ui';
@@ -80,13 +80,13 @@ export function Shipping() {
     >
       <Card className="space-y-6 p-5">
         <div>
-          <p className="mb-2 text-sm font-medium text-slate-700">Carriers you use</p>
+          <p className="mb-2 text-sm font-medium text-slate-700">Carriers you use <span className="font-normal text-slate-400">· pick all that apply</span></p>
           <div className="flex flex-wrap gap-2">
             {CARRIERS.map((c) => <Chip key={c} on={carriers.includes(c)} onClick={() => setCarriers((x) => toggle(x, c))}>{c}</Chip>)}
           </div>
         </div>
         <div>
-          <p className="mb-2 text-sm font-medium text-slate-700">Days you ship</p>
+          <p className="mb-2 text-sm font-medium text-slate-700">Days you ship <span className="font-normal text-slate-400">· pick all that apply</span></p>
           <div className="flex flex-wrap gap-2">
             {DAYS.map((d) => <Chip key={d} on={days.includes(d)} onClick={() => setDays((x) => toggle(x, d))}>{d}</Chip>)}
           </div>
@@ -173,8 +173,9 @@ export function Shipping() {
 function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; children: string }) {
   return (
     <button type="button" onClick={onClick} aria-pressed={on}
-      className={clsx('h-9 rounded-full border px-4 text-sm font-medium transition-colors',
+      className={clsx('inline-flex h-9 items-center gap-1.5 rounded-full border px-4 text-sm font-medium transition-colors',
         on ? 'border-brand-600 bg-brand-600 text-white' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50')}>
+      {on ? <Check className="h-3.5 w-3.5" strokeWidth={3} /> : <Plus className="h-3.5 w-3.5 text-slate-400" />}
       {children}
     </button>
   );

@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { CheckCircle2, PartyPopper, Pencil, Send } from 'lucide-react';
+import { CheckCircle2, Clock, PartyPopper, Pencil, Send } from 'lucide-react';
 import { Button, Card, Checkbox, ProductPreviewCard } from '../../../components/ui';
 import { LOCATIONS } from '../../../data/saltmarshShopify';
 import { productStats } from '../../../lib/shopify/flow';
@@ -70,19 +70,16 @@ export function Review() {
       onContinue={send}
       continueLabel={<><Send className="h-4 w-4" /> Send to Coastline Living</>}
       continueDisabled={!ok}
+      continueHint={!ok ? 'Tick "I confirm" to send' : undefined}
       hideHandOff
     >
-      <Card className="flex items-center justify-between p-5">
-        <div>
-          <p className="text-sm text-slate-500">Your time in this setup</p>
-          <p className="text-4xl font-semibold text-brand-700">{minutesInFlow} min</p>
-        </div>
-        <p className="max-w-xs text-right text-sm text-slate-500">Measured only while you were active on this page.</p>
-      </Card>
+      <p className="-mt-4 inline-flex items-center gap-1.5 rounded-full bg-brand-50 px-3 py-1 text-sm text-brand-800" title="Measured only while you were active on this page.">
+        <Clock className="h-3.5 w-3.5" /> {minutesInFlow} min of your time so far
+      </p>
 
       <div className="space-y-3">
         <Summary title="Connect" step="connect" onEdit={goTo}>
-          <Line label="How">{m ? METHOD_LABEL[m] : '–'}</Line>
+          <Line label="Connected by">{m ? METHOD_LABEL[m] : '–'}</Line>
           {m === 'mixed' && conn?.mixed && (
             <Line label="Parts">
               {([['inventory', 'Products & stock'], ['orders', 'Orders'], ['tracking', 'Tracking']] as const)
@@ -100,8 +97,12 @@ export function Review() {
 
         {!placeholder && (
           <Summary title="Products & prices" step={m === 'shopify' ? 'price' : isFileMethod(m) ? 'mapping' : 'connect'} onEdit={goTo}>
-            <Line label="Products">{supplier.seedSummary ? `${supplier.seedSummary.products} products` : <>{stats.total} products · {stats.listed} listed{stats.madeToOrder ? ` · ${stats.madeToOrder} made to order` : ''}{stats.bundles ? ` · ${stats.bundles} bundles` : ''}{stats.excluded ? ` · ${stats.excluded} left out` : ''}</>}</Line>
-            {supplier.priceList && <Line label="Your price">Wholesale from your price list ({supplier.priceList.matched} of {supplier.priceList.total} lines matched{supplier.priceList.inherited ? `, ${supplier.priceList.inherited} inherited` : ''})</Line>}
+            <Line label="Products">{supplier.seedSummary ? `${supplier.seedSummary.products} products` : <>
+              {stats.listed} of {stats.total} will be on Coastline
+              {(stats.madeToOrder || stats.bundles) ? ` (incl. ${[stats.madeToOrder && `${stats.madeToOrder} made to order`, stats.bundles && `${stats.bundles} gift sets`].filter(Boolean).join(', ')})` : ''}
+              {stats.excluded ? <span className="block text-slate-500">{stats.excluded} left out for now: {excludedWhy(supplier.products)}</span> : null}
+            </>}</Line>
+            {supplier.priceList && <Line label="Your price">Wholesale from your price list ({supplier.priceList.matched} of {supplier.priceList.total} lines matched{supplier.priceList.inherited ? `, ${supplier.priceList.inherited} priced like similar items` : ''})</Line>}
             {isFileMethod(m) && supplier.mapping.length > 0 && <Line label="Columns">{supplier.mapping.filter((x) => x.target !== 'ignore').length} of {supplier.mapping.length} matched · {supplier.issues.filter((i) => i.severity === 'blocking').length} issues fixed by you, {supplier.issues.filter((i) => i.severity === 'auto').length} automatically</Line>}
             {supplier.shopifyFlow?.priceSource === 'discount' && <Line label="Your price">{supplier.shopifyFlow.discountPct}% off your Shopify price</Line>}
           </Summary>
@@ -127,7 +128,7 @@ export function Review() {
         <section>
           <h2 className="mb-3 font-semibold text-slate-900">How Coastline will see your products</h2>
           <div className="grid gap-3 md:grid-cols-3">
-            {pickPreview(supplier.products).map((p) => <ProductPreviewCard key={p.sku} p={p} compact />)}
+            {pickPreview(supplier.products).map((p) => <ProductPreviewCard key={p.sku} p={p} audience="supplier" compact />)}
           </div>
         </section>
       )}
@@ -135,6 +136,13 @@ export function Review() {
       <Checkbox checked={ok} onChange={setOk} label="I confirm this is correct" />
     </StepFrame>
   );
+}
+
+/** "8 × needs the shopper's text for the label, 1 × discontinued" */
+function excludedWhy(products: Product[]) {
+  const counts = new Map<string, number>();
+  for (const p of products) if (p.excluded) counts.set(p.excluded.reason, (counts.get(p.excluded.reason) ?? 0) + 1);
+  return [...counts].map(([r, n]) => (counts.size > 1 ? `${n} ${r.toLowerCase()}` : r.toLowerCase())).join(', ');
 }
 
 function Summary({ title, step, onEdit, children }: { title: string; step: StepId; onEdit: (s: StepId) => void; children: ReactNode }) {

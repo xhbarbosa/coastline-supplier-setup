@@ -122,9 +122,9 @@ const summit: Supplier = {
 // ---------- Tidewater (submitted, waiting on Dana) ----------
 const ana = p('Ana Whitfield', 'ana@tidewater-example.com', 'Owner');
 const tidewaterProducts: Product[] = [
-  { sku: 'TW-SHT-Q-WHT', title: 'Percale Sheet Set Queen White', brand: 'Tidewater', cost: 42, msrp: 109, map: 99, quantity: 36, options: { Size: 'Queen', Color: 'White' }, allowBackorders: false, upc: '840123450011' },
-  { sku: 'TW-QLT-K-SND', title: 'Stonewashed Quilt King Sand', brand: 'Tidewater', cost: 68, msrp: 179, quantity: 12, options: { Size: 'King', Color: 'Sand' }, allowBackorders: false, upc: '840123450028' },
-  { sku: 'TW-TWL-BTH-SEA', title: 'Waffle Bath Towel Seaglass', brand: 'Tidewater', cost: 11, msrp: 29, quantity: 80, options: { Color: 'Seaglass' }, allowBackorders: false, upc: '840123450035' },
+  { sku: 'TW-SHT-Q-WHT', title: 'Percale Sheet Set Queen White', brand: 'Tidewater', cost: 42, msrp: 109, map: 109, quantity: 36, options: { Size: 'Queen', Color: 'White' }, allowBackorders: false, upc: '840123450011' },
+  { sku: 'TW-QLT-K-SND', title: 'Stonewashed Quilt King Sand', brand: 'Tidewater', cost: 68, msrp: 179, map: 179, quantity: 12, options: { Size: 'King', Color: 'Sand' }, allowBackorders: false, upc: '840123450028' },
+  { sku: 'TW-TWL-BTH-SEA', title: 'Waffle Bath Towel Seaglass', brand: 'Tidewater', cost: 11, msrp: 29, map: 29, quantity: 80, options: { Color: 'Seaglass' }, allowBackorders: false, upc: '840123450035' },
 ];
 const tidewater: Supplier = {
   id: 'tidewater', name: 'Tidewater Linen Co.', initials: 'TL', color: '#0E7490',

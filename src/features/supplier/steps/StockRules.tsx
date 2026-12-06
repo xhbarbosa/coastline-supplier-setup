@@ -36,7 +36,7 @@ export function StockRules() {
   return (
     <StepFrame
       title="Stock rules"
-      subtitle="How Coastline reads the stock numbers in your file, every time it arrives. These come from your fixes."
+      subtitle="How Coastline reads the stock numbers in your file, every time it arrives. These come from your fixes; nothing to do unless something looks wrong."
       onContinue={() => complete()}
       continueDisabled={unresolvedBlocking}
     >
@@ -45,6 +45,9 @@ export function StockRules() {
           <h2 className="font-semibold text-slate-900">Quantities that aren't plain numbers</h2>
           <p className="text-sm text-slate-500">The same rule applies to future files.</p>
         </div>
+        {all.length === 0 ? (
+          <p className="flex items-center gap-2 px-4 py-3 text-sm text-slate-600"><CheckCircle2 className="h-4 w-4 text-emerald-600" /> All quantities in your file are whole numbers. Nothing to read differently.</p>
+        ) : (
         <table className="w-full text-sm">
           <thead className="bg-slate-50 text-left text-xs text-slate-500">
             <tr><th className="px-4 py-2 font-medium">In your file</th><th className="px-3 py-2 font-medium">SKU</th><th className="px-4 py-2 font-medium">Coastline shows</th></tr>
@@ -57,9 +60,9 @@ export function StockRules() {
                 <td className="px-4 py-2 font-medium text-slate-800">{r.read}</td>
               </tr>
             ))}
-            {all.length === 0 && <tr><td colSpan={3} className="px-4 py-3 text-slate-500">All quantities are whole numbers.</td></tr>}
           </tbody>
         </table>
+        )}
       </Card>
 
       <Card className="divide-y divide-slate-100">

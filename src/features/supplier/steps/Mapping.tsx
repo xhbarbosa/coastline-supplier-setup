@@ -81,7 +81,7 @@ export function Mapping() {
       aside={
         <div className="space-y-3">
           <p className="text-xs font-medium uppercase tracking-wide text-slate-400">Live preview · as Coastline sees it</p>
-          {pickFilePreview(preview).map((p) => <ProductPreviewCard key={p.sku} p={p} compact highlight={p.cost != null && p.msrp != null && p.cost > p.msrp ? 'problem' : undefined} />)}
+          {pickFilePreview(preview).map((p) => <ProductPreviewCard key={p.sku} p={p} audience="supplier" compact highlight={p.cost != null && p.msrp != null && p.cost > p.msrp ? 'problem' : undefined} />)}
           <p className="text-xs text-slate-500">Problems like the red one are fixed in the next step.</p>
         </div>
       }

@@ -42,7 +42,7 @@ export function Issues() {
         <div className="space-y-3">
           <p className="text-xs font-medium uppercase tracking-wide text-slate-400">Live preview · as Coastline sees it</p>
           {pickFilePreview(supplier.products, focus).map((p) => (
-            <ProductPreviewCard key={p.sku} p={p} compact highlight={(p.cost != null && p.msrp != null && p.cost > p.msrp) || p.cost == null ? 'problem' : undefined} />
+            <ProductPreviewCard key={p.sku} p={p} audience="supplier" compact highlight={(p.cost != null && p.msrp != null && p.cost > p.msrp) || p.cost == null ? 'problem' : undefined} />
           ))}
           <p className="text-xs text-slate-500">Click a SKU on any issue to see it here.</p>
         </div>
