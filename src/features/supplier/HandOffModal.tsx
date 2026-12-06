@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { Button, Field, Input, Modal, SecurityNote, Select, Textarea, useToast } from '../../components/ui';
 import { minutesLeft } from '../../store/selectors';
@@ -24,11 +24,16 @@ export function HandOffModal({ open, onClose, supplier, stepId, viewer, suggeste
   const [email, setEmail] = useState('');
   const [note, setNote] = useState('');
 
+  // Reset only when the modal opens. The supplier object is replaced on every
+  // save/poll, so depending on `people` here wiped what the user was typing.
+  const wasOpen = useRef(false);
   useEffect(() => {
-    if (!open) return;
-    const pick = people.find((p) => p.email === suggested) ?? people[0];
-    setWho(pick ? pick.email : 'new');
-    setName(''); setEmail(''); setNote('');
+    if (open && !wasOpen.current) {
+      const pick = people.find((p) => p.email === suggested) ?? people[0];
+      setWho(pick ? pick.email : 'new');
+      setName(''); setEmail(''); setNote('');
+    }
+    wasOpen.current = open;
   }, [open, people, suggested]);
 
   const meta = stepMeta(stepId, supplier.connection?.method);

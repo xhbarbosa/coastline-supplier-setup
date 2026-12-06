@@ -104,13 +104,13 @@ src/
     mapping/suggest.ts       # column → field with confidence
     rules/                   # one file per rule family, index.ts runs all
     pricelist/matchShopify.ts, readNotes.ts
-    edi/x12.ts, validate846.ts, fix846.ts
+    edi/x12.ts, validate846.ts, fix846.ts, testOrder.ts (850 + simulated replies + checks)
     nudges.ts, time.ts
   components/ui/             # §8.3
   features/
     retailer/ Board.tsx, InviteDrawer.tsx, SupplierDetail.tsx, NudgeModal.tsx
     supplier/ SetupShell.tsx, Checklist.tsx, HandOffModal.tsx, steps/*.tsx
-  test/ ridgeline.test.ts, saltmarsh.test.ts, summit.test.ts
+  test/ ridgeline.test.ts, saltmarsh.test.ts, summit.test.ts, ediTesting.test.ts
 ```
 
 ### Routes
@@ -421,6 +421,7 @@ Generated from the catalog + notes:
   - status rejected, 0 of 5 imported
   - 3 reject findings
   - the fixed file is accepted, 5 of 5, SE01 = 24
+- `ediTesting.test.ts`: ISA ID read from the 846 (ZZ:SUMMITNATL) and the 850 addressed to it; round 1 fails only the 856 (no tracking), round 2 passes; a reply from the wrong ID fails.
 
 ---
 
@@ -667,7 +668,9 @@ Continue needs: no pending column, no missing required field, no unresolved bloc
   - Spec table: SFTP only, `/in` and `/out`, documents (846 you send hourly, 850 you receive, 855/856/810 you send, 997 both ways), version 004010VICS, receiver ZZ / FLXPOINT, delimiters `~ * >`, BIA02 = MM, no CTT/DTM in an 846.
   - **Test your 846** (FileDrop + "Use Summit's sample file") → §7.4 result UI: big verdict, findings grouped Reject / Warning / Passed, "Download corrected file", restock-date capture, Flxpector link.
   - Warning: "Test files are processed as real data. A test 846 changes live stock."
-  - Next steps (from Flxpoint's going-live page): email connect@flxpoint.com, test orders, go live.
+  - Next steps (from Flxpoint's going-live page): *updated Dec 7:* 1) test orders go to your ISA ID, shown when read from the 846 ("the sender ID on every EDI file you send"), else email connect@flxpoint.com with it written like `ZZ:12345678`; 2) Coastline sends a test 850, answer it with 997, 855, 856 with tracking, and 810; 3) once every answer checks out, Coastline approves and both sides switch to production.
+  - *Dec 7:* the ISA ID (ISA05:ISA06) of the tested 846 is stored in `edi.isaId`.
+- **EDI test before going live (retailer, supplier detail page)** *(added Dec 7, `features/retailer/EdiTesting.tsx`, `lib/edi/testOrder.ts`)*: shown for EDI suppliers once submitted. 1) **Send test order**: ISA ID input pre-filled from `edi.isaId`, builds a real X12 850 (ISA15 = T, 004010VICS, up to 2 in-stock items from the 846 at their 846 price, fictional ship-to), viewable and downloadable. 2) **Simulate <contact>'s answers**: generates 997, 855, 856, 810 from the 850; round 1 leaves `REF*CN` (tracking) out of the 856. `checkReplies` checks each for real: envelope mirrors the 850 (ISA05/06, GS02), ST01/SE01; 997 AK1 = 850 GS06 and AK9 = A; 855 BAK03 = PO and every line answered; 856 PRF = PO, carrier in TD5, tracking in REF*CN, shipped qty = ordered; 810 BIG04 = PO, prices = order, TDS = lines in cents. Failures show in plain words with the fix, and **Simulate the corrected 856** runs round 2. 3) **Go live**: header **Approve & go live** is disabled until every answer passes (`edi.testing.passedAt`). Timeline gets each step. State: `edi.testing`. Showing this to the reseller is our design (in the docs the test runs between partner and Flxpoint).
   - **Send to our EDI team**.
 - **Mixed:** a table, one row per job (Products & stock / Orders / Tracking), with a channel select each (Shopify, File, API, EDI, Email) and an owner select. A summary "3 people, 3 tasks" + "Send each task to its owner".
 

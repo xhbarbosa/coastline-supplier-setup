@@ -15,6 +15,7 @@ import type { StepId, Supplier } from '../../store/types';
 import { useStore, useSupplier } from '../../store/useStore';
 import { describeExtra } from '../supplier/ExtraInfo';
 import { pickPreview } from '../supplier/steps/Review';
+import { EdiTestingCard, ediTestPassed } from './EdiTesting';
 
 const FREQ = { hourly: 'every hour', every4h: 'every 4 hours', daily: 'once a day' } as const;
 
@@ -28,9 +29,11 @@ export function SupplierDetail() {
 
   const ball = ballWith(s);
   const submitted = s.stage === 'submitted';
+  const isEdi = s.connection?.method === 'edi';
+  const blockedByEdi = isEdi && !ediTestPassed(s);
   const approve = () => {
     dispatch({ type: 'APPROVE', id: s.id });
-    toast(`${s.name} is live. Products start syncing on the next scheduled run.`);
+    toast(isEdi ? `${s.name} is live. Flxpoint now sends real orders (850) by EDI.` : `${s.name} is live. Products start syncing on the next scheduled run.`);
   };
 
   return (
@@ -62,7 +65,7 @@ export function SupplierDetail() {
           {submitted && (
             <>
               <Button variant="secondary" onClick={() => setAsking(true)}><MessageSquareWarning className="h-4 w-4" /> Request changes</Button>
-              <Button onClick={approve}><Rocket className="h-4 w-4" /> Approve &amp; go live</Button>
+              <Button onClick={approve} disabled={blockedByEdi} title={blockedByEdi ? 'Pass the EDI test below first' : undefined}><Rocket className="h-4 w-4" /> Approve &amp; go live</Button>
             </>
           )}
         </div>
@@ -70,7 +73,9 @@ export function SupplierDetail() {
 
       {submitted && (
         <Callout tone="info" className="mb-5" title={`${s.primary.name.split(' ')[0]} sent this for review${s.minutesInFlow != null ? ` after ${s.minutesInFlow} minute${s.minutesInFlow === 1 ? '' : 's'} in the setup` : ''}.`}>
-          Check what's connected and the sample products. Approve to start syncing, or send back one step with a note.
+          {isEdi
+            ? 'Check the 846 result and products, then run the EDI test below. Approve once every answer checks out, or send back one step with a note.'
+            : "Check what's connected and the sample products. Approve to start syncing, or send back one step with a note."}
         </Callout>
       )}
       {s.stage === 'changes_requested' && s.changeRequest && (
@@ -81,6 +86,7 @@ export function SupplierDetail() {
 
       <div className="grid gap-5 lg:grid-cols-[1fr_340px]">
         <div className="space-y-5">
+          {isEdi && (submitted || s.stage === 'live') && <EdiTestingCard s={s} />}
           <Connected s={s} />
           <ProductsSection s={s} />
           <ShippingSection s={s} />
@@ -130,7 +136,7 @@ function Connected({ s }: { s: Supplier }) {
         <p className="text-sm text-slate-600">
           {!m ? 'Nothing yet. The supplier hasn\'t chosen how to connect.'
             : m === 'edi' && s.edi?.lastResult && s.edi.lastResult.status !== 'rejected'
-              ? `${s.name} connects by EDI over SFTP. Next, their EDI team tests orders (850 → 855, 856, 810) with Flxpoint before going live.`
+              ? `${s.name} connects by EDI over SFTP: stock by 846, orders by 850, answers by 997, 855, 856 (tracking) and 810.`
               : `${s.name} chose to connect by ${m === 'api' ? 'API' : m === 'edi' ? 'EDI' : 'a mix of methods'}. Their team gets exact specs; jobs appear here once they test.`}
           {m === 'mixed' && c?.mixed && (
             <span className="mt-3 block space-y-1.5">

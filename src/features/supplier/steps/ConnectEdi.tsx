@@ -8,6 +8,7 @@ import {
 } from '../../../components/ui';
 import { loadSample } from '../../../lib/csv/parse';
 import { fix846 } from '../../../lib/edi/fix846';
+import { isaIdOf } from '../../../lib/edi/testOrder';
 import { validate846, type Validation } from '../../../lib/edi/validate846';
 import { fmtX12Date, type Item846 } from '../../../lib/edi/x12';
 import type { EdiFinding, Product } from '../../../store/types';
@@ -47,7 +48,7 @@ export function ConnectEdi() {
     dispatch({
       type: 'UPDATE_SUPPLIER', id: supplier.id,
       patch: (s) => ({
-        edi: { ...s.edi, lastResult: { status: r.status, importedItems: r.importedItems, totalItems: r.totalItems, findings: r.findings }, restockDates: { ...s.edi?.restockDates, ...dates } },
+        edi: { ...s.edi, isaId: isaIdOf(r.x12) ?? s.edi?.isaId, lastResult: { status: r.status, importedItems: r.importedItems, totalItems: r.totalItems, findings: r.findings }, restockDates: { ...s.edi?.restockDates, ...dates } },
         products: ok ? r.items.map((i) => toProduct(i, { ...s.edi?.restockDates, ...dates })) : s.products,
       }),
       event: { who: viewer.name, text: `Tested ${text}: Flxpoint would import ${r.importedItems} of ${r.totalItems} items` },
@@ -199,9 +200,13 @@ export function ConnectEdi() {
       <section className="space-y-3">
         <h2 className="font-semibold text-slate-900">After this setup</h2>
         <ol className="space-y-2 text-sm text-slate-700">
-          <Next n={1}>Email <a className="font-medium text-brand-700" href="mailto:connect@flxpoint.com">connect@flxpoint.com</a> with your ISA ID to start EDI testing.</Next>
-          <Next n={2}>Coastline sends a few test orders (850). You answer with 855, 856 with tracking, and 810.</Next>
-          <Next n={3}>Once the documents check out, Coastline turns you on.</Next>
+          <Next n={1}>
+            {supplier.edi?.isaId
+              ? <>Test orders go to your ISA ID <Code>{supplier.edi.isaId}</Code>, read from your 846 (the ISA ID is the sender ID on every EDI file you send). Wrong one? Tell <a className="font-medium text-brand-700" href="mailto:connect@flxpoint.com">connect@flxpoint.com</a>.</>
+              : <>Email <a className="font-medium text-brand-700" href="mailto:connect@flxpoint.com">connect@flxpoint.com</a> your ISA ID, written like <Code>ZZ:12345678</Code> (the sender ID on every EDI file you send).</>}
+          </Next>
+          <Next n={2}>Coastline sends a test order (850), marked as a test. Answer it the way you'll answer real orders: 997, 855, 856 with tracking, and 810.</Next>
+          <Next n={3}>Once every answer checks out, Coastline approves and you both switch to production.</Next>
         </ol>
         <SecurityNote why="Login details in an email can be forwarded, searched and leaked. Inside the setup they're shown once to the person who needs them.">
           Your SFTP login is shown once inside this setup, never sent by email.

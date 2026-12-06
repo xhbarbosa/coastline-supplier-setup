@@ -112,7 +112,18 @@ export interface Edi846Result {
   importedItems: number; totalItems: number; findings: EdiFinding[];
 }
 
-export type Stage = 'invited' | 'in_progress' | 'submitted' | 'changes_requested' | 'live';
+export type EdiReplyCode = '997' | '855' | '856' | '810';
+export interface EdiTestDoc { code: EdiReplyCode; text: string }
+export interface EdiDocCheck { code: EdiReplyCode; name: string; ok: boolean; checks: { ok: boolean; message: string; fix?: string }[] }
+export interface EdiTesting {
+  isaId: string; po: string; order850: string; sentAt: number;
+  /** how many times the partner answered (round 1 has a planted mistake) */
+  round: number;
+  replies?: EdiTestDoc[]; results?: EdiDocCheck[]; repliedAt?: number;
+  passedAt?: number;
+}
+
+export type Stage ='invited' | 'in_progress' | 'submitted' | 'changes_requested' | 'live';
 export type Persona = 'small_brand' | 'mid_distributor' | 'large_distributor';
 export type ContactRole = 'catalog' | 'orders' | 'shipping' | 'billing';
 
@@ -128,7 +139,13 @@ export interface Supplier {
   mapping: FieldMapping[]; issues: Issue[]; products: Product[];
   priceList?: { matched: number; total: number; inherited: number; edited?: number };
   shipping?: Shipping; policies?: Policies; business?: Business;
-  edi?: { lastResult?: Edi846Result; restockDates?: Record<string, string> };
+  edi?: {
+    lastResult?: Edi846Result; restockDates?: Record<string, string>;
+    /** the partner's interchange ID, "ZZ:SUMMITNATL", read from their 846 */
+    isaId?: string;
+    /** reseller-side EDI testing before go-live */
+    testing?: EdiTesting;
+  };
   timeline: TimelineEvent[]; lastActivityAt: number; nudges: Nudge[];
   changeRequest?: { stepId: StepId; message: string; at: number };
   minutesInFlow?: number;

@@ -16,7 +16,7 @@ There are no demo controls on screen: every page looks like the real product. To
 4. **As a supplier, on Shopify** (Saltmarsh): install the app (mocked), fix 3 missing SKUs, upload the emailed price list, answer the made-to-order and bundle questions, run a test order, then submit.
 5. **From their server (SFTP)**: there is no real server in the demo. **Fill in demo server** fills the simulated server's details; change the password or folder to see the plain-English failures and their one-click fixes.
 6. **Back on Coastline**: open the supplier and click **Approve & go live**, or **Request changes** to reopen a single step.
-7. **Summit (EDI)**: test the 846 (0 of 5 items would import), click **Fix it for me** (5 of 5), and see the restock date that the 846 can't carry.
+7. **Summit (EDI)**: test the 846 (0 of 5 items would import), click **Fix it for me** (5 of 5), and see the restock date that the 846 can't carry. Then, back on Coastline, open Summit: **Send test order** (a real 850 to Summit's ISA ID, read from its 846), **Simulate Summit's answers** (the 856 comes back without a tracking number), simulate the corrected 856, and **Approve & go live**, which stays locked until every answer checks out.
 
 ## The problem
 
@@ -38,10 +38,10 @@ Today, connecting one supplier takes 2 days to 3 weeks. The sample email thread 
 |---|---|---|
 | Shopify | Small brand (Saltmarsh) | Full: install, SKU check, price list matched to variants, catalog questions, orders and tracking with a test order, shipping and rules, review |
 | File / SFTP | Mid-size distributor (Ridgeline) | Full: their server or a Flxpoint-hosted folder or upload, test connection with plain-English failures, one spreadsheet-style Review your products screen (column matching, 18 rules on the real CSV, editable cells), orders by email (real test email), SFTP file or webhook (real POST), review |
-| EDI | Large distributor (Summit) | Specs + a real 846 validator and fixer |
+| EDI | Large distributor (Summit) | Specs + a real 846 validator and fixer; on the retailer side, a test order (real 850) whose answers (997, 855, 856, 810) are simulated and checked for real before go-live |
 | API | Distributor with developers (Bluefin) | Specs, the 4 calls to build, send to developer |
 | Mixed | Anyone | Pick a channel and an owner per job; each person gets only their part |
-| Retailer console | Coastline (Dana) | Invite with requirements (including which business documents: payment terms, W-9, returns policy) and a live preview; board with ball owner, idle days, nudges (manual and automatic); detail page with approve / request changes |
+| Retailer console | Coastline (Dana) | Invite with requirements (including which business documents: payment terms, W-9, returns policy) and a live preview; board with ball owner, idle days, nudges (manual and automatic); detail page with approve / request changes, and for EDI suppliers a test order that must pass before going live |
 
 ## How each problem from the email thread is removed
 
@@ -92,6 +92,8 @@ Checked against Flxpoint's help center, EDI Help Center and API docs:
   - X12 over SFTP only, version 004010VICS (004010 accepted with a warning), receiver ZZ / FLXPOINT.
   - 846 rules: BIA02 = MM, REF*IA required, only BIA/REF/LIN/PID/CTP/QTY allowed (FLX-846-008), no CTT (FLX-846-005).
   - Test files are processed as live data.
+  - Going live: Flxpoint sends test 850s (ISA15 = T); the partner answers each with 997, 855, 856 and 810, with ISA05/06 and GS02 mirroring the 850 exactly; then both sides switch to production. The partner's interchange ID is written like `ZZ:12345678`.
+  - Flxpoint doesn't repair a rejected file: the partner resends a corrected one. Flxpector, Flxpoint's free validator, can produce it ("Fix all errors with AI"); our **Fix it for me** plays that role.
 - **API:** `X-API-TOKEN` (Source token), 2 requests per second, `GET /fulfillment-requests` → `PATCH …/acknowledge` → `POST /shipments`.
 
 **Assumptions, tagged in the UI:**
@@ -99,6 +101,7 @@ Checked against Flxpoint's help center, EDI Help Center and API docs:
 - The UPC, MPN, image and variant-option field names, which are not in Flxpoint's CSV field tables.
 - The exact FTP order and tracking file templates, which Flxpoint provides per account. They are shown as examples.
 - That delimiters are read from the ISA envelope.
+- That the reseller follows the EDI test from its own console. In Flxpoint's docs the test runs between the partner and Flxpoint's EDI team; showing it to the reseller, and locking go-live until it passes, is our design.
 
 **Also assumed (stated in the UI copy, not tagged):** that Coastline's orders can't carry a shopper's personalization text (the Custom Label Candle case), so those items are left out by default; the supplier can still choose "List anyway".
 
@@ -118,6 +121,7 @@ Checked against Flxpoint's help center, EDI Help Center and API docs:
 
 - **Real integrations and auth.** Mocked per the brief, with realistic failures (wrong password, folder not found, no matching file) so the error UX is real.
 - **Full API and Mixed flows.** Specs, the calls to build and hand-offs only. The two full flows (Shopify, file) cover the most common suppliers and the most pain. EDI got a real 846 validator because that is that persona's actual pain.
+- **Real EDI answers.** The partner's 997, 855, 856 and 810 are generated (the first round leaves the tracking number out of the 856, to show a failure); the checks on them run for real against the 850. Uploading real reply files (for example made in Flxpector) is not built.
 - **Exact FTP order/tracking templates.** Flxpoint provides them per account, so they are previews, not claimed specs.
 - **Pricing rules, sales channels, order routing.** These are configured after the source is live, per the brief.
 - **Real emails beyond the invite.** The invite is sent for real (Resend). Nudges and hand-offs are still previews marked "simulated".
