@@ -17,7 +17,9 @@ export interface SetupCtx {
   minutesInFlow: number;
   /** set when a teammate opened the link a supplier sent them: they see only these steps */
   teammate?: { shareId: string; steps: StepId[]; from: string };
-  /** a teammate looking over a step they already sent back: shown read-only until they choose to edit */
+  /** the invited person after sending to Coastline: steps show what was sent */
+  sent?: boolean;
+  /** a sent step, read-only until they choose "Edit sent information" */
   locked?: boolean;
   unlock?: () => void;
 }

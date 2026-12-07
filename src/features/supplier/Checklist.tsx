@@ -14,15 +14,22 @@ export function Checklist({ supplier, activeId, viewer, onSelect, only }: {
   if (only) return <TeammateList supplier={supplier} only={only} activeId={activeId} onSelect={onSelect} />;
   const steps = visibleSteps(supplier);
   const firstOpen = steps.findIndex((s) => s.status !== 'done');
-  const reachable = (i: number) => firstOpen === -1 || i <= firstOpen || steps[i]!.status !== 'todo';
+  const reachable = (i: number) => firstOpen === -1 || i <= firstOpen || steps[i]!.status !== 'todo' || supplier.stage === 'submitted' || supplier.stage === 'live';
   const mins = minutesLeft(supplier);
+  const sent = supplier.stage === 'submitted' || supplier.stage === 'live';
 
   return (
     <nav className="space-y-3.5" aria-label="Setup steps">
-      <div className="flex items-center gap-1.5 text-sm text-slate-500">
-        <Clock className="h-4 w-4" />
-        {mins > 0 ? <>About {mins} min left</> : <>All steps done</>}
-      </div>
+      {sent ? (
+        <div className="flex items-center gap-1.5 text-sm font-medium text-emerald-700">
+          <CheckCircle2 className="h-4 w-4" /> {supplier.stage === 'live' ? 'Live on Coastline' : 'Sent to Coastline'}
+        </div>
+      ) : (
+        <div className="flex items-center gap-1.5 text-sm text-slate-500">
+          <Clock className="h-4 w-4" />
+          {mins > 0 ? <>About {mins} min left</> : <>All steps done</>}
+        </div>
+      )}
       {GROUPS.map((g, gi) => {
         const inGroup = steps.filter((s) => s.group === g.id);
         const allDone = inGroup.length > 0 && inGroup.every((s) => s.status === 'done');

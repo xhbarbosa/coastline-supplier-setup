@@ -14,11 +14,11 @@ export function StepFrame({
   /** spreadsheet-style steps use the full width */
   wide?: boolean;
 }) {
-  const { complete, goBack, openHandOff, step, teammate, locked, unlock } = useSetup();
-  // a teammate's last step hands everything back; a step they reopen to edit is sent again
+  const { complete, goBack, openHandOff, step, teammate, sent, locked, unlock } = useSetup();
+  // a teammate's last step hands everything back; an edit after sending goes to Coastline
   const lastForTeammate = teammate && teammate.steps.at(-1) === step.id;
-  const label = teammate && continueLabel === 'Continue'
-    ? (step.status === 'done' ? `Send changes to ${teammate.from}` : lastForTeammate ? `Finish and send to ${teammate.from}` : 'Continue')
+  const label = sent ? 'Send changes to Coastline'
+    : teammate && continueLabel === 'Continue' && lastForTeammate ? `Finish and send to ${teammate.from}`
     : continueLabel;
   const firstForTeammate = teammate && teammate.steps[0] === step.id;
   return (
@@ -37,7 +37,7 @@ export function StepFrame({
             {!hideBack && step.id !== 'welcome' && !firstForTeammate && (
               <Button variant="ghost" onClick={goBack}><ArrowLeft className="h-4 w-4" /> Back</Button>
             )}
-            {!hideHandOff && !teammate && (
+            {!hideHandOff && !teammate && !sent && (
               <button type="button" onClick={openHandOff} className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 hover:text-brand-700">
                 <Send className="h-3.5 w-3.5" /> Send this step to a teammate
               </button>

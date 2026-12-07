@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import clsx from 'clsx';
-import { Check, CheckCircle2, PartyPopper, Pencil, Send } from 'lucide-react';
+import { Check, CheckCircle2, Eye, Pencil, Send } from 'lucide-react';
 import { Button, Card, ProductPreviewCard, ProductThumb } from '../../../components/ui';
 import { FIELD } from '../../../data/flxFields';
 import { fmtMoney } from '../../../lib/csv/normalize';
@@ -36,20 +36,6 @@ export function Review() {
   const conn = supplier.connection;
   const submitted = supplier.stage === 'submitted' || supplier.stage === 'live';
 
-  if (submitted) {
-    return (
-      <div className="mx-auto max-w-[44.2857rem] py-10 text-center">
-        <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-emerald-700"><PartyPopper className="h-7 w-7" /></span>
-        <h1 className="mt-5 text-[2.1429rem] font-semibold text-slate-900">{supplier.stage === 'live' ? "You're live!" : 'Sent!'}</h1>
-        <p className="mt-3 text-[1.0714rem] text-slate-600">
-          {supplier.stage === 'live'
-            ? 'Coastline approved your setup. Products start syncing on the next scheduled run.'
-            : "Dana will review it, usually within a day. We'll email you when you're live. Nothing else needed from you."}
-        </p>
-      </div>
-    );
-  }
-
   const stats = productStats(supplier.products);
   const loc = LOCATIONS.find((l) => l.id === conn?.shopify?.locationId)?.name;
   const rules = [
@@ -58,6 +44,8 @@ export function Review() {
     supplier.policies?.otherRule,
   ].filter(Boolean).join(' · ') || 'No rules';
   const placeholder = isPlaceholderMethod(m);
+  const submittedAt = [...supplier.timeline].reverse().find((e) => e.text.startsWith('Sent the setup to Coastline'))?.at;
+  const sentAt = submittedAt ? new Date(submittedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : undefined;
 
   const send = () => {
     dispatch({ type: 'SUBMIT', id: supplier.id, who: viewer.name, minutes: minutesInFlow });
@@ -65,17 +53,28 @@ export function Review() {
 
   return (
     <StepFrame
-      title="Review & submit"
-      subtitle={placeholder ? "Send to Coastline: we'll finish this with your team." : 'Check everything once. Coastline reviews it and turns you on.'}
+      title={submitted ? (supplier.stage === 'live' ? "You're live with Coastline Living" : 'Sent to Coastline Living') : 'Review & submit'}
+      subtitle={submitted
+        ? (supplier.stage === 'live' ? 'Coastline approved your setup. Products sync on the next scheduled run.' : "Dana will review it, usually within a day. We'll email you when you're live.")
+        : placeholder ? "Send to Coastline: we'll finish this with your team." : 'Check everything once. Coastline reviews it and turns you on.'}
       onContinue={send}
       continueLabel={<><Send className="h-4 w-4" /> Send to Coastline Living</>}
       continueDisabled={!ok}
       continueHint={!ok ? 'Tick "I confirm" to send' : undefined}
       hideHandOff
+      hideFooter={submitted}
     >
+      {submitted && (
+        <div className="flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-5 py-4">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-700"><CheckCircle2 className="h-5 w-5" /></span>
+          <p className="text-sm text-emerald-900">
+            <b>This is what you sent{sentAt ? ` on ${sentAt}` : ''}.</b> Need to change something? Open a section with <b>View</b>, then <b>Edit sent information</b>. Coastline gets the change when you send it.
+          </p>
+        </div>
+      )}
 
       <div className="space-y-3">
-        <Summary title="Connect" step="connect" onEdit={goTo}>
+        <Summary title="Connect" step="connect" onEdit={goTo} sent={submitted}>
           <Line label="Connected by">{m ? METHOD_LABEL[m] : '–'}</Line>
           {m === 'mixed' && conn?.mixed && (
             <Line label="Parts">
@@ -93,7 +92,7 @@ export function Review() {
         </Summary>
 
         {!placeholder && (
-          <Summary title="Products & prices" step={m === 'shopify' ? 'price' : isFileMethod(m) ? 'mapping' : 'connect'} onEdit={goTo}>
+          <Summary title="Products & prices" step={m === 'shopify' ? 'price' : isFileMethod(m) ? 'mapping' : 'connect'} onEdit={goTo} sent={submitted}>
             <Line label="Products">{supplier.seedSummary ? `${supplier.seedSummary.products} products` : <>
               {stats.listed} of {stats.total} will be on Coastline
               {(stats.madeToOrder || stats.bundles) ? ` (incl. ${[stats.madeToOrder && `${stats.madeToOrder} made to order`, stats.bundles && `${stats.bundles} gift sets`].filter(Boolean).join(', ')})` : ''}
@@ -119,14 +118,14 @@ export function Review() {
         )}
 
         {!placeholder && (
-          <Summary title="Orders & tracking" step="orders" onEdit={goTo}>
+          <Summary title="Orders & tracking" step="orders" onEdit={goTo} sent={submitted}>
             <Line label="Orders">{conn?.orders ? CHANNEL_LABEL[conn.orders] : '–'}{conn?.ordersEmail ? ` (${conn.ordersEmail})` : conn?.ordersWebhook ? ` (${conn.ordersWebhook})` : ''}</Line>
             <Line label="Test order">{conn?.testOrder?.status === 'passed' ? <span className="inline-flex items-center gap-1 text-emerald-700"><CheckCircle2 className="h-4 w-4" /> Passed</span> : 'Not run'}</Line>
           </Summary>
         )}
 
         {!placeholder && (
-          <Summary title="Shipping & rules" step="shipping" onEdit={goTo}>
+          <Summary title="Shipping & rules" step="shipping" onEdit={goTo} sent={submitted}>
             <Line label="Shipping">{supplier.shipping ? `${supplier.shipping.carriers.join(', ')} · ships ${supplier.shipping.shipDays.join(', ')} · ${supplier.shipping.handlingDays}-day handling` : '–'}</Line>
             {supplier.shipping?.separateSkus.length ? <Line label="Own box">{supplier.shipping.separateSkus.join(', ')}</Line> : null}
             <Line label="Selling rules">{rules}</Line>
@@ -143,16 +142,16 @@ export function Review() {
         </section>
       )}
 
-      <label className={clsx('flex cursor-pointer items-center gap-4 rounded-xl border-2 p-5 transition-colors', ok ? 'border-brand-600 bg-brand-50' : 'border-slate-300 bg-white hover:border-brand-400')}>
+      {!submitted && <label className={clsx('flex cursor-pointer items-center gap-4 rounded-xl border-2 p-5 transition-colors', ok ? 'border-brand-600 bg-brand-50' : 'border-slate-300 bg-white hover:border-brand-400')}>
         <input type="checkbox" className="sr-only" checked={ok} onChange={(e) => setOk(e.target.checked)} />
         <span className={clsx('flex h-7 w-7 shrink-0 items-center justify-center rounded-md border-2 transition-colors', ok ? 'border-brand-600 bg-brand-600 text-white' : 'border-slate-400 bg-white')}>
           {ok && <Check className="h-5 w-5" strokeWidth={3} />}
         </span>
         <span>
           <span className="block text-lg font-semibold text-slate-900">I confirm these details are correct</span>
-          <span className="block text-sm text-slate-600">Coastline uses them to list your products and send you orders. You can still change things after Dana reviews.</span>
+          <span className="block text-sm text-slate-600">Coastline uses them to list your products and send you orders. You can still change things after you send.</span>
         </span>
-      </label>
+      </label>}
     </StepFrame>
   );
 }
@@ -207,12 +206,12 @@ function ProductTable({ products }: { products: Product[] }) {
   );
 }
 
-function Summary({ title, step, onEdit, children }: { title: string; step: StepId; onEdit: (s: StepId) => void; children: ReactNode }) {
+function Summary({ title, step, onEdit, sent, children }: { title: string; step: StepId; onEdit: (s: StepId) => void; sent?: boolean; children: ReactNode }) {
   return (
     <Card className="p-4">
       <div className="mb-2 flex items-center justify-between">
         <h3 className="text-lg font-semibold text-slate-900">{title}</h3>
-        <button type="button" onClick={() => onEdit(step)} className="inline-flex items-center gap-1 text-sm font-medium text-brand-700 hover:text-brand-800"><Pencil className="h-3.5 w-3.5" /> Edit</button>
+        <button type="button" onClick={() => onEdit(step)} className="inline-flex items-center gap-1 text-sm font-medium text-brand-700 hover:text-brand-800">{sent ? <><Eye className="h-3.5 w-3.5" /> View</> : <><Pencil className="h-3.5 w-3.5" /> Edit</>}</button>
       </div>
       <dl className="space-y-1.5 text-[0.95rem]">{children}</dl>
     </Card>

@@ -692,11 +692,18 @@ A small "Demo: try a wrong password" link fills in a bad password.
 ### 8.7 Hand-off
 - `HandOffModal` ("Send to a teammate"): who (from the team or new name/email), **which steps** (checkboxes, every visible step but Welcome and Review & submit; the current one pre-ticked), an optional note, and a preview of the email listing the steps and the minutes.
 - On send: the chosen steps get `owner` = teammate and one shared `handOff.shareId`; a step already done goes back to in progress (it counts again when the teammate sends it back). Then `POST /api/hand-off { token, shareId }` emails the teammate through Resend. The function reads the recipient, steps, sender and note from the saved row, so the request can't pick who gets emailed or what it says. Without Resend configured (local), the modal shows the link to pass on by hand.
-- The teammate's link `/invite/<token>/t/<shareId>` shows only those steps: their own checklist ("Sent to you"), no Back on the first one, no "Send to a teammate", and the last step's button reads "Finish and send to <name>". When all are sent back they see a thank-you screen with **Look over what I sent**.
-- Looking over a sent step: everything as they sent it, read-only (nothing unticked or emptied), a line "Sent to <name>. This is what you sent.", and in place of Continue an **Edit sent information** button. Editing unlocks the step and the button becomes "Send changes to <name>".
+- The teammate's link `/invite/<token>/t/<shareId>` shows only those steps: their own checklist ("Sent to you"), no Back on the first one, no "Send to a teammate", and the last step's button reads "Finish and send to <name>". When all are sent back the link only shows a thank-you screen. The teammate does their part and is done: no look-over, no editing after (the invited person controls the setup).
+- "Send to a teammate" is hidden once the setup is sent to Coastline.
 - The link says "isn't active anymore" if the steps were taken back, and "expired" after 7 days. It is a scoped screen, not a scoped credential (it still carries the invite token); a per-hand-off token is in README "What I left out".
 - The supplier's view of a sent step shows a banner: "You sent this to Marcus · [Take it back]", or "Marcus did this step" once it is back.
+- Dec 7: Gabriel first got a look-over/"Edit sent information" on the teammate's side; he clarified it belongs to the invited person (§8.8), and the teammate just does their steps.
 - Dec 7: the hand-off email was a preview only ("simulated"). Gabriel tested it and nothing arrived, so it became real, with a choice of steps.
+
+### 8.8 After sending to Coastline
+- The person the reseller invited controls the setup. After **Send to Coastline Living**, Review & submit becomes **Sent to Coastline Living**: a green "This is what you sent on <date>" line and the same summary, each section with **View** instead of Edit. No confirm box, no footer.
+- Each step then opens read-only, everything as sent (nothing unticked or emptied), under a green bar "Sent to Coastline Living. This is what you sent." In place of Continue: **Edit sent information**.
+- Editing unlocks the step, the bar turns amber ("Editing, not sent yet. Coastline still has your earlier version…") and the button becomes **Send changes to Coastline**. Sending returns to the Sent screen and adds "Changed <step> after sending it to Coastline" to the timeline Dana sees. The stage stays submitted (or live).
+- The checklist header reads "Sent to Coastline" (or "Live on Coastline") instead of minutes left.
 
 ---
 

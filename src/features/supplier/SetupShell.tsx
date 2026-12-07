@@ -1,4 +1,4 @@
-import { CheckCircle2, Cloud, PartyPopper, Send, UserCheck } from 'lucide-react';
+import { CheckCircle2, Cloud, PartyPopper, Pencil, Send, UserCheck } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { Avatar, Button, Callout } from '../../components/ui';
@@ -25,7 +25,7 @@ export function SetupShell() {
   const { state, dispatch } = useStore();
   const nav = useNavigate();
   const [handOffOpen, setHandOffOpen] = useState(false);
-  // a teammate reopening a step they already sent back sees it read-only until they choose to edit it
+  // after sending to Coastline, the invited person sees each step read-only until they choose to edit it
   const [editing, setEditing] = useState<StepId>();
   // supplier mode holds exactly one supplier: the one this invite link belongs to
   const supplier = state.suppliers[0];
@@ -78,11 +78,10 @@ export function SetupShell() {
     if (handOff.expiresAt < state.now) {
       return <LinkMessage title="This link has expired">Links sent to a teammate work for 7 days. Ask {(handOff.by ?? supplier.primary.name).split(' ')[0]} to send it again.</LinkMessage>;
     }
-    if (stepId && !step) return <Navigate to={base} replace />;
-    if (!stepId) {
-      const open = shared.find((s) => s.status !== 'done');
-      if (open) return <Navigate to={`${base}/${open.id}`} replace />;
-    }
+    // the teammate does their steps and is done: once all are back, the link only says thanks
+    const open = shared.find((s) => s.status !== 'done');
+    if (!open && stepId) return <Navigate to={base} replace />;
+    if (open && (!stepId || !step)) return <Navigate to={`${base}/${open.id}`} replace />;
   } else if (!step) {
     return <Navigate to={`/invite/${token}`} replace />;
   }
@@ -133,16 +132,15 @@ export function SetupShell() {
         <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 text-emerald-600"><PartyPopper className="h-6 w-6" /></span>
         <h1 className="mt-4 text-[1.5714rem] font-semibold text-slate-900">Thanks, {viewer.name.split(' ')[0]}. That's everything {delegator} needed from you.</h1>
         <p className="mt-2 text-slate-600">We let {delegator} know that <b>{titles.join(', ')}</b> {titles.length > 1 ? 'are' : 'is'} done. They'll take the rest of the setup from here. You can close this page.</p>
-        <div className="mt-6 flex justify-center">
-          <Button variant="secondary" onClick={() => goTo(shared![0]!.id)}>Look over what I sent</Button>
-        </div>
       </div>,
     );
   }
 
   const idx = steps.indexOf(step);
   const meta = stepMeta(step.id, supplier.connection?.method);
-  const locked = !!teammate && step.status === 'done' && editing !== step.id;
+  // the invited person, after sending to Coastline: every step is "what you sent" until they edit it
+  const sent = submitted && !teammate;
+  const locked = sent && step.id !== 'review' && editing !== step.id;
 
   const ctx: SetupCtx = {
     supplier, step, viewer, now: state.now, dispatch, minutesInFlow,
@@ -162,12 +160,18 @@ export function SetupShell() {
         nav(base);
         return;
       }
+      if (sent) {
+        dispatch({ type: 'UPDATE_SUPPLIER', id: supplier.id, patch: {}, event: { who: viewer.name, text: `Changed "${meta.title}" after sending it to Coastline` } });
+        goTo('review');
+        return;
+      }
       // the method step can change the visible list, so recompute from the method chosen
       const next = steps[idx + 1];
       if (next) goTo(next.id);
     },
     openHandOff: () => setHandOffOpen(true),
     teammate,
+    sent,
     locked,
     unlock: () => setEditing(step.id),
   };
@@ -179,17 +183,24 @@ export function SetupShell() {
   return (
     <SetupContext.Provider value={ctx}>
       {layout(<>
-        {submitted && step.id !== 'review' && !teammate && (
-          <Callout tone="success" className="mb-6" title={supplier.stage === 'live' ? `You're live with Coastline Living` : 'Sent to Coastline Living'}>
-            {supplier.stage === 'live' ? 'Products sync on the next scheduled run.' : 'Dana will review it, usually within a day. Nothing else needed from you.'}
-          </Callout>
+        {locked && (
+          <div className="mb-6 flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+            <CheckCircle2 className="h-4 w-4 shrink-0" />
+            <span><b>Sent to Coastline Living.</b> This is what you sent. To change it, use <b>Edit sent information</b> below.</span>
+          </div>
+        )}
+        {sent && !locked && step.id !== 'review' && (
+          <div className="mb-6 flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+            <Pencil className="h-4 w-4 shrink-0" />
+            <span><b>Editing, not sent yet.</b> Coastline still has your earlier version until you click <b>Send changes to Coastline</b>.</span>
+          </div>
         )}
         {changeReq && (
           <Callout tone="warn" className="mb-6" title="Coastline asked for a change here">
             "{changeReq.message}" <span className="text-slate-500">· Dana Ruiz</span>
           </Callout>
         )}
-        {sentToSomeone && (
+        {sentToSomeone && !sent && (
           <div className="mb-6 flex items-center gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm">
             <Avatar name={step.owner.name} size={26} />
             <span className="flex-1 text-slate-700">
@@ -204,7 +215,7 @@ export function SetupShell() {
             )}
           </div>
         )}
-        {teammate && !locked && step.status !== 'done' && (
+        {teammate && (
           <div className="mb-6 flex items-start gap-3 rounded-lg border border-brand-100 bg-brand-50 px-4 py-3 text-sm">
             <Send className="mt-0.5 h-4 w-4 shrink-0 text-brand-700" />
             <div className="text-slate-700">
@@ -212,12 +223,6 @@ export function SetupShell() {
               {handOff?.note && <p className="mt-1 italic text-slate-600">"{handOff.note}"</p>}
             </div>
           </div>
-        )}
-        {locked && (
-          <p className="mb-4 inline-flex items-center gap-1.5 text-sm text-emerald-700"><CheckCircle2 className="h-4 w-4" /> Sent to {delegator}. This is what you sent.</p>
-        )}
-        {teammate && editing === step.id && step.status === 'done' && (
-          <p className="mb-4 inline-flex items-center gap-1.5 text-sm text-slate-600"><CheckCircle2 className="h-4 w-4 text-emerald-600" /> Editing what you sent. {delegator} gets the change when you send it.</p>
         )}
         {!teammate && step.status === 'done' && !submitted && step.id !== 'welcome' && !sentToSomeone && (
           <p className="mb-4 inline-flex items-center gap-1.5 text-sm text-emerald-700"><CheckCircle2 className="h-4 w-4" /> Done. You can review or change it.</p>
