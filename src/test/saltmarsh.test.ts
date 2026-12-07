@@ -98,3 +98,19 @@ describe('Saltmarsh Shopify catalog', () => {
     expect(products.filter((p) => p.allowBackorders)).toHaveLength(14);
   });
 });
+
+describe('Saltmarsh after a change request on "Check your products"', () => {
+  it('fixing the SKUs updates the product list without reopening the later steps', async () => {
+    const { reducer } = await import('../store/reducer');
+    const base = saltmarshWithPriceList();
+    const s = { ...base, id: 'sm', products: deriveShopifyProducts(base) };
+    const before = s.products.filter((p) => p.excluded?.reason === 'No SKU in Shopify yet').length;
+    expect(before).toBe(3);
+    const state = { ...makeSeed(), suppliers: [s] };
+    const next = reducer(state, { type: 'UPDATE_SUPPLIER', id: 'sm', patch: (x) => ({ shopifyFlow: { ...x.shopifyFlow, skusFixed: true } }) });
+    const after = next.suppliers[0]!.products;
+    expect(after.filter((p) => p.excluded?.reason === 'No SKU in Shopify yet')).toHaveLength(0);
+    // prices and answers are keyed by variant, not SKU, so they carry over
+    expect(after.filter((p) => p.cost != null).length).toBeGreaterThanOrEqual(s.products.filter((p) => p.cost != null).length);
+  });
+});

@@ -21,7 +21,7 @@ function milestone(text: string): Milestone | undefined {
   if (/^Opened the setup/.test(text)) return { icon: PlayCircle, tone: 'sky' };
   if (/^Sent the setup to Coastline/.test(text)) return { icon: Send, tone: 'violet' };
   if (/^Approved/.test(text)) return { icon: Rocket, tone: 'emerald' };
-  if (/^Requested changes/.test(text)) return { icon: MessageSquareWarning, tone: 'amber' };
+  if (/^Requested changes|^Asked for a fix in their Shopify/.test(text)) return { icon: MessageSquareWarning, tone: 'amber' };
   if (/^Changed .* after sending/.test(text)) return { icon: PencilLine, tone: 'amber' };
   if (/^Declined/.test(text)) return { icon: Ban, tone: 'red' };
   if (/^Reopened/.test(text)) return { icon: RotateCcw, tone: 'slate' };

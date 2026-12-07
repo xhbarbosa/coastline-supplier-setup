@@ -198,7 +198,11 @@ export function ConnectFile() {
         <StepNumber n={2} title="Get a sample file" done={!!src} />
         {src ? (
           <Callout tone="success" title={`Sample loaded: ${src.name}`}
-            action={<Button size="sm" variant="ghost" onClick={() => dispatch({ type: 'UPDATE_SUPPLIER', id: supplier.id, patch: { fileSource: undefined, mapping: [], issues: [], products: [] }, activity: false })}>Use a different file</Button>}>
+            action={<Button size="sm" variant="ghost" onClick={() => dispatch({ type: 'UPDATE_SUPPLIER', id: supplier.id, patch: (s) => ({
+              fileSource: undefined, mapping: [], issues: [], products: [],
+              // a new file has to be checked again, even when Coastline only reopened this step
+              steps: s.steps.map((x) => (x.id === 'mapping' && x.status === 'done' ? { ...x, status: 'todo' as const } : x)),
+            }), activity: false })}>Use a different file</Button>}>
             {supplier.mapping.length} columns · {src.text.trim().split('\n').length - 1} rows. Next you'll check how we read the columns.
           </Callout>
         ) : (

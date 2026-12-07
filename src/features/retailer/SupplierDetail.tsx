@@ -81,7 +81,7 @@ export function SupplierDetail() {
         </div>
         <div className="flex items-center gap-2">
           {!declined && s.stage !== 'live' && (
-            <Button variant="ghost" className="text-slate-500 hover:text-red-700" onClick={() => setDeclining(true)}><Ban className="h-4 w-4" /> Decline</Button>
+            <Button variant="secondary" className="!border-red-200 !text-red-700 hover:!border-red-300 hover:!bg-red-50" onClick={() => setDeclining(true)}><Ban className="h-4 w-4" /> Decline</Button>
           )}
           {s.stage === 'live' && (
             // a live supplier is a running Flxpoint source: stopping it happens in Flxpoint, not in this setup app
@@ -96,7 +96,7 @@ export function SupplierDetail() {
           </a>
           {submitted && (
             <>
-              <Button variant="secondary" onClick={() => setAsking(true)}><MessageSquareWarning className="h-4 w-4" /> Request changes</Button>
+              <Button variant="secondary" className="!border-amber-300 !bg-amber-50 !text-amber-800 hover:!border-amber-400 hover:!bg-amber-100" onClick={() => setAsking(true)}><MessageSquareWarning className="h-4 w-4" /> Request changes</Button>
               <Button onClick={approve} loading={approving} disabled={blockedByEdi} title={blockedByEdi ? 'Pass the EDI test below first' : undefined}><Rocket className="h-4 w-4" /> Approve &amp; go live</Button>
             </>
           )}
@@ -112,14 +112,19 @@ export function SupplierDetail() {
           </Button>
         </Callout>
       )}
-      {answered && (
+      {submitted && s.shopifyFix && (
+        <Callout tone="warn" className="mb-5" title={`You asked ${s.primary.name.split(' ')[0]} for a fix in their Shopify store.`}>
+          "{s.shopifyFix.message}" · {fmtDateTime(s.shopifyFix.at)}. Nothing reopened: once they change it in Shopify, it syncs here. Check the products below, then approve.
+        </Callout>
+      )}
+      {answered && !s.shopifyFix && (
         <Callout tone="success" className="mb-5" title={`${(answered.who ?? s.primary.name).split(' ')[0]} made the changes you asked for and sent the setup back.`}>
           <span className="block">Sent back {fmtDateTime(answered.answeredAt)}. {answered.titles.length === 1 ? 'Reopened step' : 'Reopened steps'}: <b>{answered.titles.join(', ')}</b>.</span>
           {answered.message && <span className="mt-1 block text-slate-600">Your note was: "{answered.message}"</span>}
           <span className="mt-1 block">Check those parts below, then approve, or ask for changes again.</span>
         </Callout>
       )}
-      {submitted && !answered && (
+      {submitted && !answered && !s.shopifyFix && (
         <Callout tone="info" className="mb-5" title={`${s.primary.name.split(' ')[0]} sent this for review${s.minutesInFlow != null ? ` after ${s.minutesInFlow} minute${s.minutesInFlow === 1 ? '' : 's'} in the setup` : ''}.`}>
           {isEdi
             ? 'Check the 846 result and products, then run the EDI test below. Approve once every answer checks out, or send back one or more steps with a note.'
@@ -317,8 +322,12 @@ function RequestChanges({ s, onClose }: { s: Supplier; onClose: () => void }) {
   const { dispatch, flush } = useStore();
   const [sending, setSending] = useState(false);
   const toast = useToast();
-  const steps = visibleSteps(s).filter((x) => !['welcome', 'method', 'review'].includes(x.id));
+  // a Shopify supplier's products come straight from their store, which is already connected: a product fix is
+  // made in Shopify and syncs, so it reopens nothing ("Check your products" only reads the store, so it isn't a step here)
+  const shopify = s.connection?.method === 'shopify';
+  const steps = visibleSteps(s).filter((x) => !['welcome', 'method', 'review'].includes(x.id) && !(shopify && x.id === 'skuCheck'));
   const [picked, setPicked] = useState<StepId[]>([]);
+  const [inStore, setInStore] = useState(false);
   const [msg, setMsg] = useState('');
   const title = (id: StepId) => stepMeta(id, s.connection?.method).title;
   // keep the setup's order, whatever order they were ticked in
@@ -326,11 +335,13 @@ function RequestChanges({ s, onClose }: { s: Supplier; onClose: () => void }) {
   const owners = [...new Map(chosen.map((id) => s.steps.find((x) => x.id === id)?.owner ?? s.primary).map((p) => [p.email, p])).values()];
   const names = owners.map((p) => p.name.split(' ')[0]!);
   const toWho = names.length ? names.join(' and ') : s.primary.name.split(' ')[0]!;
+  const storeOnly = inStore && !chosen.length;
+  const ready = (chosen.length > 0 || inStore) && !!msg.trim();
   const toggle = (id: StepId, on: boolean) => setPicked((xs) => (on ? [...xs, id] : xs.filter((x) => x !== id)));
   const send = async () => {
-    if (sending || !chosen.length || !msg.trim()) return;
+    if (sending || !ready) return;
     setSending(true);
-    dispatch({ type: 'REQUEST_CHANGES', id: s.id, stepIds: chosen, message: msg.trim() });
+    dispatch({ type: 'REQUEST_CHANGES', id: s.id, stepIds: chosen, message: msg.trim(), inShopify: inStore });
     try {
       await flush(); // the server reads the request from the database
     } catch {
@@ -338,8 +349,13 @@ function RequestChanges({ s, onClose }: { s: Supplier; onClose: () => void }) {
       toast("We couldn't save the request. Check your connection and try again.", 'info');
       return;
     }
-    const r = await emailNotify(s.inviteToken, 'changes');
+    const r = await emailNotify(s.inviteToken, storeOnly ? 'shopify_fix' : 'changes');
     setSending(false);
+    if (storeOnly) {
+      toast(`${notifyToast(r, toWho, 'Fix request')} Nothing reopened: it syncs from their store.`, r.sent ? undefined : 'info');
+      onClose();
+      return;
+    }
     const reopens = chosen.length === 1 ? `Only "${title(chosen[0]!)}" reopens.` : `Only those ${chosen.length} steps reopen.`;
     toast(`${notifyToast({ ...r, to: owners.length === 1 ? r.to : undefined }, toWho, 'Change request')} ${reopens}`, r.sent ? undefined : 'info');
     onClose();
@@ -347,11 +363,20 @@ function RequestChanges({ s, onClose }: { s: Supplier; onClose: () => void }) {
   return (
     <Modal
       open onClose={onClose} title="Request changes" width={540}
-      footer={<><Button variant="ghost" onClick={onClose}>Cancel</Button><Button onClick={send} loading={sending} disabled={!chosen.length || !msg.trim()}>Send to {toWho}</Button></>}
+      footer={<><Button variant="ghost" onClick={onClose}>Cancel</Button><Button onClick={send} loading={sending} disabled={!ready}>Send to {toWho}</Button></>}
     >
       <div className="space-y-4">
         <div>
-          <p className="text-sm font-medium text-slate-700">Which steps?</p>
+          {shopify && (
+            <label className={clsx('mb-4 flex cursor-pointer gap-3 rounded-lg border p-3', inStore ? 'border-brand-600 bg-brand-50' : 'border-slate-200')}>
+              <input type="checkbox" className="mt-0.5 h-4 w-4 accent-brand-600" checked={inStore} onChange={(e) => setInStore(e.target.checked)} />
+              <span>
+                <span className="block text-sm font-medium text-slate-800">Their products in Shopify</span>
+                <span className="block text-xs text-slate-500">Titles, SKUs, stock, photos. Nothing reopens: they change it in their store and it syncs to Coastline. They just get an email with your note.</span>
+              </span>
+            </label>
+          )}
+          <p className="text-sm font-medium text-slate-700">{shopify ? 'Steps in the setup' : 'Which steps?'}</p>
           <p className="mb-2 text-xs text-slate-500">Only the steps you tick reopen. Everything else stays done.</p>
           <div className="space-y-1.5 rounded-lg border border-slate-200 p-3">
             {steps.map((x) => (
@@ -363,9 +388,11 @@ function RequestChanges({ s, onClose }: { s: Supplier; onClose: () => void }) {
           <Textarea rows={4} value={msg} onChange={(e) => setMsg(e.target.value)} placeholder="e.g. We need orders shipped within 2 business days. Can you check your handling time?" />
         </Field>
         <p className="text-xs text-slate-500">
-          {chosen.length
+          {storeOnly
+            ? <>{s.primary.name} gets one email with your note and no link: nothing to reopen. The setup stays with you; approve once it has synced.</>
+            : chosen.length
             ? <>{owners.map((p) => p.name).join(' and ')} {owners.length > 1 ? 'get' : 'gets'} one email with your note on top and a button that opens {chosen.length === 1 ? 'this step' : 'the first of these steps'}.</>
-            : 'Tick at least one step.'}
+            : shopify ? 'Tick their Shopify products, a step, or both.' : 'Tick at least one step.'}
         </p>
       </div>
     </Modal>

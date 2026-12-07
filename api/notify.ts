@@ -5,6 +5,7 @@
  * - kind "nudge":   the last nudge saved on the supplier: to whoever has the ball, or to the people Dana picked
  *                    (all on one email, at most 5), with the subject and text she edited;
  * - kind "changes": the change request (one email to the owners of the reopened steps, with Dana's note);
+ * - kind "shopify_fix": Coastline asked a Shopify supplier to fix something in their store (no link: nothing reopens);
  * - kind "decline": the decline message (to the invited person; no link, the setup is closed);
  * - kind "live":    Coastline approved the setup and the supplier is live (to the invited person).
  * Like /api/invite, only a signed-in reseller can call it, for a supplier they own (the row is read with the
@@ -19,7 +20,7 @@ const SUPABASE_URL = process.env.VITE_SUPABASE_URL ?? 'https://fdrgmlulbizknbrqu
 const SUPABASE_KEY = process.env.VITE_SUPABASE_ANON_KEY ?? 'sb_publishable_KNpJRCSy-D5mjnoQ_fxuPA_U_TwGwO4';
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EMAIL_RE = /^[^\s@<>"']+@[^\s@<>"']+\.[^\s@<>"']+$/;
-type Kind = 'nudge' | 'changes' | 'decline' | 'live';
+type Kind = 'nudge' | 'changes' | 'shopify_fix' | 'decline' | 'live';
 
 // Mirrors BASE / CONNECT_TITLE in src/store/steps.ts (kept here so the function has no app imports).
 const TITLE: Record<string, string> = {
@@ -38,7 +39,8 @@ interface SupplierRow {
   name: string; primary: Party; steps: Step[]; stage?: string;
   connection?: { method?: string; orders?: string; ordersEmail?: string; inventoryFrequency?: string };
   nudges?: { at: number; to: Party; recipients?: Party[]; stepId: string; message: string; subject?: string; cta?: string }[];
-  changeRequest?: { stepId: string; stepIds?: string[]; message: string };
+  changeRequest?: { stepId: string; stepIds?: string[]; message: string; inShopify?: boolean };
+  shopifyFix?: { message: string };
   declined?: { message: string };
 }
 interface WorkspaceRow { retailer?: { user?: { name?: string; title?: string; email?: string } } }
@@ -54,7 +56,7 @@ export async function POST(request: Request): Promise<Response> {
   try { body = await request.json(); } catch { return json({ error: 'Bad request.' }, 400); }
   const { token, kind } = body;
   if (typeof token !== 'string' || !UUID_RE.test(token)) return json({ error: 'Bad request.' }, 400);
-  if (kind !== 'nudge' && kind !== 'changes' && kind !== 'decline' && kind !== 'live') return json({ error: 'Bad request.' }, 400);
+  if (kind !== 'nudge' && kind !== 'changes' && kind !== 'shopify_fix' && kind !== 'decline' && kind !== 'live') return json({ error: 'Bad request.' }, 400);
 
   const res = await fetch(`${SUPABASE_URL}/rest/v1/suppliers?invite_token=eq.${token}&select=data`, {
     headers: { apikey: SUPABASE_KEY, Authorization: auth },
@@ -93,8 +95,9 @@ export async function POST(request: Request): Promise<Response> {
         text: [
           mail.body,
           ...(mail.items?.length ? ['', ...mail.items.map((x) => `- ${x}`)] : []),
+          ...(mail.noteFirst && mail.note?.trim() ? ['', `"${mail.note.trim()}"`] : []),
           ...(mail.after ? ['', mail.after] : []),
-          ...(mail.note?.trim() ? ['', `"${mail.note.trim()}"`] : []),
+          ...(!mail.noteFirst && mail.note?.trim() ? ['', `"${mail.note.trim()}"`] : []),
           ...(mail.link && mail.cta ? ['', `${mail.cta}: ${mail.link}`] : []),
           '', 'Coastline Living Supplier Setup · Powered by Flxpoint',
         ].join('\n'),
@@ -109,7 +112,7 @@ export async function POST(request: Request): Promise<Response> {
 }
 
 /** body, then an optional bulleted list and a paragraph after it, then the quoted note and the button */
-interface Mail { to: Party[]; subject: string; body: string; items?: string[]; after?: string; cta?: string; link?: string; note?: string }
+interface Mail { to: Party[]; subject: string; body: string; items?: string[]; after?: string; cta?: string; link?: string; note?: string; /** the quoted note comes before `after` */ noteFirst?: boolean }
 
 function stepTitle(s: SupplierRow, id: string) {
   return id === 'connect' ? CONNECT[s.connection?.method ?? ''] ?? 'Connect' : TITLE[id] ?? id;
@@ -145,17 +148,34 @@ function compose(kind: Kind, s: SupplierRow, token: string, origin: string): Mai
     const titles = ids.map((id) => stepTitle(s, id));
     const names = to.map((p) => p.name.trim().split(' ')[0]).filter(Boolean);
     const hi = names.length ? names.join(' and ') : 'there';
-    const one = ids.length === 1;
+    const total = ids.length + (c.inShopify ? 1 : 0);
+    const one = total === 1;
     return [{
       to,
-      subject: one ? `One change for your Coastline Living setup: ${titles[0]}` : `${ids.length} changes for your Coastline Living setup`,
+      subject: one ? `One change for your Coastline Living setup: ${titles[0]}` : `${total} changes for your Coastline Living setup`,
       body: `Hi ${hi},
 
 Thanks for sending ${s.name}'s setup. I need ${one ? 'one change' : 'a few changes'} before we go live:`,
-      items: titles,
-      after: `Only ${one ? 'that step is' : 'those steps are'} reopened. Everything else stays as you sent it.`,
-      note: c.message, cta: one ? `Open ${titles[0]}` : `Open ${titles[0]} (first of ${ids.length})`,
+      items: c.inShopify ? [...titles, 'Your products in Shopify: change them in your store, they sync to Coastline on their own'] : titles,
+      after: `Only ${ids.length === 1 ? 'that step is' : 'those steps are'} reopened. Everything else stays as you sent it.`,
+      note: c.message, cta: ids.length === 1 ? `Open ${titles[0]}` : `Open ${titles[0]} (first of ${ids.length})`,
       link: stepLink(s, token, origin, ids[0]!, owners[0]!),
+    }];
+  }
+
+  if (kind === 'shopify_fix') {
+    const f = s.shopifyFix;
+    if (!f) return [];
+    const hi = s.primary.name.trim().split(' ')[0] || 'there';
+    // their store is already connected, so there is nothing to open: they fix it in Shopify and it syncs
+    return [{
+      to: [s.primary],
+      subject: 'One fix in your Shopify store before we go live',
+      body: `Hi ${hi},
+
+Thanks for sending ${s.name}'s setup. Before we go live, I need one thing changed in your Shopify store:`,
+      note: f.message, noteFirst: true,
+      after: "Just change it in Shopify. Your store is already connected, so it syncs to Coastline on its own: there's nothing to redo in the setup. Reply to this email if anything is unclear.",
     }];
   }
 
@@ -199,6 +219,9 @@ Thanks!
 Dana Ruiz, Coastline Living`;
 }
 
+const quote = (note?: string) => (note?.trim()
+  ? `<p style="margin:0 0 14px;padding-left:12px;border-left:2px solid #cbd5e1;font-style:italic;color:#475569">"${esc(note.trim())}"</p>` : '');
+
 function html(m: Mail, origin: string) {
   const paras = m.body.split(/\n{2,}/).map((p) => `<p style="margin:0 0 14px">${esc(p).replace(/\n/g, '<br>')}</p>`).join('');
   return `<!doctype html>
@@ -213,8 +236,9 @@ function html(m: Mail, origin: string) {
       <tr><td style="padding:28px;font-size:15px;line-height:1.55">
         ${paras}
         ${m.items?.length ? `<ul style="margin:0 0 14px;padding-left:22px">${m.items.map((x) => `<li style="margin:0 0 4px;font-weight:600;color:#0f172a">${esc(x)}</li>`).join('')}</ul>` : ''}
+        ${m.noteFirst ? quote(m.note) : ''}
         ${m.after ? `<p style="margin:0 0 14px">${esc(m.after)}</p>` : ''}
-        ${m.note?.trim() ? `<p style="margin:0 0 14px;padding-left:12px;border-left:2px solid #cbd5e1;font-style:italic;color:#475569">"${esc(m.note.trim())}"</p>` : ''}
+        ${!m.noteFirst ? quote(m.note) : ''}
         ${m.link && m.cta ? `<p style="margin:22px 0 0"><a href="${esc(m.link)}" style="display:inline-block;background:#0D9488;color:#ffffff;text-decoration:none;font-weight:600;padding:12px 20px;border-radius:8px">${esc(m.cta)}</a></p>` : ''}
       </td></tr>
       <tr><td style="padding:14px 28px;border-top:1px solid #e2e8f0;font-size:12px;color:#94a3b8">Coastline Living Supplier Setup · Powered by Flxpoint</td></tr>

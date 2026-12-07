@@ -89,7 +89,10 @@ export function SetupShell() {
   // Coastline asked for changes: like a teammate's link, only the reopened steps (then Review) are open
   const reopened = !shareId && supplier.stage === 'changes_requested' && supplier.changeRequest
     ? changeStepIds(supplier.changeRequest) : undefined;
-  const fixing = reopened ? [...steps.filter((s) => reopened.includes(s.id)).map((s) => s.id), 'review' as StepId] : undefined;
+  // plus any step a fix sent back to work (a new file means "Review your products" again)
+  const fixing = reopened
+    ? [...steps.filter((s) => s.id !== 'review' && (reopened.includes(s.id) || s.status !== 'done')).map((s) => s.id), 'review' as StepId]
+    : undefined;
   if (fixing && step && !fixing.includes(step.id)) {
     const open = fixing.find((id) => steps.find((s) => s.id === id)?.status !== 'done') ?? 'review';
     return <Navigate to={`${base}/${open}`} replace />;

@@ -1,4 +1,5 @@
 import { DAY } from '../lib/time';
+import { deriveShopifyProducts } from '../lib/shopify/flow';
 import { makeNudge, runAutoNudges } from '../lib/nudges';
 import { DANA, makeSeed } from './seed';
 import { stepMeta, visibleStepIds, STEP_ORDER } from './steps';
@@ -32,7 +33,7 @@ export type Action =
   | { type: 'ADD_ACTIVE_MS'; id: string; stepId: StepId; ms: number }
   | { type: 'SUBMIT'; id: string; who?: string; minutes: number }
   | { type: 'APPROVE'; id: string }
-  | { type: 'REQUEST_CHANGES'; id: string; stepIds: StepId[]; message: string }
+  | { type: 'REQUEST_CHANGES'; id: string; stepIds: StepId[]; message: string; inShopify?: boolean }
   | { type: 'DECLINE'; id: string; message: string }
   | { type: 'REOPEN'; id: string }
   /** Generic supplier update used by step screens (Shopify install, FTP test, fixes, …). */
@@ -190,28 +191,36 @@ export function reducer(state: AppState, a: Action): AppState {
           : 'Sent the setup to Coastline for review';
         return {
           ...touch(next, now, a.who ?? s.primary.name, text),
-          stage: 'submitted', minutesInFlow: a.minutes, changeRequest: undefined,
+          stage: 'submitted', minutesInFlow: a.minutes, changeRequest: undefined, shopifyFix: undefined,
           answeredChange: cr ? { stepIds: ids, message: cr.message, at: cr.at, answeredAt: now } : undefined,
         };
       });
 
     case 'APPROVE':
       return mapSupplier(state, a.id, (s) => ({
-        ...s, stage: 'live', liveAt: now,
+        ...s, stage: 'live', liveAt: now, shopifyFix: undefined,
         timeline: [...s.timeline, { at: now, who: DANA.name, text: `Approved. ${s.name} is live` }],
       }));
 
     case 'REQUEST_CHANGES':
       return mapSupplier(state, a.id, (s) => {
-        if (!a.stepIds.length) return s;
+        // only something in their Shopify store: nothing reopens, the setup stays with Coastline until it syncs
+        if (!a.stepIds.length) {
+          if (!a.inShopify) return s;
+          return {
+            ...s, lastActivityAt: now, shopifyFix: { message: a.message, at: now },
+            timeline: [...s.timeline, { at: now, who: DANA.name, text: 'Asked for a fix in their Shopify store (nothing reopened)' }],
+          };
+        }
         let next = s;
         for (const id of a.stepIds) next = setStep(next, id, (x) => ({ ...x, status: 'needs_changes' }));
         const reviewReset = setStep(next, 'review', (x) => ({ ...x, status: 'todo' }));
         const titles = a.stepIds.map((id) => `"${stepMeta(id, s.connection?.method).title}"`).join(', ');
         return {
           ...reviewReset, stage: 'changes_requested', lastActivityAt: now, answeredChange: undefined,
-          changeRequest: { stepId: a.stepIds[0]!, stepIds: a.stepIds, message: a.message, at: now },
-          timeline: [...s.timeline, { at: now, who: DANA.name, text: `Requested changes on ${titles}` }],
+          changeRequest: { stepId: a.stepIds[0]!, stepIds: a.stepIds, message: a.message, at: now, inShopify: a.inShopify || undefined },
+          shopifyFix: undefined,
+          timeline: [...s.timeline, { at: now, who: DANA.name, text: `Requested changes on ${titles}${a.inShopify ? ', and a fix in their Shopify store' : ''}` }],
         };
       });
 
@@ -231,6 +240,13 @@ export function reducer(state: AppState, a: Action): AppState {
       return mapSupplier(state, a.id, (s) => {
         const patch = typeof a.patch === 'function' ? a.patch(s) : a.patch;
         let next: Supplier = { ...s, ...patch };
+        // a Shopify supplier's product list is derived from the catalog and their answers: when an earlier step
+        // changes them (SKUs fixed, stock location, selling rules), keep the list in step, so a step that wasn't
+        // reopened never shows stale products
+        if (next.connection?.method === 'shopify' && s.products.length && !('products' in patch)
+          && ('shopifyFlow' in patch || 'connection' in patch || 'policies' in patch)) {
+          next = { ...next, products: deriveShopifyProducts(next) };
+        }
         if (a.activity !== false) next = touch(next, now, a.event?.who, a.event?.text);
         else if (a.event) next = { ...next, timeline: [...next.timeline, { at: now, ...a.event }] };
         return next;

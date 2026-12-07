@@ -215,7 +215,8 @@ function Row({ s, now, onOpen, onNudge }: { s: Supplier; now: number; onOpen: ()
     const idleMatters = ballIsSupplierSide;
   const step = currentStep(s);
   const answered = answeredChange(s);
-  const ballNote = answered ? 'Made your changes · review again'
+  const ballNote = s.stage === 'submitted' && s.shopifyFix ? `Asked for a Shopify fix · ${relDay(s.shopifyFix.at, now)}`
+    : answered ? 'Made your changes · review again'
     : s.stage === 'submitted' ? 'To review and approve'
     : ballIsSupplierSide && step ? `${step.handOff ? `Sent by ${s.primary.name.split(' ')[0]} · ` : 'On: '}${stepMeta(step.id, s.connection?.method).title}`
       : undefined;
