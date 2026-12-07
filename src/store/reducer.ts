@@ -20,7 +20,7 @@ export type Action =
   /** Replace state (or some suppliers) with what the server has. */
   | { type: 'HYDRATE'; state: AppState }
   | { type: 'MERGE_SUPPLIERS'; suppliers: Supplier[]; now?: number }
-  | { type: 'ADVANCE_CLOCK'; ms: number }
+  | { type: 'ADVANCE_CLOCK'; to: number }
   | { type: 'TICK_DAYS'; n: number }
   | { type: 'SET_AUTONUDGE'; enabled?: boolean; afterDays?: number }
   | { type: 'SEND_INVITE'; draft: InviteDraft }
@@ -77,7 +77,7 @@ export function reducer(state: AppState, a: Action): AppState {
     }
 
     case 'ADVANCE_CLOCK':
-      return { ...state, now: state.now + a.ms };
+      return { ...state, now: Math.max(state.now, a.to) };
 
     case 'TICK_DAYS':
       return runAutoNudges({ ...state, now: state.now + a.n * DAY });

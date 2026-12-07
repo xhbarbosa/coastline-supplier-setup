@@ -57,7 +57,7 @@ function loadRetailer(userId: string): Promise<Loaded> {
       const order = w.order ?? [];
       list.sort((a, b) => rank(order, a.id) - rank(order, b.id) || b.invitedAt - a.invitedAt);
       const since = (rows.data ?? []).reduce((m, r) => (r.updated_at > m ? r.updated_at : m), '1970-01-01T00:00:00Z');
-      return { state: { now: w.now, retailer: w.retailer, suppliers: list }, refs: new Map(list.map((s) => [s.id, s])), since };
+      return { state: { now: Math.max(w.now, Date.now()), retailer: w.retailer, suppliers: list }, refs: new Map(list.map((s) => [s.id, s])), since };
     })();
     retailerLoads.set(userId, p);
     // only shared while in flight; a later visit reloads fresh data
@@ -74,7 +74,7 @@ async function loadSupplier(token: string): Promise<Loaded | null> {
   const r = data as { supplier: Supplier; updatedAt: string; workspace: WorkspaceData | null };
   const fallback = makeSeed();
   return {
-    state: { now: r.workspace?.now ?? fallback.now, retailer: r.workspace?.retailer ?? fallback.retailer, suppliers: [r.supplier] },
+    state: { now: Math.max(r.workspace?.now ?? fallback.now, Date.now()), retailer: r.workspace?.retailer ?? fallback.retailer, suppliers: [r.supplier] },
     refs: new Map([[r.supplier.id, r.supplier]]),
     since: r.updatedAt,
   };
@@ -216,14 +216,9 @@ function SyncedStore({ mode, initial, children }: { mode: StoreMode; initial: Lo
     return () => clearInterval(t);
   }, [mode]);
 
-  // virtual clock
-  const last = useRef(Date.now());
+  // the app's clock is the real time (it used to be a demo clock that only moved while a tab was open)
   useEffect(() => {
-    const t = setInterval(() => {
-      const n = Date.now();
-      dispatch({ type: 'ADVANCE_CLOCK', ms: n - last.current });
-      last.current = n;
-    }, CLOCK_TICK_MS);
+    const t = setInterval(() => dispatch({ type: 'ADVANCE_CLOCK', to: Date.now() }), CLOCK_TICK_MS);
     return () => clearInterval(t);
   }, []);
 

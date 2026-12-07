@@ -229,7 +229,7 @@ export interface Supplier {
   minutesInFlow?: number;               // frozen at submit
 }
 export interface AppState {
-  now: number;                          // virtual clock (ms)
+  now: number;                          // the real time (ms); was a demo clock that only advanced while a tab was open, replaced Dec 7
   retailer: { name: 'Coastline Living'; user: Person; autoNudge: { enabled: boolean; afterDays: number } };
   suppliers: Supplier[];
 }
