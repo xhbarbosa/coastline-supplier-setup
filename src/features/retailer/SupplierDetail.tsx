@@ -1,10 +1,10 @@
 import clsx from 'clsx';
-import { AlertTriangle, ArrowLeft, Ban, CheckCircle2, Circle, ExternalLink, MessageSquareWarning, RotateCcw, Rocket } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Ban, CheckCircle2, Circle, ExternalLink, Info, MessageSquareWarning, RotateCcw, Rocket } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import { MethodLabel } from '../../components/domain/methodIcon';
 import {
-  Avatar, Button, Callout, Card, Checkbox, Field, Modal, OwnerChip, ProductPreviewCard, Select, StatusPill, Tech, Textarea, useToast,
+  Avatar, Button, Callout, Card, Checkbox, Field, Modal, OwnerChip, ProductPreviewCard, Select, StatusPill, Tech, Textarea, Tooltip, useToast,
 } from '../../components/ui';
 import { emailNotify, notifyToast } from '../../lib/notify';
 import { isResolved } from '../../lib/rules';
@@ -64,6 +64,14 @@ export function SupplierDetail() {
         <div className="flex items-center gap-2">
           {!declined && s.stage !== 'live' && (
             <Button variant="ghost" className="text-slate-500 hover:text-red-700" onClick={() => setDeclining(true)}><Ban className="h-4 w-4" /> Decline</Button>
+          )}
+          {s.stage === 'live' && (
+            // a live supplier is a running Flxpoint source: stopping it happens in Flxpoint, not in this setup app
+            <Tooltip side="bottom" text={`${s.name} is live: their stock syncs to Coastline and orders go to them. To stop working with them, disconnect this source in your Flxpoint account. This app only handles suppliers until they go live.`}>
+              <span tabIndex={0} className="inline-flex cursor-help items-center gap-1.5 rounded-lg px-3 py-2 text-sm text-slate-400 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-brand-100">
+                <Ban className="h-4 w-4" /> Decline in Flxpoint <Info className="h-3.5 w-3.5" />
+              </span>
+            </Tooltip>
           )}
           <a href={`/invite/${s.inviteToken}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded px-2 py-1 text-xs text-slate-400 hover:text-slate-700" title="Demo shortcut: see what the supplier sees">
             <ExternalLink className="h-3.5 w-3.5" /> Open their setup (demo)
