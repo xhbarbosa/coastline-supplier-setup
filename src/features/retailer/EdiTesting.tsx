@@ -134,7 +134,7 @@ export function EdiTestingCard({ s }: { s: Supplier }) {
               </ul>
               {failing.length > 0 && (
                 <div className="flex flex-wrap items-center gap-2 pt-1">
-                  <p className="mr-2 text-sm text-slate-600">{first} sees exactly what to fix. They send the corrected {failing.map((r) => r.code).join(', ')} for the same order.</p>
+                  <p className="mr-2 text-sm text-slate-600">In a live test, {first}'s EDI team fixes this and resends the corrected {failing.map((r) => r.code).join(', ')} for the same order. This prototype doesn't message them, so simulate their reply.</p>
                   <Button variant="secondary" onClick={reply}>Simulate the corrected {failing.length > 1 ? 'files' : failing[0]!.code}</Button>
                 </div>
               )}

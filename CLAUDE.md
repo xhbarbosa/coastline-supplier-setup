@@ -14,8 +14,8 @@
 ### Next session: UX review (Gabriel's plan), then the video
 Both sides are tested and Gabriel considers the flows done. Next he opens a new session for a **UX review** of all screens (the old "visual redesign" item: he finds the UI "looks made by AI"; he loved the send animation, so motion done sparingly is welcome). Only after that, a separate session for the **video script** and recording. Don't start the script in the UX session unless he asks.
 Things worth knowing before the UX review:
-- The EDI test card says "<name> sees exactly what to fix" but nothing tells the supplier; the next button just simulates the corrected file. Gabriel was told to say in the video that the supplier's EDI team gets the error and resends. Copy could be made honest.
-- Board state now (all Gabriel's): Ridgeline, Saltmarsh, Summit = submitted (waiting on Coastline; Summit's EDI test was walked by Gabriel, not approved when this was written); Fernhollow = changes requested; Bluefin = invited (API, idle 7 days, nudged); Tidewater and Mossbank = live.
+- EDI test card copy made honest (Dec 7): "In a live test, <name>'s EDI team fixes this and resends the corrected 856 for the same order. This prototype doesn't message them, so simulate their reply." In the video, say the supplier's EDI team gets the error and resends.
+- Board state now (reset Dec 7 with Gabriel's OK, only the 4 fictional suppliers): Tidewater = submitted (waiting on you), Mossbank = live, Bluefin = invited (API, idle about 7 days, no nudges), Fernhollow = changes requested. Gabriel's Ridgeline, Saltmarsh and Summit were deleted; he invites them live in the video. Workspace `order` trimmed to the 4.
 - A `backup` schema in Supabase holds `suppliers_before_clock_shift` / `workspaces_before_clock_shift` (copies from before the date shift below). Not exposed to the API. Drop when Gabriel says.
 
 ### Dec 7, 2026, fifth session: reseller side walked end to end (commits `fa889c5` … `4d13955`, all pushed and live)
