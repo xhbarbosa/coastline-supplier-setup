@@ -4,8 +4,9 @@
  * Emails what the reseller just did on a supplier, through Resend:
  * - kind "nudge":   the last nudge saved on the supplier: to whoever has the ball, or to the people Dana picked
  *                    (all on one email, at most 5), with the subject and text she edited;
- * - kind "changes": the change request (to the owner of the reopened step, with Dana's note);
- * - kind "decline": the decline message (to the invited person; no link, the setup is closed).
+ * - kind "changes": the change request (one email to the owners of the reopened steps, with Dana's note);
+ * - kind "decline": the decline message (to the invited person; no link, the setup is closed);
+ * - kind "live":    Coastline approved the setup and the supplier is live (to the invited person).
  * Like /api/invite, only a signed-in reseller can call it, for a supplier they own (the row is read with the
  * caller's own token, so row-level security decides), and the recipient and text come from that saved row,
  * never from the request. The client saves first (flush), then calls this.
@@ -18,7 +19,7 @@ const SUPABASE_URL = process.env.VITE_SUPABASE_URL ?? 'https://fdrgmlulbizknbrqu
 const SUPABASE_KEY = process.env.VITE_SUPABASE_ANON_KEY ?? 'sb_publishable_KNpJRCSy-D5mjnoQ_fxuPA_U_TwGwO4';
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EMAIL_RE = /^[^\s@<>"']+@[^\s@<>"']+\.[^\s@<>"']+$/;
-type Kind = 'nudge' | 'changes' | 'decline';
+type Kind = 'nudge' | 'changes' | 'decline' | 'live';
 
 // Mirrors BASE / CONNECT_TITLE in src/store/steps.ts (kept here so the function has no app imports).
 const TITLE: Record<string, string> = {
@@ -34,9 +35,10 @@ const CONNECT: Record<string, string> = {
 interface Party { name: string; email: string; kind?: string }
 interface Step { id: string; owner?: Party; handOff?: { to: Party; shareId?: string } }
 interface SupplierRow {
-  name: string; primary: Party; steps: Step[]; connection?: { method?: string };
+  name: string; primary: Party; steps: Step[]; stage?: string;
+  connection?: { method?: string; orders?: string; ordersEmail?: string; inventoryFrequency?: string };
   nudges?: { at: number; to: Party; recipients?: Party[]; stepId: string; message: string; subject?: string; cta?: string }[];
-  changeRequest?: { stepId: string; message: string };
+  changeRequest?: { stepId: string; stepIds?: string[]; message: string };
   declined?: { message: string };
 }
 interface WorkspaceRow { retailer?: { user?: { name?: string; title?: string; email?: string } } }
@@ -52,7 +54,7 @@ export async function POST(request: Request): Promise<Response> {
   try { body = await request.json(); } catch { return json({ error: 'Bad request.' }, 400); }
   const { token, kind } = body;
   if (typeof token !== 'string' || !UUID_RE.test(token)) return json({ error: 'Bad request.' }, 400);
-  if (kind !== 'nudge' && kind !== 'changes' && kind !== 'decline') return json({ error: 'Bad request.' }, 400);
+  if (kind !== 'nudge' && kind !== 'changes' && kind !== 'decline' && kind !== 'live') return json({ error: 'Bad request.' }, 400);
 
   const res = await fetch(`${SUPABASE_URL}/rest/v1/suppliers?invite_token=eq.${token}&select=data`, {
     headers: { apikey: SUPABASE_KEY, Authorization: auth },
@@ -129,19 +131,64 @@ function compose(kind: Kind, s: SupplierRow, token: string, origin: string): Mai
   if (kind === 'changes') {
     const c = s.changeRequest;
     if (!c) return [];
-    const st = s.steps.find((x) => x.id === c.stepId);
-    const to = st?.owner ?? s.primary;
-    const title = stepTitle(s, c.stepId);
-    const first = to.name.trim().split(' ')[0] || 'there';
+    const ids = c.stepIds?.length ? c.stepIds : [c.stepId];
+    const owners = ids.map((id) => s.steps.find((x) => x.id === id)?.owner ?? s.primary);
+    const to = [...new Map(owners.map((p) => [p.email.trim().toLowerCase(), p])).values()];
+    const titles = ids.map((id) => stepTitle(s, id));
+    const names = to.map((p) => p.name.trim().split(' ')[0]).filter(Boolean);
+    const hi = names.length ? names.join(' and ') : 'there';
+    const one = ids.length === 1;
+    const list = titles.map((x) => `"${x}"`);
+    const where = one ? list[0] : `${list.slice(0, -1).join(', ')} and ${list.at(-1)}`;
     return [{
-      to: [to], subject: `One change for your Coastline Living setup: ${title}`,
-      body: `Hi ${first},\n\nThanks for sending ${s.name}'s setup. I need one change before we go live, on "${title}". Only that step reopened; everything else stays as you sent it.`,
-      note: c.message, cta: `Open ${title}`, link: stepLink(s, token, origin, c.stepId, to),
+      to,
+      subject: one ? `One change for your Coastline Living setup: ${titles[0]}` : `${ids.length} changes for your Coastline Living setup`,
+      body: `Hi ${hi},
+
+Thanks for sending ${s.name}'s setup. I need ${one ? 'one change' : 'a few changes'} before we go live, on ${where}. Only ${one ? 'that step' : 'those steps'} reopened; everything else stays as you sent it.`,
+      note: c.message, cta: one ? `Open ${titles[0]}` : `Open ${titles[0]} (first of ${ids.length})`,
+      link: stepLink(s, token, origin, ids[0]!, owners[0]!),
+    }];
+  }
+
+  if (kind === 'live') {
+    if (s.stage !== 'live') return [];
+    return [{
+      to: [s.primary], subject: `You're live with Coastline Living`,
+      body: liveBody(s), cta: 'See what you set up', link: `${origin}/invite/${token}/review`,
     }];
   }
   const d = s.declined;
   if (!d) return [];
   return [{ to: [s.primary], subject: 'About your Coastline Living supplier setup', body: d.message }];
+}
+
+const FREQ: Record<string, string> = { hourly: 'every hour', every4h: 'every 4 hours', daily: 'once a day' };
+const ORDERS: Record<string, string> = {
+  shopify: 'in your Shopify admin', email: 'by email', file: 'as files on your SFTP server', webhook: 'at your webhook URL', api: 'through the API',
+};
+
+function liveBody(s: SupplierRow) {
+  const first = s.primary.name.trim().split(' ')[0] || 'there';
+  const c = s.connection ?? {};
+  let next: string;
+  if (c.method === 'edi') {
+    next = 'Coastline now sends you real purchase orders (850) by EDI. Answer them the way you did in the test: 997, 855, 856 with tracking, and 810.';
+  } else {
+    const stock = `Your stock and prices update ${FREQ[c.inventoryFrequency ?? ''] ?? 'on your schedule'}`;
+    const orders = c.orders ? `, and new orders reach you ${ORDERS[c.orders] ?? 'the way you set up'}${c.orders === 'email' && c.ordersEmail ? ` (${c.ordersEmail})` : ''}` : '';
+    next = `${stock}${orders}. Send tracking back the same way you did for the test order.`;
+  }
+  return `Hi ${first},
+
+Everything checks out: ${s.name} is now live with Coastline Living.
+
+${next}
+
+If anything changes on your side (a new contact, carrier or price list), let us know.
+
+Thanks!
+Dana Ruiz, Coastline Living`;
 }
 
 function html(m: Mail, origin: string) {

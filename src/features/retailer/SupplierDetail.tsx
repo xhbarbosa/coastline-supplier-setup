@@ -10,22 +10,24 @@ import { emailNotify, notifyToast } from '../../lib/notify';
 import { isResolved } from '../../lib/rules';
 import { productStats } from '../../lib/shopify/flow';
 import { fmtDate, fmtDateTime } from '../../lib/time';
-import { ballWith, visibleSteps } from '../../store/selectors';
+import { ballWith, changeStepIds, visibleSteps } from '../../store/selectors';
 import { businessItemsOf, isPlaceholderMethod, stepMeta } from '../../store/steps';
 import type { StepId, Supplier } from '../../store/types';
 import { useStore, useSupplier } from '../../store/useStore';
 import { describeExtra } from '../supplier/ExtraInfo';
 import { pickPreview } from '../supplier/steps/Review';
 import { EdiTestingCard, ediTestPassed } from './EdiTesting';
+import { Timeline } from './Timeline';
 
 const FREQ = { hourly: 'every hour', every4h: 'every 4 hours', daily: 'once a day' } as const;
 
 export function SupplierDetail() {
   const { id } = useParams();
   const { supplier: s } = useSupplier(id);
-  const { dispatch } = useStore();
+  const { dispatch, flush } = useStore();
   const toast = useToast();
   const [asking, setAsking] = useState(false);
+  const [approving, setApproving] = useState(false);
   const [declining, setDeclining] = useState(false);
   if (!s) return <Navigate to="/coastline" replace />;
 
@@ -34,9 +36,24 @@ export function SupplierDetail() {
   const declined = s.stage === 'declined';
   const isEdi = s.connection?.method === 'edi';
   const blockedByEdi = isEdi && !ediTestPassed(s);
-  const approve = () => {
+  const approve = async () => {
+    if (approving) return;
+    setApproving(true);
     dispatch({ type: 'APPROVE', id: s.id });
-    toast(isEdi ? `${s.name} is live. Flxpoint now sends real orders (850) by EDI.` : `${s.name} is live. Products start syncing on the next scheduled run.`);
+    const live = isEdi ? `${s.name} is live. Flxpoint now sends real orders (850) by EDI.` : `${s.name} is live. Products start syncing on the next scheduled run.`;
+    try {
+      await flush(); // the server reads the supplier from the database
+    } catch {
+      setApproving(false);
+      toast(`${live} We couldn't save it yet, so no email went out. Check your connection.`, 'info');
+      return;
+    }
+    const r = await emailNotify(s.inviteToken, 'live');
+    setApproving(false);
+    const first = s.primary.name.split(' ')[0]!;
+    toast(`${live} ${r.sent ? `We emailed ${first}${r.to ? ` (${r.to})` : ''}.`
+      : r.reason === 'email_not_configured' ? `Email isn't set up on this server, so ${first} wasn't emailed.`
+        : `The email to ${first} didn't go out.`}`, r.sent ? undefined : 'info');
   };
 
   return (
@@ -79,7 +96,7 @@ export function SupplierDetail() {
           {submitted && (
             <>
               <Button variant="secondary" onClick={() => setAsking(true)}><MessageSquareWarning className="h-4 w-4" /> Request changes</Button>
-              <Button onClick={approve} disabled={blockedByEdi} title={blockedByEdi ? 'Pass the EDI test below first' : undefined}><Rocket className="h-4 w-4" /> Approve &amp; go live</Button>
+              <Button onClick={approve} loading={approving} disabled={blockedByEdi} title={blockedByEdi ? 'Pass the EDI test below first' : undefined}><Rocket className="h-4 w-4" /> Approve &amp; go live</Button>
             </>
           )}
         </div>
@@ -102,12 +119,12 @@ export function SupplierDetail() {
         </Callout>
       )}
       {s.stage === 'changes_requested' && s.changeRequest && (
-        <Callout tone="warn" className="mb-5" title={`You asked for a change on "${stepMeta(s.changeRequest.stepId, s.connection?.method).title}"`}>
-          "{s.changeRequest.message}" · {fmtDateTime(s.changeRequest.at)}. Only that step reopened; the rest stays done.
+        <Callout tone="warn" className="mb-5" title={`You asked for ${changeStepIds(s.changeRequest).length === 1 ? 'a change on' : 'changes on'} ${changeStepIds(s.changeRequest).map((id) => `"${stepMeta(id, s.connection?.method).title}"`).join(', ')}`}>
+          "{s.changeRequest.message}" · {fmtDateTime(s.changeRequest.at)}. Only {changeStepIds(s.changeRequest).length === 1 ? 'that step' : 'those steps'} reopened; the rest stays done.
         </Callout>
       )}
 
-      <div className="grid gap-5 lg:grid-cols-[1fr_340px]">
+      <div className="grid gap-5 lg:grid-cols-[1fr_24rem]">
         <div className="space-y-5">
           {isEdi && (submitted || s.stage === 'live') && <EdiTestingCard s={s} />}
           <Connected s={s} />
@@ -116,15 +133,8 @@ export function SupplierDetail() {
           <Warnings s={s} />
         </div>
         <Card className="h-fit p-5">
-          <h2 className="mb-3 font-semibold text-slate-900">Timeline</h2>
-          <ol className="space-y-3">
-            {[...s.timeline].reverse().map((e, i) => (
-              <li key={i} className="border-l-2 border-slate-200 pl-3 text-sm">
-                <p className="text-xs text-slate-400">{fmtDateTime(e.at)}</p>
-                <p><span className="font-medium text-slate-800">{e.who}</span> <span className="text-slate-600">{e.text}</span></p>
-              </li>
-            ))}
-          </ol>
+          <h2 className="mb-4 font-semibold text-slate-900">Timeline</h2>
+          <Timeline events={s.timeline} />
         </Card>
       </div>
 
@@ -300,13 +310,19 @@ function RequestChanges({ s, onClose }: { s: Supplier; onClose: () => void }) {
   const [sending, setSending] = useState(false);
   const toast = useToast();
   const steps = visibleSteps(s).filter((x) => !['welcome', 'method', 'review'].includes(x.id));
-  const [stepId, setStepId] = useState<StepId>(steps.find((x) => x.id === 'shipping')?.id ?? steps[0]!.id);
+  const [picked, setPicked] = useState<StepId[]>([]);
   const [msg, setMsg] = useState('');
-  const owner = s.steps.find((x) => x.id === stepId)?.owner ?? s.primary;
+  const title = (id: StepId) => stepMeta(id, s.connection?.method).title;
+  // keep the setup's order, whatever order they were ticked in
+  const chosen = steps.map((x) => x.id).filter((id) => picked.includes(id));
+  const owners = [...new Map(chosen.map((id) => s.steps.find((x) => x.id === id)?.owner ?? s.primary).map((p) => [p.email, p])).values()];
+  const names = owners.map((p) => p.name.split(' ')[0]!);
+  const toWho = names.length ? names.join(' and ') : s.primary.name.split(' ')[0]!;
+  const toggle = (id: StepId, on: boolean) => setPicked((xs) => (on ? [...xs, id] : xs.filter((x) => x !== id)));
   const send = async () => {
-    if (sending) return;
+    if (sending || !chosen.length || !msg.trim()) return;
     setSending(true);
-    dispatch({ type: 'REQUEST_CHANGES', id: s.id, stepId, message: msg.trim() });
+    dispatch({ type: 'REQUEST_CHANGES', id: s.id, stepIds: chosen, message: msg.trim() });
     try {
       await flush(); // the server reads the request from the database
     } catch {
@@ -316,25 +332,32 @@ function RequestChanges({ s, onClose }: { s: Supplier; onClose: () => void }) {
     }
     const r = await emailNotify(s.inviteToken, 'changes');
     setSending(false);
-    toast(`${notifyToast(r, owner.name.split(' ')[0]!, 'Change request')} Only "${stepMeta(stepId, s.connection?.method).title}" reopens.`, r.sent ? undefined : 'info');
+    const reopens = chosen.length === 1 ? `Only "${title(chosen[0]!)}" reopens.` : `Only those ${chosen.length} steps reopen.`;
+    toast(`${notifyToast({ ...r, to: owners.length === 1 ? r.to : undefined }, toWho, 'Change request')} ${reopens}`, r.sent ? undefined : 'info');
     onClose();
   };
   return (
     <Modal
-      open onClose={onClose} title="Request changes" width={520}
-      footer={<><Button variant="ghost" onClick={onClose}>Cancel</Button><Button onClick={send} loading={sending} disabled={!msg.trim()}>Send to {owner.name.split(' ')[0]}</Button></>}
+      open onClose={onClose} title="Request changes" width={540}
+      footer={<><Button variant="ghost" onClick={onClose}>Cancel</Button><Button onClick={send} loading={sending} disabled={!chosen.length || !msg.trim()}>Send to {toWho}</Button></>}
     >
       <div className="space-y-4">
-        <Field label="Which step?" hint="Only this step reopens. Everything else stays done.">
-          <Select value={stepId} onChange={(e) => setStepId(e.target.value as StepId)}>
-            {steps.map((x) => <option key={x.id} value={x.id}>{stepMeta(x.id, s.connection?.method).title}</option>)}
-          </Select>
-        </Field>
+        <div>
+          <p className="text-sm font-medium text-slate-700">Which steps?</p>
+          <p className="mb-2 text-xs text-slate-500">Only the steps you tick reopen. Everything else stays done.</p>
+          <div className="space-y-1.5 rounded-lg border border-slate-200 p-3">
+            {steps.map((x) => (
+              <Checkbox key={x.id} checked={picked.includes(x.id)} onChange={(v) => toggle(x.id, v)} label={<span className="text-sm text-slate-800">{title(x.id)}</span>} />
+            ))}
+          </div>
+        </div>
         <Field label="What should change?">
           <Textarea rows={4} value={msg} onChange={(e) => setMsg(e.target.value)} placeholder="e.g. We need orders shipped within 2 business days. Can you check your handling time?" />
         </Field>
         <p className="text-xs text-slate-500">
-          {owner.name} gets an email that opens this step, with your note on top.
+          {chosen.length
+            ? <>{owners.map((p) => p.name).join(' and ')} {owners.length > 1 ? 'get' : 'gets'} one email with your note on top and a button that opens {chosen.length === 1 ? 'this step' : 'the first of these steps'}.</>
+            : 'Tick at least one step.'}
         </p>
       </div>
     </Modal>

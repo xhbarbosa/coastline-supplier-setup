@@ -32,7 +32,7 @@ export type Action =
   | { type: 'ADD_ACTIVE_MS'; id: string; stepId: StepId; ms: number }
   | { type: 'SUBMIT'; id: string; who?: string; minutes: number }
   | { type: 'APPROVE'; id: string }
-  | { type: 'REQUEST_CHANGES'; id: string; stepId: StepId; message: string }
+  | { type: 'REQUEST_CHANGES'; id: string; stepIds: StepId[]; message: string }
   | { type: 'DECLINE'; id: string; message: string }
   | { type: 'REOPEN'; id: string }
   /** Generic supplier update used by step screens (Shopify install, FTP test, fixes, …). */
@@ -197,12 +197,15 @@ export function reducer(state: AppState, a: Action): AppState {
 
     case 'REQUEST_CHANGES':
       return mapSupplier(state, a.id, (s) => {
-        const next = setStep(s, a.stepId, (x) => ({ ...x, status: 'needs_changes' }));
+        if (!a.stepIds.length) return s;
+        let next = s;
+        for (const id of a.stepIds) next = setStep(next, id, (x) => ({ ...x, status: 'needs_changes' }));
         const reviewReset = setStep(next, 'review', (x) => ({ ...x, status: 'todo' }));
+        const titles = a.stepIds.map((id) => `"${stepMeta(id, s.connection?.method).title}"`).join(', ');
         return {
           ...reviewReset, stage: 'changes_requested', lastActivityAt: now,
-          changeRequest: { stepId: a.stepId, message: a.message, at: now },
-          timeline: [...s.timeline, { at: now, who: DANA.name, text: `Requested changes on "${stepMeta(a.stepId, s.connection?.method).title}"` }],
+          changeRequest: { stepId: a.stepIds[0]!, stepIds: a.stepIds, message: a.message, at: now },
+          timeline: [...s.timeline, { at: now, who: DANA.name, text: `Requested changes on ${titles}` }],
         };
       });
 

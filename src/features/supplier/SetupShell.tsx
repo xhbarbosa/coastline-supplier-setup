@@ -2,7 +2,7 @@ import { CheckCircle2, Cloud, PartyPopper, Pencil, Send, UserCheck } from 'lucid
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { Avatar, Button, Callout } from '../../components/ui';
-import { visibleSteps } from '../../store/selectors';
+import { changeStepIds, visibleSteps } from '../../store/selectors';
 import { stepMeta } from '../../store/steps';
 import type { Party, StepId } from '../../store/types';
 import { useStore } from '../../store/useStore';
@@ -176,7 +176,7 @@ export function SetupShell() {
     unlock: () => setEditing(step.id),
   };
 
-  const changeReq = supplier.changeRequest?.stepId === step.id && step.status === 'needs_changes' ? supplier.changeRequest : undefined;
+  const changeReq = supplier.changeRequest && changeStepIds(supplier.changeRequest).includes(step.id) && step.status === 'needs_changes' ? supplier.changeRequest : undefined;
   // the person invited, looking at a step they sent to someone (TAKE_BACK clears handOff)
   const sentToSomeone = !teammate && step.handOff;
 

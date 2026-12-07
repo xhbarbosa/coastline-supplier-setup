@@ -156,7 +156,8 @@ export interface Supplier {
     testing?: EdiTesting;
   };
   timeline: TimelineEvent[]; lastActivityAt: number; nudges: Nudge[];
-  changeRequest?: { stepId: StepId; message: string; at: number };
+  /** `stepIds`: every step Coastline reopened (Dec 7: one or more); `stepId` is the first, kept for older data */
+  changeRequest?: { stepId: StepId; stepIds?: StepId[]; message: string; at: number };
   /** the reseller decided not to work with this supplier: their link closes; `prevStage` lets them reopen it */
   declined?: { at: number; message: string; prevStage: Stage };
   minutesInFlow?: number;

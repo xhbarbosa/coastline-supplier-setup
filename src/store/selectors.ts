@@ -1,7 +1,7 @@
 import { daysBetween } from '../lib/time';
 import { DANA } from './seed';
 import { visibleStepIds } from './steps';
-import type { AppState, Party, StepState, Supplier } from './types';
+import type { AppState, Party, StepId, StepState, Supplier } from './types';
 
 export function visibleSteps(s: Supplier): StepState[] {
   const ids = visibleStepIds(s.connection?.method);
@@ -34,6 +34,11 @@ export function blockingCount(s: Supplier): number {
 export function warningCount(s: Supplier): number {
   const fromIssues = s.issues.filter((i) => i.severity === 'warning' && !i.chosenFixId).length;
   return fromIssues + (s.seedSummary?.warnings.length ?? 0);
+}
+
+/** the steps a change request reopened (older requests had just one) */
+export function changeStepIds(cr: NonNullable<Supplier['changeRequest']>): StepId[] {
+  return cr.stepIds?.length ? cr.stepIds : [cr.stepId];
 }
 
 export function lastNudge(s: Supplier) {

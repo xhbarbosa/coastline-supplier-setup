@@ -1,5 +1,5 @@
 import { DAY } from './time';
-import { ballWith, currentStep, daysIdle, lastNudge } from '../store/selectors';
+import { ballWith, changeStepIds, currentStep, daysIdle, lastNudge } from '../store/selectors';
 import { stepMeta } from '../store/steps';
 import type { AppState, Nudge, Person, Supplier } from '../store/types';
 
@@ -13,7 +13,11 @@ export function nudgeMessage(s: Supplier): { subject: string; body: string; step
   const started = s.steps.some((x) => x.status === 'done');
   let middle: string;
   if (s.stage === 'changes_requested' && s.changeRequest) {
-    middle = `I asked for one change in your Coastline Living setup, on "${stepTitle}".`;
+    const ids = changeStepIds(s.changeRequest);
+    const titles = ids.map((id) => `"${stepMeta(id, s.connection?.method).title}"`);
+    middle = ids.length === 1
+      ? `I asked for one change in your Coastline Living setup, on ${titles[0]}.`
+      : `I asked for changes in your Coastline Living setup, on ${titles.slice(0, -1).join(', ')} and ${titles.at(-1)}.`;
   } else if (step?.handOff) {
     middle = `${s.primary.name.split(' ')[0]} sent you one step of ${s.name}'s Coastline Living setup: "${stepTitle}". It's the only thing on your side.`;
   } else if (!started) {
