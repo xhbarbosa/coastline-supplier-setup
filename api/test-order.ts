@@ -143,7 +143,7 @@ function orderEmail(s: SupplierRow, o: Order, trackingLink: string, origin: stri
     ${o.lines.map((l) => `<tr><td style="${td}">${l.qty}</td><td style="${td};font-family:monospace">${esc(l.sku)}</td><td style="${td}">${esc(l.title)}</td></tr>`).join('')}
   </table>
   <p style="margin:16px 0 0;font-size:14px"><b style="color:#0f172a">Ship to</b><br>${esc(o.shipTo.name)}<br>${esc(o.shipTo.address1)}<br>${esc(o.shipTo.city)}, ${esc(o.shipTo.state)} ${esc(o.shipTo.zip)}</p>
-  <p style="margin:24px 0 8px"><a href="${esc(trackingLink)}" style="display:inline-block;background:#0D9488;color:#fff;text-decoration:none;font-weight:600;padding:12px 20px;border-radius:8px">Add tracking</a></p>
+  <p style="margin:24px 0 8px"><a href="${esc(trackingLink)}" style="display:inline-block;background:#1E3A4C;color:#fff;text-decoration:none;font-weight:600;padding:12px 20px;border-radius:8px">Add tracking</a></p>
   <p style="margin:0;font-size:13px;color:#64748b">When an order ships, add the tracking number with this button. Coastline gets it right away.</p>
 </td></tr>
 <tr><td style="padding:14px 28px;border-top:1px solid #e2e8f0;font-size:12px;color:#94a3b8">This is a test order from your Coastline Living setup. Coastline Living Supplier Setup · Powered by Flxpoint</td></tr>

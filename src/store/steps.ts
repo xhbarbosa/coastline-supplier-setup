@@ -78,7 +78,7 @@ export const METHOD_LABEL: Record<Method, string> = {
   ftp_theirs: 'SFTP (their server)',
   ftp_hosted: 'SFTP (hosted)',
   upload: 'Spreadsheet upload',
-  api: 'API',
+  api: 'Flxpoint API',
   edi: 'EDI',
   mixed: 'Mixed',
 };

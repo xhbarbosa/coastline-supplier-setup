@@ -11,6 +11,20 @@
 
 ## Session log
 
+### Dec 7, 2026, sixth session: UX review and redesign (uncommitted until Gabriel says commit)
+Gabriel approved "two brands, one system" from two static samples (`design-samples/`, decide with him whether to keep them):
+- **Console + login** use Flxpoint's look; **supplier side + tracking page + emails** use Coastline's brand with "Powered by FLXPOINT". Theme = CSS variables in `src/index.css`, `useTheme` in `src/lib/theme.ts` (class on `<html>`). Tailwind `brand-*`/`slate-*` read the variables.
+  - Flxpoint look: Funnel fonts, #3D5DE0, pill buttons.
+  - Coastline brand: #1E3A4C, sand, Newsreader headings.
+  - Gabriel finds Coastline's colors ugly but accepted them.
+- Less ornament: no avatars, stripes, shadows, pills or "+" chips. Sections use a top rule and a display heading. Welcome was rewritten ("Five parts", no step list on that page).
+- **Nudge → "Send a reminder"** in all UI copy and emails, with a bell icon and a tinted button. Code names are unchanged.
+- **"Time in this setup" removed app-wide** (README "What I left out").
+- API copy says "Flxpoint API". Connect file: no upload box when the file comes from their server. Sales-pitch phrases removed.
+- Step URLs past the first unfinished step redirect, so `/review` can't be opened early (SetupShell + Checklist share the rule).
+- AI labels (Suggestion, Plain-English explanations) were kept on purpose.
+- Gabriel's own `npm run dev` must be restarted to pick up the new tailwind config.
+
 ### Next session: UX review (Gabriel's plan), then the video
 Both sides are tested and Gabriel considers the flows done. Next he opens a new session for a **UX review** of all screens (the old "visual redesign" item: he finds the UI "looks made by AI"; he loved the send animation, so motion done sparingly is welcome). Only after that, a separate session for the **video script** and recording. Don't start the script in the UX session unless he asks.
 Things worth knowing before the UX review:

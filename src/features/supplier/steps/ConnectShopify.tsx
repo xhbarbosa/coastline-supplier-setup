@@ -49,7 +49,7 @@ export function ConnectShopify() {
   return (
     <StepFrame
       title="Connect your store"
-      subtitle="Install the Flxpoint app in your Shopify store. Nobody has to copy keys."
+      subtitle="Install the Flxpoint app in your Shopify store. No keys to copy or email."
       onContinue={() => complete(`Chose the "${LOCATIONS.find((l) => l.id === location)?.name}" location for stock`)}
       continueDisabled={!installed || !location}
       continueHint={!installed ? 'Install the app first' : !location ? 'Pick a location' : undefined}
@@ -152,9 +152,9 @@ export function ConnectShopify() {
 
 export function StepNumber({ n, title, done }: { n: number; title: string; done?: boolean }) {
   return (
-    <h2 className="flex items-center gap-2.5 font-semibold text-slate-900">
-      <span className={done ? 'flex h-6 w-6 items-center justify-center rounded-full bg-emerald-600 text-white' : 'flex h-6 w-6 items-center justify-center rounded-full bg-slate-200 text-xs text-slate-700'}>
-        {done ? <CheckCircle2 className="h-4 w-4" /> : n}
+    <h2 className="flex items-baseline gap-3 border-t border-slate-200 pt-4 text-[1.0714rem] font-semibold text-slate-900">
+      <span className="w-5 shrink-0 font-display text-[1.2rem] font-normal text-brand-600">
+        {done ? <CheckCircle2 className="h-4 w-4 translate-y-[2px] text-emerald-700" /> : n}
       </span>
       {title}
     </h2>

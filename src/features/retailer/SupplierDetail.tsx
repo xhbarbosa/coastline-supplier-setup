@@ -4,7 +4,7 @@ import { useState, type ReactNode } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import { MethodLabel } from '../../components/domain/methodIcon';
 import {
-  Avatar, Button, Callout, Card, Checkbox, Field, Modal, OwnerChip, ProductPreviewCard, Select, SENDING_MS, SendingScreen, StatusPill, Tech, Textarea, Tooltip, useToast,
+  Button, Callout, Checkbox, Field, Modal, OwnerChip, ProductPreviewCard, Select, SENDING_MS, SendingScreen, StatusPill, Tech, Textarea, Tooltip, useToast,
 } from '../../components/ui';
 import { emailNotify, notifyToast } from '../../lib/notify';
 import { isResolved } from '../../lib/rules';
@@ -81,24 +81,23 @@ export function SupplierDetail() {
       </Link>
 
       <div className={clsx('mb-6 flex flex-wrap items-start justify-between gap-4', justLive && 'reveal-pop')}>
-        <div className="flex items-center gap-4">
-          <Avatar name={s.name} color={s.color} size={48} square />
-          <div>
-            <div className="flex items-center gap-3">
-              <h1 className="text-[1.7143rem] font-semibold text-slate-900">{s.name}</h1>
-              <StatusPill stage={s.stage} />
-            </div>
-            <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-500">
-              <MethodLabel method={s.connection?.method} />
-              {ball && <span className="flex items-center gap-1.5">Ball with <OwnerChip party={ball} you={ball.kind === 'retailer'} /></span>}
-              {s.minutesInFlow != null && <span>Supplier time in flow: <b className="font-semibold text-slate-700">{s.minutesInFlow} min</b></span>}
-              {s.stage === 'live' && s.liveAt && <span className="text-emerald-700">Live since {fmtDate(s.liveAt)}</span>}
-            </div>
+        <div>
+          <div className="flex items-center gap-3">
+            <h1 className="text-[2.1rem] font-semibold leading-tight text-slate-900">{s.name}</h1>
+            <StatusPill stage={s.stage} />
+          </div>
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-5 gap-y-1 text-sm text-slate-500">
+            <MethodLabel method={s.connection?.method} plain className="!text-sm" />
+            {ball && <span className="flex items-center gap-1.5">Ball with <OwnerChip party={ball} you={ball.kind === 'retailer'} /></span>}
+            {s.stage === 'live' && s.liveAt && <span className="text-emerald-700">Live since {fmtDate(s.liveAt)}</span>}
+            <a href={`/invite/${s.inviteToken}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-slate-400 hover:text-slate-700" title="Demo shortcut: see what the supplier sees">
+              Open their setup (demo) <ExternalLink className="h-3.5 w-3.5" />
+            </a>
           </div>
         </div>
         <div className="flex items-center gap-2">
           {!declined && s.stage !== 'live' && (
-            <Button variant="secondary" className="!border-red-200 !text-red-700 hover:!border-red-300 hover:!bg-red-50" onClick={() => setDeclining(true)}><Ban className="h-4 w-4" /> Decline</Button>
+            <Button variant="ghost" className="!text-red-700 hover:!bg-red-50" onClick={() => setDeclining(true)}>Decline</Button>
           )}
           {s.stage === 'live' && (
             // a live supplier is a running Flxpoint source: stopping it happens in Flxpoint, not in this setup app
@@ -108,13 +107,10 @@ export function SupplierDetail() {
               </span>
             </Tooltip>
           )}
-          <a href={`/invite/${s.inviteToken}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded px-2 py-1 text-xs text-slate-400 hover:text-slate-700" title="Demo shortcut: see what the supplier sees">
-            <ExternalLink className="h-3.5 w-3.5" /> Open their setup (demo)
-          </a>
           {submitted && (
             <>
-              <Button variant="secondary" className="!border-amber-300 !bg-amber-50 !text-amber-800 hover:!border-amber-400 hover:!bg-amber-100" onClick={() => setAsking(true)}><MessageSquareWarning className="h-4 w-4" /> Request changes</Button>
-              <Button onClick={approve} loading={approving} disabled={blockedByEdi} title={blockedByEdi ? 'Pass the EDI test below first' : undefined}><Rocket className="h-4 w-4" /> Approve &amp; go live</Button>
+              <Button variant="secondary" onClick={() => setAsking(true)}><MessageSquareWarning className="h-4 w-4 text-amber-600" /> Request changes</Button>
+              <Button onClick={approve} loading={approving} disabled={blockedByEdi} title={blockedByEdi ? 'Pass the EDI test below first' : undefined}>Approve &amp; go live</Button>
             </>
           )}
         </div>
@@ -122,7 +118,7 @@ export function SupplierDetail() {
 
       <div className={clsx(justLive && 'reveal-rise')}>
       {justLive && (
-        <div className="mb-5 flex items-center gap-4 rounded-xl border border-emerald-200 bg-emerald-50 px-5 py-4">
+        <div className="mb-5 flex items-center gap-4 rounded-lg bg-emerald-50 px-5 py-4">
           <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-700"><Rocket className="h-5 w-5" /></span>
           <div>
             <p className="text-lg font-semibold text-emerald-900">{s.name} is live</p>
@@ -132,7 +128,7 @@ export function SupplierDetail() {
       )}
       {declined && s.declined && (
         <Callout tone="error" className="mb-5" title={`You declined ${s.name} on ${fmtDate(s.declined.at)}.`}>
-          <p>Their setup link is closed and they get no more nudges. Nothing was deleted, so you can reopen it.</p>
+          <p>Their setup link is closed and they get no more reminders. Nothing was deleted, so you can reopen it.</p>
           <p className="mt-2 whitespace-pre-line border-l-2 border-slate-300 pl-3 text-slate-600">{s.declined.message}</p>
           <Button size="sm" variant="secondary" className="mt-3" onClick={() => { dispatch({ type: 'REOPEN', id: s.id }); toast(`${s.name}'s setup is open again.`); }}>
             <RotateCcw className="h-3.5 w-3.5" /> Reopen setup
@@ -152,7 +148,7 @@ export function SupplierDetail() {
         </Callout>
       )}
       {submitted && !answered && !s.outsideFix && (
-        <Callout tone="info" className="mb-5" title={`${s.primary.name.split(' ')[0]} sent this for review${s.minutesInFlow != null ? ` after ${s.minutesInFlow} minute${s.minutesInFlow === 1 ? '' : 's'} in the setup` : ''}.`}>
+        <Callout tone="info" className="mb-5" title={`${s.primary.name.split(' ')[0]} sent this for review.`}>
           {isEdi
             ? 'Check the 846 result and products, then run the EDI test below. Approve once every answer checks out, or send back one or more steps with a note.'
             : "Check what's connected and the sample products. Approve to start syncing, or send back one or more steps with a note."}
@@ -164,18 +160,18 @@ export function SupplierDetail() {
         </Callout>
       )}
 
-      <div className="grid gap-5 lg:grid-cols-[1fr_24rem]">
-        <div className="space-y-5">
+      <div className="grid gap-12 lg:grid-cols-[1fr_22rem]">
+        <div className="space-y-10">
           {isEdi && (submitted || s.stage === 'live') && <EdiTestingCard s={s} />}
           <Connected s={s} />
           <ProductsSection s={s} />
           <ShippingSection s={s} />
           <Warnings s={s} />
         </div>
-        <Card className="h-fit p-5">
-          <h2 className="mb-4 font-semibold text-slate-900">Timeline</h2>
+        <aside className="h-fit border-t border-slate-900 pt-4 lg:sticky lg:top-8">
+          <h2 className="mb-4 font-display text-[1.15rem] font-semibold text-slate-900">Timeline</h2>
           <Timeline events={s.timeline} />
-        </Card>
+        </aside>
       </div>
       </div>
 
@@ -187,13 +183,13 @@ export function SupplierDetail() {
 
 function Section({ title, children, aside }: { title: string; children: ReactNode; aside?: ReactNode }) {
   return (
-    <Card className="p-5">
-      <div className="mb-3 flex items-center justify-between gap-3">
-        <h2 className="font-semibold text-slate-900">{title}</h2>
+    <section className="border-t border-slate-900 pt-4">
+      <div className="mb-4 flex items-baseline justify-between gap-3">
+        <h2 className="font-display text-[1.15rem] font-semibold text-slate-900">{title}</h2>
         {aside}
       </div>
       {children}
-    </Card>
+    </section>
   );
 }
 
@@ -249,7 +245,7 @@ function Connected({ s }: { s: Supplier }) {
   ];
   return (
     <Section title="What's connected" aside={testOk ? <span className="text-xs text-emerald-700">Test order passed {c?.testOrder?.at ? fmtDate(c.testOrder.at) : ''}</span> : undefined}>
-      <ul className="divide-y divide-slate-100">
+      <ul className="divide-y divide-slate-200">
         {rows.map((r) => (
           <li key={r.label} className="flex items-center gap-3 py-2.5 text-sm">
             {r.ok ? <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" /> : <Circle className="h-4 w-4 shrink-0 text-slate-300" />}
@@ -273,7 +269,7 @@ function ProductsSection({ s }: { s: Supplier }) {
   return (
     <Section title="How products will look on Coastline" aside={<span className="text-sm text-slate-500">{line}</span>}>
       {preview.length ? (
-        <div className="grid gap-3 md:grid-cols-3">
+        <div className="grid gap-4 md:grid-cols-3">
           {preview.map((p) => <ProductPreviewCard key={p.sku} p={p} compact />)}
         </div>
       ) : <p className="text-sm text-slate-500">No sample products yet.</p>}
@@ -335,7 +331,7 @@ function Warnings({ s }: { s: Supplier }) {
   const blocking = s.issues.filter((i) => i.severity === 'blocking' && !isResolved(i)).length;
   if (!open.length && !blocking) return null;
   return (
-    <Section title="Open warnings" aside={<span className="text-xs text-slate-500">They don't stop going live</span>}>
+    <Section title="Open warnings" aside={<span className="text-sm text-slate-500">They don't stop going live</span>}>
       {blocking > 0 && <Callout tone="error" className="mb-3" title={`${blocking} blocking issue${blocking > 1 ? 's' : ''} still open on their side`} />}
       <ul className="space-y-1.5 text-sm">
         {open.map((w) => (
@@ -478,7 +474,7 @@ function DeclineModal({ s, onClose }: { s: Supplier; onClose: () => void }) {
     >
       <div className="space-y-4 text-sm">
         <p className="text-slate-600">
-          Their setup link stops working and they get no more nudges. Nothing is deleted: you can reopen the setup from this page later.
+          Their setup link stops working and they get no more reminders. Nothing is deleted: you can reopen the setup from this page later.
         </p>
         <Checkbox checked={tell} onChange={setTell} label={<span>Email {first} ({s.primary.email})</span>} />
         {tell && (

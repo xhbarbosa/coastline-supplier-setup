@@ -138,7 +138,7 @@ export function HandOffModal({ open, onClose, supplier, stepId, viewer, suggeste
         <Field label="Note (optional)"><Textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. You have the server login, could you do this one?" /></Field>
 
         <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm">
-          <p className="mb-2 text-xs font-medium uppercase tracking-wide text-slate-400">Email preview</p>
+          <p className="mb-2 text-xs font-medium text-slate-500">Email preview</p>
           {chosen.length ? (<>
             <p className="text-slate-700">
               {viewer.name.split(' ')[0]} asked you to finish {chosen.length === 1 ? 'one step' : `${chosen.length} steps`} of {supplier.name.split(' ')[0]}'s Coastline Living setup.

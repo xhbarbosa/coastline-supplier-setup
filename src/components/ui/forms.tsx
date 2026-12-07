@@ -2,7 +2,6 @@ import clsx from 'clsx';
 import { Check, Plus } from 'lucide-react';
 import { useState } from 'react';
 import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from 'react';
-import { Badge } from './basics';
 
 export function Field({ label, hint, error, children, className }: { label?: ReactNode; hint?: ReactNode; error?: ReactNode; children: ReactNode; className?: string }) {
   return (
@@ -19,7 +18,7 @@ export function Input({ className, invalid, ...rest }: InputHTMLAttributes<HTMLI
     <input
       {...rest}
       className={clsx(
-        'h-10 w-full rounded-lg border bg-white px-3 text-sm text-slate-900 shadow-sm placeholder:text-slate-400 focus:outline-none focus:ring-2',
+        'h-10 w-full rounded-lg border bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2',
         invalid ? 'border-red-400 focus:ring-red-200' : 'border-slate-300 focus:border-brand-600 focus:ring-brand-100',
         className,
       )}
@@ -31,7 +30,7 @@ export function Textarea({ className, ...rest }: React.TextareaHTMLAttributes<HT
   return (
     <textarea
       {...rest}
-      className={clsx('w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm placeholder:text-slate-400 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-100', className)}
+      className={clsx('w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-100', className)}
     />
   );
 }
@@ -40,7 +39,7 @@ export function Select({ className, children, ...rest }: SelectHTMLAttributes<HT
   return (
     <select
       {...rest}
-      className={clsx('h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 shadow-sm focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-100', className)}
+      className={clsx('h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-100', className)}
     >
       {children}
     </select>
@@ -49,7 +48,7 @@ export function Select({ className, children, ...rest }: SelectHTMLAttributes<HT
 
 export function Toggle({ checked, onChange, label, className }: { checked: boolean; onChange: (v: boolean) => void; label?: ReactNode; className?: string }) {
   return (
-    <label className={clsx('inline-flex cursor-pointer items-center gap-2.5', className)}>
+    <label className={clsx('flex w-fit cursor-pointer items-center gap-2.5', className)}>
       <button
         type="button" role="switch" aria-checked={checked}
         onClick={() => onChange(!checked)}
@@ -77,9 +76,12 @@ export function Checkbox({ checked, onChange, label, className, disabled }: { ch
 export interface RadioCardOption<T extends string> {
   value: T; title: ReactNode; subtitle?: ReactNode; tech?: ReactNode; icon?: ReactNode; recommended?: boolean; disabled?: boolean;
 }
-export function RadioCards<T extends string>({ options, value, onChange, columns = 2, className }: {
+export function RadioCards<T extends string>({ options, value, onChange, columns = 2, className, size = 'md' }: {
   options: RadioCardOption<T>[]; value?: T; onChange: (v: T) => void; columns?: 1 | 2 | 3; className?: string;
+  /** lg: the choices most people pick, with more room and a bigger title */
+  size?: 'md' | 'lg';
 }) {
+  const lg = size === 'lg';
   return (
     <div className={clsx('grid gap-3', columns === 1 ? 'grid-cols-1' : columns === 2 ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-1 md:grid-cols-3', className)} role="radiogroup">
       {options.map((o) => {
@@ -89,15 +91,16 @@ export function RadioCards<T extends string>({ options, value, onChange, columns
             key={o.value} type="button" role="radio" aria-checked={active} disabled={o.disabled}
             onClick={() => onChange(o.value)}
             className={clsx(
-              'relative flex items-start gap-3 rounded-xl border bg-white p-4 text-left transition-all disabled:opacity-50',
-              active ? 'border-brand-600 ring-2 ring-brand-100' : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50',
+              'relative flex items-start gap-3 rounded-lg border bg-white text-left transition-colors disabled:opacity-50',
+              lg ? 'px-6 py-6' : 'p-4',
+              active ? 'border-brand-600 shadow-[inset_0_0_0_1px_rgb(var(--brand-600))]' : 'border-slate-200 hover:border-slate-400',
             )}
           >
-            {o.icon && <span className={clsx('flex h-9 w-9 shrink-0 items-center justify-center rounded-lg', active ? 'bg-brand-600 text-white' : 'bg-slate-100 text-slate-600')}>{o.icon}</span>}
+            {o.icon && <span className={clsx('mt-0.5 shrink-0', active ? 'text-brand-600' : 'text-slate-400', lg && '[&>svg]:h-5 [&>svg]:w-5')}>{o.icon}</span>}
             <span className="min-w-0 flex-1">
-              <span className="flex flex-wrap items-center gap-2">
-                <span className="font-semibold text-slate-900">{o.title}</span>
-                {o.recommended && <Badge tone="brand">Recommended</Badge>}
+              <span className="flex flex-wrap items-baseline gap-2">
+                <span className={clsx('font-semibold text-slate-900', lg && 'text-[1.15rem]')}>{o.title}</span>
+                {o.recommended && <span className="text-xs font-medium text-brand-600">Recommended</span>}
               </span>
               {o.tech && <span className="mt-0.5 block text-xs text-slate-400">{o.tech}</span>}
               {o.subtitle && <span className="mt-1 block text-sm text-slate-600">{o.subtitle}</span>}

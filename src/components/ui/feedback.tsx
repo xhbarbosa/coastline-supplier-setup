@@ -23,13 +23,13 @@ export function Callout({ tone = 'info', title, children, action, className }: {
   tone?: 'info' | 'warn' | 'success' | 'error'; title?: ReactNode; children?: ReactNode; action?: ReactNode; className?: string;
 }) {
   const styles = {
-    info: { box: 'border-sky-200 bg-sky-50', icon: <Info className="h-4 w-4 text-sky-600" /> },
-    warn: { box: 'border-amber-200 bg-amber-50', icon: <AlertTriangle className="h-4 w-4 text-amber-600" /> },
-    success: { box: 'border-emerald-200 bg-emerald-50', icon: <CheckCircle2 className="h-4 w-4 text-emerald-600" /> },
-    error: { box: 'border-red-200 bg-red-50', icon: <AlertTriangle className="h-4 w-4 text-red-600" /> },
+    info: { box: 'bg-slate-100', icon: <Info className="h-4 w-4 text-slate-500" /> },
+    warn: { box: 'bg-amber-50', icon: <AlertTriangle className="h-4 w-4 text-amber-600" /> },
+    success: { box: 'bg-emerald-50', icon: <CheckCircle2 className="h-4 w-4 text-emerald-700" /> },
+    error: { box: 'bg-red-50', icon: <AlertTriangle className="h-4 w-4 text-red-600" /> },
   }[tone];
   return (
-    <div className={clsx('flex gap-3 rounded-lg border p-3.5', styles.box, className)}>
+    <div className={clsx('flex gap-3 rounded-lg px-4 py-3.5', styles.box, className)}>
       <div className="mt-0.5 shrink-0">{styles.icon}</div>
       <div className="min-w-0 flex-1 text-sm text-slate-700">
         {title && <p className="font-semibold text-slate-900">{title}</p>}
@@ -44,7 +44,7 @@ export function Callout({ tone = 'info', title, children, action, className }: {
 export function SecurityNote({ children, why, className }: { children: ReactNode; why?: ReactNode; className?: string }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className={clsx('rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-3 text-sm text-slate-700', className)}>
+    <div className={clsx('rounded-lg bg-slate-100 px-4 py-3 text-sm text-slate-700', className)}>
       <div className="flex gap-2.5">
         <Lock className="mt-0.5 h-4 w-4 shrink-0 text-slate-500" aria-label="Security" />
         <div className="min-w-0 flex-1">
@@ -68,7 +68,7 @@ export function AiBadge({ label = 'AI suggestion', className }: { label?: string
     <Tooltip text={notes
       ? 'Prototype note: rule-based here. In production, a language model reads messy headers and notes.'
       : 'We filled this in from your data. Change it if it looks wrong.'}>
-      <span className={clsx('inline-flex cursor-help items-center gap-1 rounded-full bg-violet-50 px-2 py-0.5 text-xs font-medium text-violet-700 ring-1 ring-inset ring-violet-200', className)}>
+      <span className={clsx('inline-flex cursor-help items-center gap-1 rounded bg-violet-50 px-1.5 py-0.5 text-xs font-medium text-violet-700', className)}>
         <Sparkles className="h-3 w-3" /> {label}
       </span>
     </Tooltip>

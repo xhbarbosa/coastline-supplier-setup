@@ -105,7 +105,7 @@ function handOffEmail(o: { supplier: string; sender: string; first: string; titl
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f8fafc;padding:32px 12px"><tr><td align="center">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px">
       <tr><td style="padding:20px 28px;border-bottom:1px solid #e2e8f0">
-        <img src="${esc(`${o.origin}/email/coastline-mark.png`)}" width="28" height="28" alt="Coastline Living" style="display:inline-block;width:28px;height:28px;border:0;border-radius:7px;vertical-align:middle">
+        <img src="${esc(`${o.origin}/email/coastline-mark.png`)}" width="28" height="28" alt="Coastline Living" style="display:inline-block;width:28px;height:28px;border:0;vertical-align:middle">
         <span style="font-weight:600;font-size:15px;color:#0f172a;margin-left:8px;vertical-align:middle">Coastline Living</span>
         <span style="font-size:15px;color:#94a3b8;vertical-align:middle">Supplier Setup</span>
       </td></tr>
@@ -114,7 +114,7 @@ function handOffEmail(o: { supplier: string; sender: string; first: string; titl
         <p style="margin:0 0 10px">${esc(senderFirst)} asked you to finish ${what} of ${esc(supplierFirst)}'s Coastline Living setup.</p>
         <ul style="margin:0 0 14px;padding-left:20px;color:#0f172a;font-weight:600">${o.titles.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>
         ${o.note?.trim() ? `<p style="margin:0 0 14px;padding-left:12px;border-left:2px solid #cbd5e1;font-style:italic;color:#475569">"${esc(o.note.trim())}"</p>` : ''}
-        <p style="margin:22px 0 10px"><a href="${esc(o.link)}" style="display:inline-block;background:#0D9488;color:#ffffff;text-decoration:none;font-weight:600;padding:12px 20px;border-radius:8px">Open ${o.titles.length === 1 ? 'this step' : 'these steps'}</a></p>
+        <p style="margin:22px 0 10px"><a href="${esc(o.link)}" style="display:inline-block;background:#1E3A4C;color:#ffffff;text-decoration:none;font-weight:600;padding:12px 20px;border-radius:8px">Open ${o.titles.length === 1 ? 'this step' : 'these steps'}</a></p>
         <p style="margin:0;font-size:13px;color:#64748b">You'll only see these steps. ${esc(senderFirst)} keeps the rest of the setup. The link expires in 7 days.</p>
       </td></tr>
       <tr><td style="padding:14px 28px;border-top:1px solid #e2e8f0;font-size:12px;color:#94a3b8">Coastline Living Supplier Setup · Powered by Flxpoint</td></tr>

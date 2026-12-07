@@ -4,8 +4,31 @@
 
 /* everything is sized in rem: the whole app grows on big and ultrawide screens (14px at 1440, up to 20px) */
 html { font-size: clamp(14px, calc(6px + 0.55vw), 20px); }
-body { font-family: Inter, ui-sans-serif, system-ui, sans-serif; }
+
+/* Two brands, one system (tailwind.config.js reads these).
+   Reseller console = Flxpoint: Funnel Display/Sans, action blue, navy ink, cool greys.
+   Supplier setup  = Coastline Living (the reseller's brand): deep sea, sand, a serif for titles. */
+:root, html.theme-flx {
+  --font-sans: 'Funnel Sans'; --font-display: 'Funnel Display';
+  --radius-btn: 9999px;
+  --brand-50: 238 242 255; --brand-100: 220 227 253; --brand-200: 190 202 250; --brand-300: 150 168 244; --brand-400: 104 129 236;
+  --brand-500: 74 109 248; --brand-600: 61 93 224; --brand-700: 51 80 200; --brand-800: 42 65 163;
+  --n-50: 246 248 254; --n-100: 238 241 248; --n-200: 227 231 242; --n-300: 205 210 225; --n-400: 157 162 182;
+  --n-500: 122 128 153; --n-600: 94 101 128; --n-700: 69 76 102; --n-800: 40 46 72; --n-900: 21 27 51;
+}
+html.theme-coast {
+  --font-sans: 'Funnel Sans'; --font-display: 'Newsreader';
+  --radius-btn: 0.45rem;
+  --brand-50: 234 241 244; --brand-100: 211 226 233; --brand-200: 180 203 214; --brand-300: 136 170 186; --brand-400: 86 128 148;
+  --brand-500: 52 96 118; --brand-600: 30 58 76; --brand-700: 22 48 63; --brand-800: 16 37 51;
+  --n-50: 247 243 236; --n-100: 239 233 222; --n-200: 228 220 205; --n-300: 207 200 186; --n-400: 162 158 148;
+  --n-500: 120 118 111; --n-600: 94 94 91; --n-700: 69 71 74; --n-800: 46 50 54; --n-900: 31 35 38;
+}
+body { font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif; font-feature-settings: 'tnum' 0; }
 h1, h2, h3 { letter-spacing: -0.01em; }
+h1 { font-family: var(--font-display), ui-sans-serif, system-ui, sans-serif; letter-spacing: -0.025em; }
+html.theme-coast h1 { font-weight: 400 !important; letter-spacing: -0.02em; }
+table, .tabular { font-variant-numeric: tabular-nums; }
 
 /* Review & submit, right after sending: the title pops in, then each block rises in turn */
 @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }

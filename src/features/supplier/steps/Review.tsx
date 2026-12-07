@@ -57,7 +57,7 @@ export function Review() {
     supplier.policies?.minPrice === 'msrp' && (supplier.mapping.some((x) => x.target === 'map') ? 'MAP from your file' : 'MAP = suggested retail'),
     supplier.policies?.blockedMarketplaces.length && `not on ${supplier.policies.blockedMarketplaces.join(', ')}`,
     supplier.policies?.otherRule,
-  ].filter(Boolean).join(' · ') || 'No rules';
+  ].filter(Boolean).join(' · ').replace(/^./, (c) => c.toUpperCase()) || 'No rules';
   const placeholder = isPlaceholderMethod(m);
   const submittedAt = [...supplier.timeline].reverse().find((e) => e.text.startsWith('Sent the setup to Coastline'))?.at;
   const sentAt = submittedAt ? fmtDate(submittedAt) : undefined;
@@ -85,9 +85,9 @@ export function Review() {
       hideFooter={submitted}
       header={submitted ? (
         <div className={clsx('flex items-center gap-5', reveal && 'reveal-pop')}>
-          <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-700"><PartyPopper className="h-8 w-8" /></span>
+          <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-700"><PartyPopper className="h-7 w-7" /></span>
           <div>
-            <h1 className="text-[2.1429rem] font-semibold leading-tight text-slate-900">{supplier.stage === 'live' ? "You're live with Coastline Living" : 'Sent to Coastline Living'}</h1>
+            <h1 className="text-[2.4rem] font-semibold leading-tight text-brand-600">{supplier.stage === 'live' ? "You're live with Coastline Living" : 'Sent to Coastline Living'}</h1>
             <p className="mt-1.5 text-[1.0714rem] text-slate-600">
               {supplier.stage === 'live'
                 ? 'Coastline approved your setup. Products sync on the next scheduled run.'
@@ -101,20 +101,20 @@ export function Review() {
     >
       <div className={clsx('space-y-8', reveal && 'reveal-stagger')}>
       {supplier.stage === 'submitted' && supplier.outsideFix && (
-        <div className="rounded-xl border border-amber-200 bg-amber-50 px-5 py-4">
+        <div className="rounded-lg bg-amber-50 px-5 py-4">
           <h2 className="text-lg font-semibold text-amber-900">{OUTSIDE_FIX[m ?? 'api']?.supplierTitle ?? 'Coastline asked for one fix'}</h2>
           <p className="mt-1 text-sm italic text-amber-900">"{supplier.outsideFix.message}"</p>
           <p className="mt-1 text-sm text-amber-900">{OUTSIDE_FIX[m ?? 'api']?.supplierBody}</p>
         </div>
       )}
       {submitted && (
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-5 py-4">
+        <div className="rounded-lg bg-emerald-50 px-5 py-4">
           <h2 className="flex items-center gap-2 text-lg font-semibold text-emerald-900"><CheckCircle2 className="h-5 w-5 text-emerald-600" /> What you sent</h2>
           <p className="mt-1 text-sm text-emerald-900">Need to change something? Open a section with <b>View</b>, then <b>Edit sent information</b>. Coastline gets the change when you send it.</p>
         </div>
       )}
 
-      <div className="space-y-3">
+      <div className="space-y-9">
         <Summary title="Connect" step="connect" onEdit={goTo} sent={submitted} canOpen={canOpen}>
           <Line label="Connected by">{m ? METHOD_LABEL[m] : '–'}</Line>
           {m === 'mixed' && conn?.mixed && (
@@ -176,7 +176,7 @@ export function Review() {
 
       {supplier.products.length > 0 && (
         <section>
-          <h2 className="mb-3 font-semibold text-slate-900">How Coastline will see your products</h2>
+          <h2 className="mb-4 border-t border-slate-900 pt-3 font-display text-[1.25rem] text-slate-900">How Coastline will see your products</h2>
           <div className="grid gap-3 md:grid-cols-3">
             {pickPreview(supplier.products).map((p) => <ProductPreviewCard key={p.sku} p={p} audience="supplier" compact />)}
           </div>
@@ -185,13 +185,13 @@ export function Review() {
 
       </div>
 
-      {!submitted && <label className={clsx('flex cursor-pointer items-center gap-4 rounded-xl border-2 p-5 transition-colors', ok ? 'border-brand-600 bg-brand-50' : 'border-slate-300 bg-white hover:border-brand-400')}>
+      {!submitted && <label className={clsx('mt-10 flex cursor-pointer items-start gap-4 rounded-lg px-5 py-4 transition-colors', ok ? 'bg-brand-50' : 'bg-white ring-1 ring-slate-300 hover:ring-brand-400')}>
         <input type="checkbox" className="sr-only" checked={ok} onChange={(e) => setOk(e.target.checked)} />
-        <span className={clsx('flex h-7 w-7 shrink-0 items-center justify-center rounded-md border-2 transition-colors', ok ? 'border-brand-600 bg-brand-600 text-white' : 'border-slate-400 bg-white')}>
-          {ok && <Check className="h-5 w-5" strokeWidth={3} />}
+        <span className={clsx('mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded border-2 transition-colors', ok ? 'border-brand-600 bg-brand-600 text-white' : 'border-slate-400 bg-white')}>
+          {ok && <Check className="h-4 w-4" strokeWidth={3} />}
         </span>
         <span>
-          <span className="block text-lg font-semibold text-slate-900">I confirm these details are correct</span>
+          <span className="block font-semibold text-slate-900">I confirm these details are correct</span>
           <span className="block text-sm text-slate-600">Coastline uses them to list your products and send you orders. You can still change things after you send.</span>
         </span>
       </label>}
@@ -210,7 +210,7 @@ function excludedWhy(products: Product[]) {
 function ProductTable({ products }: { products: Product[] }) {
   const rows = [...products].sort((a, b) => Number(!!a.excluded) - Number(!!b.excluded));
   return (
-    <div className="-mx-4 mt-3 overflow-x-auto border-t border-slate-100">
+    <div className="mt-4 overflow-x-auto rounded-lg border border-slate-200 bg-white">
       <table className="w-full text-sm">
         <thead className="bg-slate-50 text-left text-xs text-slate-500">
           <tr>
@@ -251,13 +251,13 @@ function ProductTable({ products }: { products: Product[] }) {
 
 function Summary({ title, step, onEdit, sent, canOpen, children }: { title: string; step: StepId; onEdit: (s: StepId) => void; sent?: boolean; canOpen: (s: StepId) => boolean; children: ReactNode }) {
   return (
-    <Card className="p-4">
-      <div className="mb-2 flex items-center justify-between">
-        <h3 className="text-lg font-semibold text-slate-900">{title}</h3>
+    <section className="border-t border-slate-900 pt-3">
+      <div className="mb-3 flex items-baseline justify-between">
+        <h3 className="font-display text-[1.25rem] text-slate-900">{title}</h3>
         {canOpen(step) && <button type="button" onClick={() => onEdit(step)} className="inline-flex items-center gap-1 text-sm font-medium text-brand-700 hover:text-brand-800">{sent ? <><Eye className="h-3.5 w-3.5" /> View</> : <><Pencil className="h-3.5 w-3.5" /> Edit</>}</button>}
       </div>
       <dl className="space-y-1.5 text-[0.95rem]">{children}</dl>
-    </Card>
+    </section>
   );
 }
 function Line({ label, children }: { label: string; children: ReactNode }) {

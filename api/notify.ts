@@ -150,7 +150,7 @@ function compose(kind: Kind, s: SupplierRow, token: string, origin: string): Mai
     const people = (n.recipients?.length ? n.recipients : [n.to]).slice(0, MAX_RECIPIENTS);
     // one email to everyone; the button opens the step as the person with the ball sees it
     return [{
-      to: people, subject: n.subject ?? 'Quick nudge: your Coastline Living setup', body: n.message,
+      to: people, subject: n.subject ?? 'Reminder: your Coastline Living setup', body: n.message,
       cta: n.cta ?? `Continue where you left off: ${stepTitle(s, n.stepId)}`, link: stepLink(s, token, origin, n.stepId, n.to),
     }];
   }
@@ -244,7 +244,7 @@ function html(m: Mail, origin: string) {
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f8fafc;padding:32px 12px"><tr><td align="center">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px">
       <tr><td style="padding:20px 28px;border-bottom:1px solid #e2e8f0">
-        <img src="${esc(`${origin}/email/coastline-mark.png`)}" width="28" height="28" alt="Coastline Living" style="display:inline-block;width:28px;height:28px;border:0;border-radius:7px;vertical-align:middle">
+        <img src="${esc(`${origin}/email/coastline-mark.png`)}" width="28" height="28" alt="Coastline Living" style="display:inline-block;width:28px;height:28px;border:0;vertical-align:middle">
         <span style="font-weight:600;font-size:15px;color:#0f172a;margin-left:8px;vertical-align:middle">Coastline Living</span>
         <span style="font-size:15px;color:#94a3b8;vertical-align:middle">Supplier Setup</span>
       </td></tr>
@@ -254,7 +254,7 @@ function html(m: Mail, origin: string) {
         ${m.noteFirst ? quote(m.note) : ''}
         ${m.after ? `<p style="margin:0 0 14px">${esc(m.after)}</p>` : ''}
         ${!m.noteFirst ? quote(m.note) : ''}
-        ${m.link && m.cta ? `<p style="margin:22px 0 0"><a href="${esc(m.link)}" style="display:inline-block;background:#0D9488;color:#ffffff;text-decoration:none;font-weight:600;padding:12px 20px;border-radius:8px">${esc(m.cta)}</a></p>` : ''}
+        ${m.link && m.cta ? `<p style="margin:22px 0 0"><a href="${esc(m.link)}" style="display:inline-block;background:#1E3A4C;color:#ffffff;text-decoration:none;font-weight:600;padding:12px 20px;border-radius:8px">${esc(m.cta)}</a></p>` : ''}
       </td></tr>
       <tr><td style="padding:14px 28px;border-top:1px solid #e2e8f0;font-size:12px;color:#94a3b8">Coastline Living Supplier Setup · Powered by Flxpoint</td></tr>
     </table>

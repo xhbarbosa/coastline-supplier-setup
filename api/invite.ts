@@ -149,7 +149,7 @@ function inviteEmail(s: SupplierRow, link: string, sender: Sender) {
     <tr><td align="center">
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px">
         <tr><td style="padding:20px 28px;border-bottom:1px solid #e2e8f0">
-          <img src="${esc(new URL('/email/coastline-mark.png', link).href)}" width="28" height="28" alt="Coastline Living" style="display:inline-block;width:28px;height:28px;border:0;border-radius:7px;vertical-align:middle">
+          <img src="${esc(new URL('/email/coastline-mark.png', link).href)}" width="28" height="28" alt="Coastline Living" style="display:inline-block;width:28px;height:28px;border:0;vertical-align:middle">
           <span style="font-weight:600;font-size:15px;color:#0f172a;margin-left:8px;vertical-align:middle">Coastline Living</span>
           <span style="font-size:15px;color:#94a3b8;vertical-align:middle">Supplier Setup</span>
         </td></tr>
@@ -160,7 +160,7 @@ function inviteEmail(s: SupplierRow, link: string, sender: Sender) {
           <ul style="margin:0 0 14px;padding-left:20px;line-height:1.55;color:#475569">${list.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>
           ${handy ? p(`<b style="color:#0f172a">Have handy:</b> ${esc(handy)}`, 'color:#475569') : ''}
           <p style="margin:22px 0 10px">
-            <a href="${esc(link)}" style="display:inline-block;background:#0D9488;color:#ffffff;text-decoration:none;font-weight:600;padding:12px 20px;border-radius:8px">Start your setup</a>
+            <a href="${esc(link)}" style="display:inline-block;background:#1E3A4C;color:#ffffff;text-decoration:none;font-weight:600;padding:12px 20px;border-radius:8px">Start your setup</a>
           </p>
           ${p('You can stop and come back; we save as you go. No passwords by email, ever.', 'font-size:13px;color:#64748b')}
           ${p(`Thanks!<br>${esc(sender.name)}, ${esc(sender.title)}`, 'margin:0')}

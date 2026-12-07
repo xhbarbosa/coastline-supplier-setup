@@ -1,6 +1,6 @@
 import clsx from 'clsx';
 import { useMemo, useState } from 'react';
-import { Check, Plus, X } from 'lucide-react';
+import { Check, X } from 'lucide-react';
 import {
   AiBadge, Callout, Card, Checkbox, Field, Input, ProductPicker, SecurityNote, Select, Textarea,
 } from '../../../components/ui';
@@ -188,9 +188,9 @@ export function Shipping() {
 function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; children: string }) {
   return (
     <button type="button" onClick={onClick} aria-pressed={on}
-      className={clsx('inline-flex h-9 items-center gap-1.5 rounded-full border px-4 text-sm font-medium transition-colors',
-        on ? 'border-brand-600 bg-brand-600 text-white' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50')}>
-      {on ? <Check className="h-3.5 w-3.5" strokeWidth={3} /> : <Plus className="h-3.5 w-3.5 text-slate-400" />}
+      className={clsx('inline-flex h-9 min-w-[3.6rem] items-center justify-center gap-1.5 rounded-btn border px-3.5 text-sm font-medium transition-colors',
+        on ? 'border-brand-600 bg-brand-600 text-white' : 'border-slate-300 bg-white text-slate-700 hover:border-slate-400')}>
+      {on && <Check className="h-3.5 w-3.5" strokeWidth={3} />}
       {children}
     </button>
   );

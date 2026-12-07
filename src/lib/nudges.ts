@@ -28,7 +28,7 @@ export function nudgeMessage(s: Supplier): { subject: string; body: string; step
 Everything you've done so far is saved, so you can pick up right where you left off.`;
   }
   return {
-    subject: step?.handOff ? `Quick nudge: one step for ${s.name}'s Coastline setup` : 'Quick nudge: your Coastline Living setup',
+    subject: step?.handOff ? `Reminder: one step for ${s.name}'s Coastline setup` : 'Reminder: your Coastline Living setup',
     stepTitle,
     link,
     cta: !started && !step?.handOff ? 'Start your setup' : step?.handOff ? `Open this step: ${stepTitle}` : `Continue where you left off: ${stepTitle}`,
@@ -68,7 +68,7 @@ export function runAutoNudges(state: AppState): AppState {
       return {
         ...s,
         nudges: [...s.nudges, n],
-        timeline: [...s.timeline, { at: now, who: 'Coastline (auto)', text: `Sent an automatic nudge to ${to.name} about "${stepMeta(n.stepId, s.connection?.method).title}"` }],
+        timeline: [...s.timeline, { at: now, who: 'Coastline (auto)', text: `Sent an automatic reminder to ${to.name} about "${stepMeta(n.stepId, s.connection?.method).title}"` }],
       };
     }),
   };

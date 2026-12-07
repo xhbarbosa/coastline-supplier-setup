@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Badge, Button, Card, Field, Input, Select } from '../../components/ui';
 import { useStore } from '../../store/useStore';
-import { CoastlineMark } from '../retailer/RetailerShell';
+import { CoastlineMark, PoweredBy } from '../retailer/RetailerShell';
 
 const CARRIERS = ['USPS', 'UPS', 'FedEx', 'DHL', 'Other'];
 
@@ -43,10 +43,10 @@ export function TrackOrder() {
 
   return (
     <div className="min-h-screen bg-slate-50">
-      <header className="border-b border-slate-200 bg-white">
+      <header className="border-b border-slate-200 bg-slate-50">
         <div className="mx-auto flex max-w-2xl items-center justify-between px-6 py-3">
-          <span className="flex items-center gap-2 font-semibold text-slate-900"><CoastlineMark size={28} /> Coastline Living</span>
-          <span className="text-[0.7857rem] text-slate-400">Powered by Flxpoint</span>
+          <span className="flex items-center gap-2.5 font-display text-[1.2rem] font-medium text-brand-600"><CoastlineMark size={24} /> Coastline Living</span>
+          <PoweredBy />
         </div>
       </header>
 

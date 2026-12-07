@@ -251,7 +251,7 @@ Every supplier action updates `lastActivityAt = now` and appends a timeline even
 `TICK_DAYS` advances `now`, then runs `nudges.ts`. For each supplier not in `live`/`submitted` with `daysIdle ≥ autoNudge.afterDays`, and no nudge in the last 2 days, add an auto nudge to the ball owner with a deep link to that step.
 
 ### 5.4 Time in flow
-`SetupShell` measures **real active time**: an interval adds elapsed ms to the current step while the tab is visible and the last input was under 60 s ago. Show "Time in this setup: N min" (rounded up, min 1). At submit, freeze `minutesInFlow`. *Dec 7: no estimates anywhere* (checklist, Welcome, invite email and drawer, teammate email, nudges, Shopify connect, SKU check, login page): they were our guesses, and an API or EDI build can take days. Only the measured time stays.
+`SetupShell` measures **real active time**: an interval adds elapsed ms to the current step while the tab is visible and the last input was under 60 s ago. At submit, freeze `minutesInFlow` (rounded up, min 1). *Dec 7: the time is no longer shown anywhere* (supplier header, reseller header and "sent this for review after N minutes"): a visible clock pressures the supplier; the number is kept as the success metric only. *Dec 7: no estimates anywhere* (checklist, Welcome, invite email and drawer, teammate email, nudges, Shopify connect, SKU check, login page): they were our guesses, and an API or EDI build can take days. Only the measured time is stored.
 
 ---
 
@@ -452,6 +452,15 @@ Generated from the catalog + notes:
 - Status colors: blocking `red-600`/`red-50`, warning `amber-600`/`amber-50`, auto/fixed `sky-600`/`sky-50`, success `emerald-600`/`emerald-50`.
 - Type: Inter, 14px base, headings 20/24/30 semibold, a lot of whitespace (section gap 32px).
 - Flxpoint mark: plain text "Powered by Flxpoint" in slate-400. Do not recreate Flxpoint's logo.
+- *Dec 7, redesign ("two brands, one system"):* Tailwind's `brand-*` and `slate-*` now read CSS variables (`src/index.css`), and `useTheme` (`src/lib/theme.ts`) puts `theme-flx` or `theme-coast` on `<html>` (so modals and tooltips follow).
+  - **Console and login (`theme-flx`)**: Flxpoint's look. Funnel Display headings, Funnel Sans text, blue `#3D5DE0`, pill buttons, cool greys.
+  - **Supplier setup, tracking page and emails (`theme-coast`)**: Coastline's brand. Deep sea `#1E3A4C`, sand neutrals, Newsreader serif headings (weight 400), buttons with radius 0.45rem, a two-wave mark.
+  - "Powered by FLXPOINT" is a wordmark in text (`PoweredBy`), not Flxpoint's logo.
+  - Cards are flat (no shadow) with `rounded-lg`; callouts have no border; badges have no ring.
+  - Sections are a dark top rule with a display heading.
+  - No colored initial avatars, no left-stripe cards, no icon on every list item.
+  - Chips (ship days, carriers) are plain toggles; the invite's required fields are a checklist.
+  - Tabular numbers in tables.
 
 ### 8.3 Components (`components/ui`)
 - `Button` (primary/secondary/ghost/danger, sm/md, loading)
@@ -478,7 +487,7 @@ Generated from the catalog + notes:
 
 **R1 Suppliers board (`/coastline`)**
 - Header "Suppliers" + button **Invite supplier**.
-- *Dec 7, redesigned:* two tabs, **In setup** and **Live** (plus **Declined** when there is one), each with its count; the tab and filter live in the URL (`?tab=live`, `?filter=review`). In setup has filter chips with counts: **All**, **To review** (sent, waiting on Coastline), **Waiting on the supplier** (the ball is with the supplier or a teammate), **Needs a nudge (2+ days idle)**. Rows sort "to review" first, then by idle days. The Progress column and the summary chips ("waiting on you", "stalled", "live this week") were removed: the chips became the filters, and progress said nothing Dana could act on (see README "What I left out"). The Live tab lists live since, main contact and issues; Declined lists the date.
+- *Dec 7, redesigned:* two tabs, **In setup** and **Live** (plus **Declined** when there is one), each with its count; the tab and filter live in the URL (`?tab=live`, `?filter=review`). In setup has filter chips with counts: **All**, **To review** (sent, waiting on Coastline), **Waiting on the supplier** (the ball is with the supplier or a teammate), **Needs a nudge (2+ days idle)** (*Dec 7, redesign: renamed **Idle 2+ days***). Rows sort "to review" first, then by idle days. The Progress column and the summary chips ("waiting on you", "stalled", "live this week") were removed: the chips became the filters, and progress said nothing Dana could act on (see README "What I left out"). The Live tab lists live since, main contact and issues; Declined lists the date.
 - Table columns (In setup; the original list below, minus Progress):
   - Supplier (avatar, name, method icon + label)
   - Stage (StatusPill)
@@ -489,6 +498,7 @@ Generated from the catalog + notes:
   - Action: **Nudge** (when the ball is with the supplier/teammate) / **Review** (when submitted) / **Open**
 - Row click → R3. Nudged rows show "Nudged automatically · today" under the idle value.
 - Auto-nudge settings line above the table: "Auto-nudge after [2] idle days ☑". It's editable.
+  - *Dec 7, redesign: "Nudge" is **Send a reminder** in all UI copy and emails* (button with a bell icon and a light brand fill on the board; modal "Send <supplier> a reminder", button "Send reminder"; subject "Reminder: your Coastline Living setup"; timeline "Sent a reminder to …"; setting "Send a reminder automatically after [2] idle days"). Code names (`NUDGE`, `Nudge`, `autoNudge`, kind `nudge`) are unchanged.
 - **Nudge modal:** To (ball owner), subject "Quick nudge: your Coastline Living setup", body pre-filled with the step name, what's left ("about 6 minutes"), and a deep link "Continue where you left off → Fix issues". Send → toast "Nudge sent to Marcus (simulated)", timeline entry.
   - *Dec 7: recipients are editable.* "To" lists the ball owner as name + email rows Dana can change, remove or add to ("+ Someone else", plus one-click chips for people Coastline already knows on that supplier's side), up to 5. Subject is editable too. **One email goes to everyone** (all in To), and "Hi Zed," follows the names ("Hi Zed and Theo,") as long as Dana hasn't rewritten that line. Stored as `Nudge.recipients` and `Nudge.subject`; the server reads them from the saved row.
   - *Dec 7: the nudge is a real email.* Send saves the nudge (with Dana's edited text, subject and button label), then `api/notify.ts` (kind `nudge`, reseller auth, row read under RLS) emails it through Resend to the ball owner; the button opens their step (a teammate gets their `/t/<shareId>` link). Toast: "Nudge emailed to Marcus (email)". Without Resend env it says nothing was sent. The auto-nudge setting is saved but not run (needs a server cron; noted in README "What I left out").
@@ -507,7 +517,7 @@ Generated from the catalog + notes:
 - Security note: "The invite link is unique to this supplier and expires in 14 days."
 
 **R3 Supplier detail (`/coastline/suppliers/:id`)**
-- Header: name, StatusPill, ball owner, method, "Time in flow: 12 min".
+- Header: name, StatusPill, ball owner, method.
 - Primary actions when submitted: **Approve & go live** and **Request changes**. Request changes opens a modal with a step select and a message, sets that step to needs_changes, and the stage to changes_requested.
 - Sections:
   1. **What's connected:** one row per job: plain label, Flxpoint name in grey, schedule, status ✓. For example: "Products & stock · Get Inventory [Primary] · hourly", "Price & stock updates · Get Inventory [Secondary]", "Orders out · Send Fulfillment Requests · into Shopify", "Tracking back · Get Shipments · from Shopify fulfillments".
@@ -523,6 +533,7 @@ Generated from the catalog + notes:
 - *Dec 7:* **Decline** (ghost button in the header, any stage before live): modal "Decline <name>?" explaining that the link closes and nudges stop, a checkbox "Email <first> (<email>)" (on by default) with an editable polite message → stage `declined`, `Supplier.declined = { at, message, prevStage }`, timeline entry, email (kind `decline`, no link). The detail page shows a red callout with the message and **Reopen setup** (back to `prevStage`, link works again). The supplier's link, and any teammate link, shows only "This setup is closed" with Dana's contact. Live suppliers can't be declined here: stopping a live source is done in Flxpoint. In Decline's place a live supplier shows a grey "Decline in Flxpoint ⓘ" with a tooltip saying so (stock syncs and orders go to them; disconnect the source in the Flxpoint account; this app only handles suppliers until they go live).
 
 ### 8.5 Supplier steps
+- *Dec 7:* a step URL further on than the first unfinished step (one not sent to a teammate) redirects to that step, the same rule the step list uses. So `/review` can't be opened before the steps it summarises. Teammate links and change requests keep their own rules.
 Estimated minutes shown in the checklist are in brackets.
 
 | Group | Step id | Title | Shown for | Est. |
@@ -660,7 +671,6 @@ Continue needs: no pending column, no missing required field, no unresolved bloc
 
 **review**
 - A summary card per group with Edit links.
-- "Your time in this setup: N min" (big).
 - Checkbox "I confirm this is correct".
 - **Send to Coastline Living** → stage submitted, and this page becomes the "Sent to Coastline Living" view described in §8.8 (what was sent, with View → Edit sent information).
 

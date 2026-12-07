@@ -27,13 +27,13 @@ export function ConnectApi() {
       hideHandOff={!isDev}
     >
       {!isDev && (
-        <Card className="flex items-center justify-between gap-4 border-brand-200 bg-brand-50/60 p-4">
+        <div className="flex items-center justify-between gap-4 rounded-lg bg-slate-100 px-4 py-3.5">
           <div className="text-sm text-slate-700">
             <p className="font-medium text-slate-900">Not a developer? That's expected.</p>
             <p>Send this step to whoever builds your integrations. They get this page only, and you stay the owner of everything else.</p>
           </div>
           <Button className="shrink-0" onClick={openHandOff}><Send className="h-4 w-4" /> Send to my developer</Button>
-        </Card>
+        </div>
       )}
 
       <section className="space-y-3">
@@ -41,7 +41,7 @@ export function ConnectApi() {
         <Card className="divide-y divide-slate-100">
           {steps.map((s, i) => (
             <div key={s.title} className="flex gap-4 p-4">
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-50 text-sm font-semibold text-brand-700">{i + 1}</span>
+              <span className="w-5 shrink-0 font-display text-[1.15rem] leading-tight text-brand-600">{i + 1}</span>
               <div className="min-w-0 text-sm">
                 <p className="font-medium text-slate-900">{s.title} <span className="ml-1 font-normal text-slate-500">· {s.call}</span></p>
                 <p className="mt-0.5 text-slate-600">{s.text}</p>

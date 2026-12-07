@@ -1,13 +1,13 @@
 import clsx from 'clsx';
-import { CheckCircle2, Cloud, PartyPopper, Pencil, Send, UserCheck } from 'lucide-react';
+import { CheckCircle2, PartyPopper, Pencil, Send, UserCheck } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { Avatar, Button, Callout, SENDING_MS, SendingScreen } from '../../components/ui';
+import { Button, Callout, SENDING_MS, SendingScreen } from '../../components/ui';
 import { changeStepIds, visibleSteps } from '../../store/selectors';
 import { stepMeta } from '../../store/steps';
 import type { Party, StepId } from '../../store/types';
 import { useStore } from '../../store/useStore';
-import { CoastlineMark } from '../retailer/RetailerShell';
+import { CoastlineMark, PoweredBy } from '../retailer/RetailerShell';
 import { Checklist } from './Checklist';
 import { HandOffModal } from './HandOffModal';
 import { SetupContext, type SetupCtx } from './SetupContext';
@@ -101,6 +101,14 @@ export function SetupShell() {
     const open = fixing.find((id) => steps.find((s) => s.id === id)?.status !== 'done') ?? 'review';
     return <Navigate to={`${base}/${open}`} replace />;
   }
+  // a step further on than the first unfinished one (typed in the address bar) goes back to that one,
+  // the same rule the step list uses, so Review can't be reached before the steps it summarises
+  if (!shareId && !fixing && !submitted && step) {
+    // a step sent to a teammate doesn't hold the supplier back
+    const firstOpen = steps.findIndex((s) => s.status !== 'done' && !s.handOff);
+    const idx = steps.indexOf(step);
+    if (firstOpen !== -1 && idx > firstOpen && step.status === 'todo') return <Navigate to={`${base}/${steps[firstOpen]!.id}`} replace />;
+  }
 
   const delegator = (handOff?.by ?? supplier.primary.name).split(' ')[0]!;
   const teammate = shared ? { shareId: shareId!, steps: shared.map((s) => s.id), from: delegator } : undefined;
@@ -108,33 +116,32 @@ export function SetupShell() {
   const minutesInFlow = supplier.minutesInFlow ?? Math.max(1, Math.ceil(activeMs / 60_000));
 
   const header = (
-    <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
-      <div className="mx-auto flex h-14 max-w-[100rem] items-center gap-3 px-6">
-        <CoastlineMark size={28} />
-        <p className="font-semibold text-slate-900">Coastline Living <span className="font-normal text-slate-400">· Supplier Setup</span></p>
-        <span className="ml-3 hidden items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-1 text-xs text-slate-500 md:inline-flex">
-          <Cloud className="h-3.5 w-3.5" /> Saved · you can leave and come back
-        </span>
-        <div className="ml-auto flex items-center gap-4">
-          {!teammate && <span className="hidden text-xs text-slate-500 lg:inline">Time in this setup: <b className="text-slate-700">{minutesInFlow} min</b></span>}
-          <span className="flex items-center gap-2 text-sm text-slate-600">
-            <Avatar name={viewer.name} size={26} />
-            <span className="hidden sm:inline">{viewer.name.split(' ')[0]} · {supplier.name}</span>
-          </span>
-          <span className="text-xs text-slate-400">Powered by Flxpoint</span>
+    <header className="sticky top-0 z-30 border-b border-slate-200 bg-slate-50/95 backdrop-blur">
+      <div className="mx-auto flex h-16 max-w-[100rem] items-center gap-3 px-8">
+        <CoastlineMark size={26} />
+        <p className="font-display text-[1.3rem] font-medium leading-none tracking-[-0.01em] text-brand-600">Coastline Living</p>
+        <span className="ml-1 border-l border-slate-200 pl-3 text-sm text-slate-500">Supplier setup</span>
+        <div className="ml-auto flex items-center gap-6 text-sm">
+          <span className="hidden text-slate-500 md:inline">Saved as you go</span>
+          <span className="hidden text-slate-800 sm:inline">{viewer.name.split(' ')[0]} · {supplier.name}</span>
+          <PoweredBy />
         </div>
       </div>
     </header>
   );
+  // the welcome page lists the parts itself, so the step list on the left would only repeat it
+  const bare = step?.id === 'welcome' && !teammate;
   const layout = (main: ReactNode) => (
     <div className="min-h-screen bg-slate-50">
       {header}
-      <div className="mx-auto flex max-w-[100rem] gap-8 px-6 py-8">
-        <aside className="w-[14.5rem] shrink-0">
-          <div className="sticky top-[6.2857rem]">
-            <Checklist supplier={supplier} activeId={step?.id} viewer={viewer} onSelect={goTo} only={teammate?.steps ?? fixing} onlyFor={fixing ? 'changes' : 'teammate'} />
-          </div>
-        </aside>
+      <div className="mx-auto flex max-w-[100rem] gap-12 px-8 py-10">
+        {!bare && (
+          <aside className="w-[15rem] shrink-0">
+            <div className="sticky top-[7rem]">
+              <Checklist supplier={supplier} activeId={step?.id} viewer={viewer} onSelect={goTo} only={teammate?.steps ?? fixing} onlyFor={fixing ? 'changes' : 'teammate'} />
+            </div>
+          </aside>
+        )}
         <main className="min-w-0 flex-1">{main}</main>
       </div>
     </div>
@@ -144,9 +151,9 @@ export function SetupShell() {
   if (!step) {
     const titles = shared!.map((s) => stepMeta(s.id, supplier.connection?.method).title);
     return layout(
-      <div className={clsx('max-w-[45.7143rem] rounded-xl border border-emerald-200 bg-white p-8 text-center', justSent && 'reveal-pop')}>
-        <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 text-emerald-600"><PartyPopper className="h-6 w-6" /></span>
-        <h1 className="mt-4 text-[1.5714rem] font-semibold text-slate-900">Thanks, {viewer.name.split(' ')[0]}. That's everything {delegator} needed from you.</h1>
+      <div className={clsx('max-w-[45.7143rem] pt-6', justSent && 'reveal-pop')}>
+        <PartyPopper className="h-8 w-8 text-emerald-700" />
+        <h1 className="mt-4 text-[2.2rem] leading-tight text-brand-600">Thanks, {viewer.name.split(' ')[0]}. That's everything {delegator} needed from you.</h1>
         <p className="mt-2 text-slate-600">We let {delegator} know that <b>{titles.join(', ')}</b> {titles.length > 1 ? 'are' : 'is'} done. They'll take the rest of the setup from here. You can close this page.</p>
       </div>,
     );
@@ -221,13 +228,13 @@ export function SetupShell() {
     <SetupContext.Provider value={ctx}>
       {layout(<>
         {locked && (
-          <div className="mb-6 flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+          <div className="mb-6 flex items-center gap-2 rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
             <CheckCircle2 className="h-4 w-4 shrink-0" />
             <span><b>Sent to Coastline Living.</b> This is what you sent. To change it, use <b>Edit sent information</b> below.</span>
           </div>
         )}
         {sent && !locked && step.id !== 'review' && (
-          <div className="mb-6 flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <div className="mb-6 flex items-center gap-2 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900">
             <Pencil className="h-4 w-4 shrink-0" />
             <span><b>Editing, not sent yet.</b> Coastline still has your earlier version until you click <b>Send changes to Coastline</b>.</span>
           </div>
@@ -238,8 +245,8 @@ export function SetupShell() {
           </Callout>
         )}
         {sentToSomeone && !sent && (
-          <div className="mb-6 flex items-center gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm">
-            <Avatar name={step.owner.name} size={26} />
+          <div className="mb-6 flex items-center gap-3 rounded-lg bg-amber-50 px-4 py-3 text-sm">
+            <Send className="h-4 w-4 shrink-0 text-amber-700" />
             <span className="flex-1 text-slate-700">
               {step.status === 'done'
                 ? <><b>{step.owner.name.split(' ')[0]}</b> did this step. You can look it over or change it.</>
@@ -253,7 +260,7 @@ export function SetupShell() {
           </div>
         )}
         {teammate && (
-          <div className="mb-6 flex items-start gap-3 rounded-lg border border-brand-100 bg-brand-50 px-4 py-3 text-sm">
+          <div className="mb-6 flex items-start gap-3 rounded-lg bg-brand-50 px-4 py-3 text-sm">
             <Send className="mt-0.5 h-4 w-4 shrink-0 text-brand-700" />
             <div className="text-slate-700">
               <p><b>{delegator}</b> sent you {teammate.steps.length === 1 ? 'just this step' : `${teammate.steps.length} steps of the setup`}. The rest stays with them.</p>
@@ -278,9 +285,9 @@ export function SetupShell() {
 export function LinkMessage({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="flex min-h-screen items-center justify-center bg-slate-50 p-8">
-      <div className="max-w-md rounded-xl border border-slate-200 bg-white p-8 text-center">
+      <div className="max-w-md text-center">
         <div className="flex justify-center"><CoastlineMark size={32} /></div>
-        <h1 className="mt-4 text-lg font-semibold text-slate-900">{title}</h1>
+        <h1 className="mt-4 text-[1.8rem] leading-tight text-brand-600">{title}</h1>
         <p className="mt-2 text-sm leading-relaxed text-slate-600">{children}</p>
       </div>
     </div>

@@ -8,10 +8,10 @@ import { StepFrame } from '../StepFrame';
 type Choice = 'shopify' | 'upload' | 'ftp' | 'api' | 'edi' | 'mixed';
 
 const OPTIONS: RadioCardOption<Choice>[] = [
-  { value: 'shopify', icon: <ShoppingBag className="h-4 w-4" />, title: 'On my Shopify store', tech: 'Shopify app', subtitle: 'Your products and stock sync automatically' },
-  { value: 'upload', icon: <FileSpreadsheet className="h-4 w-4" />, title: 'In a spreadsheet', tech: 'CSV / Excel upload', subtitle: "Upload it here. We'll handle the format" },
+  { value: 'shopify', icon: <ShoppingBag className="h-4 w-4" />, title: 'On my Shopify store', tech: 'Shopify app', subtitle: 'Install our app once. Products and stock sync on their own.' },
+  { value: 'upload', icon: <FileSpreadsheet className="h-4 w-4" />, title: 'In a spreadsheet', tech: 'CSV / Excel upload', subtitle: 'Upload the file you already keep. Any columns work.' },
   { value: 'ftp', icon: <Server className="h-4 w-4" />, title: 'A file from our system', tech: 'FTP / SFTP', subtitle: 'Your system drops a file on a schedule' },
-  { value: 'api', icon: <Braces className="h-4 w-4" />, title: 'Our developers will connect', tech: 'Flxpoint API', subtitle: 'Your developers send stock and tracking through our API' },
+  { value: 'api', icon: <Braces className="h-4 w-4" />, title: 'Our developers will connect', tech: 'Flxpoint API', subtitle: 'Your developers send stock and tracking through the Flxpoint API' },
   { value: 'edi', icon: <Network className="h-4 w-4" />, title: 'We use EDI', tech: 'X12 EDI', subtitle: 'Standard business documents your system already sends to big retailers' },
   { value: 'mixed', icon: <Shuffle className="h-4 w-4" />, title: 'A mix of these', tech: 'Mixed', subtitle: 'e.g. stock by API, tracking by email' },
 ];
@@ -52,15 +52,11 @@ export function Method() {
     >
       <section className="space-y-3">
         <p className="text-sm font-medium text-slate-700">Most suppliers pick one of these</p>
-        <RadioCards
-          options={common}
-          value={choice} onChange={setChoice} columns={2}
-          className="[&>button]:p-5"
-        />
+        <RadioCards options={common} value={choice} onChange={setChoice} columns={2} size="lg" />
       </section>
 
       <section className="space-y-3">
-        <p className="text-sm font-medium text-slate-500">If your IT or EDI team connects your systems</p>
+        <p className="pt-2 text-sm font-medium text-slate-500">If your IT or EDI team connects your systems</p>
         <RadioCards options={other} value={choice} onChange={setChoice} columns={2} />
       </section>
 

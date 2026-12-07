@@ -174,7 +174,7 @@ export function reducer(state: AppState, a: Action): AppState {
         return {
           ...s,
           nudges: [...s.nudges, n],
-          timeline: [...s.timeline, { at: now, who: a.auto ? 'Coastline (auto)' : DANA.name, text: `Sent a nudge to ${(n.recipients ?? [n.to]).map((r) => r.name || r.email).join(', ')} about "${stepMeta(n.stepId, s.connection?.method).title}"` }],
+          timeline: [...s.timeline, { at: now, who: a.auto ? 'Coastline (auto)' : DANA.name, text: `Sent a reminder to ${(n.recipients ?? [n.to]).map((r) => r.name || r.email).join(', ')} about "${stepMeta(n.stepId, s.connection?.method).title}"` }],
         };
       });
 

@@ -55,7 +55,7 @@ export function SkuCheck() {
 
       {!allReady && (
         <>
-          <div className="rounded-xl bg-white p-4 text-sm text-slate-700 ring-1 ring-slate-200">
+          <div className="rounded-lg border border-slate-200 bg-white p-4 text-sm text-slate-700">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="font-medium text-slate-900">How to fix it in Shopify</p>
               <Button size="sm" variant="secondary" onClick={() => toast('In the real app this opens the product in your Shopify admin, in a new tab.', 'info')}>

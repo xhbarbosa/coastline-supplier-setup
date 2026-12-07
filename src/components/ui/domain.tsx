@@ -5,7 +5,6 @@ import {
 import { useRef, useState, type ReactNode } from 'react';
 import { fmtMoney } from '../../lib/csv/normalize';
 import type { Product } from '../../store/types';
-import { Badge } from './basics';
 
 // ---------- FileDrop ----------
 export function FileDrop({ onFile, accept = '.csv,.txt', label = 'Drop a file here, or click to choose', hint, className }: {
@@ -22,8 +21,8 @@ export function FileDrop({ onFile, accept = '.csv,.txt', label = 'Drop a file he
       onDragLeave={() => setOver(false)}
       onDrop={(e) => { e.preventDefault(); setOver(false); const f = e.dataTransfer.files[0]; if (f) onFile(f); }}
       className={clsx(
-        'flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed px-6 py-7 text-center transition-colors',
-        over ? 'border-brand-600 bg-brand-50' : 'border-slate-300 bg-white hover:border-slate-400',
+        'flex cursor-pointer flex-col items-center justify-center rounded-lg border border-dashed px-6 py-7 text-center transition-colors',
+        over ? 'border-brand-600 bg-brand-50' : 'border-slate-400 bg-white/60 hover:border-slate-600',
         className,
       )}
     >
@@ -54,8 +53,8 @@ export function ProductThumb({ p, className }: { p: Pick<Product, 'title' | 'opt
   const tint = TINT.find(([re]) => re.test(color))?.[1] ?? 'bg-brand-50 text-brand-600';
   if (!p.image) {
     return (
-      <div className={clsx('flex flex-col items-center justify-center gap-1 bg-slate-100 text-slate-400', className)}>
-        <ImageOff className="h-6 w-6" /><span className="text-[0.7rem]">No image yet</span>
+      <div className={clsx('flex items-center justify-center gap-1.5 bg-slate-50 text-[0.7857rem] text-slate-400', className)}>
+        <ImageOff className="h-4 w-4 shrink-0" /> <span>No image yet</span>
       </div>
     );
   }
@@ -73,36 +72,36 @@ export function ProductPreviewCard({ p, highlight, compact, audience = 'retailer
   const opts = Object.entries(p.options).filter(([, v]) => v);
   return (
     <div className={clsx(
-      'overflow-hidden rounded-xl border bg-white shadow-sm transition-colors',
+      'overflow-hidden rounded-lg border bg-white transition-colors',
       highlight === 'problem' ? 'border-red-300 ring-2 ring-red-100' : p.excluded ? 'border-slate-200 opacity-70' : 'border-slate-200',
     )}>
-      <ProductThumb p={p} className={compact ? 'h-24' : 'h-32'} />
+      <ProductThumb p={p} className={compact ? 'h-20' : 'h-28'} />
       <div className="space-y-1.5 p-3">
         <p className="line-clamp-2 text-sm font-semibold leading-snug text-slate-900">{p.title}</p>
         <p className="font-mono text-[0.7857rem] text-slate-400">{p.sku}</p>
         {opts.length > 0 && !compact && <p className="text-xs text-slate-500">{opts.map(([k, v]) => `${k}: ${v}`).join(' · ')}</p>}
-        <div className="grid grid-cols-3 gap-1 pt-1 text-xs">
+        <div className="grid grid-cols-3 gap-2 border-t border-slate-100 pt-2 text-xs">
           <PriceCell label={sup ? 'Wholesale' : 'Cost'} value={p.cost} bad={p.cost == null || (p.msrp != null && p.cost > p.msrp)} />
           <PriceCell label={sup ? 'Retail' : 'MSRP'} value={p.msrp} />
           <PriceCell label={sup ? 'Min. ad price' : 'MAP'} value={p.map} />
         </div>
-        <div className="flex flex-wrap items-center gap-1 pt-1">
-          {p.excluded ? <Badge tone="neutral">Left out · {p.excluded.reason}</Badge>
-            : p.allowBackorders ? <Badge tone="sky">Made to order · {p.leadDays && p.leadDays <= 7 ? '5–7' : p.leadDays} days</Badge>
-              : p.quantity > 0 ? <Badge tone="emerald">{p.quantity} in stock</Badge>
-                : <Badge tone="amber">Out of stock{p.restockDate ? ` · ${p.restockDate}` : ''}</Badge>}
-          {p.bundleOf?.length ? <Badge tone="violet">Bundle of {p.bundleOf.reduce((a, b) => a + b.qty, 0)}</Badge> : null}
-          {p.shipsSeparately && <Badge tone="neutral">Ships in own box</Badge>}
-        </div>
+        <p className="pt-0.5 text-xs">
+          {p.excluded ? <span className="text-slate-500">Left out · {p.excluded.reason}</span>
+            : p.allowBackorders ? <span className="text-slate-700">Made to order · {p.leadDays && p.leadDays <= 7 ? '5–7' : p.leadDays} days</span>
+              : p.quantity > 0 ? <span className="text-emerald-700">{p.quantity} in stock</span>
+                : <span className="text-amber-700">Out of stock{p.restockDate ? ` · ${p.restockDate}` : ''}</span>}
+          {p.bundleOf?.length ? <span className="text-slate-500"> · Bundle of {p.bundleOf.reduce((a, b) => a + b.qty, 0)}</span> : null}
+          {p.shipsSeparately && <span className="text-slate-500"> · Ships in own box</span>}
+        </p>
       </div>
     </div>
   );
 }
 function PriceCell({ label, value, bad }: { label: string; value?: number; bad?: boolean }) {
   return (
-    <div className={clsx('rounded-md px-1.5 py-1', bad ? 'bg-red-50 text-red-700' : 'bg-slate-50 text-slate-700')}>
-      <p className="text-[0.7143rem] uppercase tracking-wide text-slate-400">{label}</p>
-      <p className="font-medium">{value == null ? '–' : fmtMoney(value)}</p>
+    <div className={clsx(bad ? 'text-red-700' : 'text-slate-800')}>
+      <p className="text-[0.7857rem] text-slate-500">{label}</p>
+      <p className="font-medium tabular-nums">{value == null ? '–' : fmtMoney(value)}</p>
     </div>
   );
 }

@@ -89,7 +89,7 @@ export function ConnectFile() {
   return (
     <StepFrame
       title="Connect your file"
-      subtitle="Tell us where your product file lives. We'll test it and read a sample, so nothing is guessed."
+      subtitle="Tell us where your product file lives, then load a sample so you can check how Coastline reads it."
       onContinue={() => complete(`Connected the product file (${where === 'ftp_theirs' ? `SFTP ${ftp.host}${ftp.folder}` : where === 'ftp_hosted' ? 'Flxpoint-hosted folder' : 'upload'}, updates ${REQ_LABEL[freq]})`)}
       continueDisabled={!ready}
       continueHint={!serverOk ? 'Test the connection first' : !src ? 'Get a sample file' : undefined}
@@ -217,7 +217,11 @@ export function ConnectFile() {
                 <FileSpreadsheet className="h-4 w-4" /> Use Ridgeline's sample file
               </Button>
             )}
-            <FileDrop onFile={(f) => ingest(() => f.text(), f.name, where === 'ftp_theirs' ? 'server' : where === 'ftp_hosted' ? 'hosted' : 'upload')} hint="Or drop any CSV here. We read it in your browser." />
+            {/* the file comes from their server: an upload box here would be a second, confusing way in */}
+            {where !== 'ftp_theirs' && (
+              <FileDrop onFile={(f) => ingest(() => f.text(), f.name, where === 'ftp_hosted' ? 'hosted' : 'upload')}
+                label={where === 'ftp_hosted' ? 'Or drop a sample of the file your system will send' : 'Or drop your own CSV here, or click to choose'} />
+            )}
             {error && <Callout tone="error">{error}</Callout>}
           </>
         )}

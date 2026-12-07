@@ -3,7 +3,6 @@ import {
   Ban, BellRing, CheckCircle2, Mail, Plug, MessageSquareWarning, PencilLine, PlayCircle, Rocket, RotateCcw, Send, Users,
 } from 'lucide-react';
 import { useState, type ComponentType } from 'react';
-import { Avatar } from '../../components/ui';
 import { DANA } from '../../store/seed';
 import type { TimelineEvent } from '../../store/types';
 
@@ -25,7 +24,7 @@ function milestone(text: string): Milestone | undefined {
   if (/^Changed .* after sending/.test(text)) return { icon: PencilLine, tone: 'amber' };
   if (/^Declined/.test(text)) return { icon: Ban, tone: 'red' };
   if (/^Reopened/.test(text)) return { icon: RotateCcw, tone: 'slate' };
-  if (/nudge/i.test(text)) return { icon: BellRing, tone: 'slate' };
+  if (/nudge|reminder/i.test(text)) return { icon: BellRing, tone: 'slate' };
   if (/^Test order passed/.test(text)) return { icon: CheckCircle2, tone: 'emerald' };
   if (/^Connected /.test(text)) return { icon: Plug, tone: 'sky' };
   if (/^Sent ".*" to |^Took back/.test(text)) return { icon: Users, tone: 'sky' };
@@ -33,12 +32,12 @@ function milestone(text: string): Milestone | undefined {
 }
 
 const TONE: Record<Tone, string> = {
-  slate: 'bg-slate-100 text-slate-600',
-  sky: 'bg-sky-50 text-sky-700',
-  violet: 'bg-violet-50 text-violet-700',
-  emerald: 'bg-emerald-50 text-emerald-700',
-  amber: 'bg-amber-50 text-amber-700',
-  red: 'bg-red-50 text-red-700',
+  slate: 'text-slate-500',
+  sky: 'text-slate-700',
+  violet: 'text-brand-600',
+  emerald: 'text-emerald-700',
+  amber: 'text-amber-700',
+  red: 'text-red-700',
 };
 
 /** "Gabriel Barbosa de Araujo" → "Gabriel"; Coastline's own user reads "You". */
@@ -72,17 +71,14 @@ export function Timeline({ events }: { events: TimelineEvent[] }) {
     <div className="space-y-5">
       {days.map((d) => (
         <section key={d.key}>
-          <h3 className="mb-2.5 text-xs font-semibold uppercase tracking-wide text-slate-400">{dayLabel(d.at)}</h3>
+          <h3 className="mb-2.5 text-[0.8571rem] font-medium text-slate-500">{dayLabel(d.at)}</h3>
           <div className="space-y-3.5">
             {d.runs.map((r, i) => {
               const a = actor(r.who);
               return (
                 <div key={i}>
-                  <p className="mb-1.5 flex items-center gap-2 text-sm font-semibold text-slate-800">
-                    {a.avatar ? <Avatar name={a.avatar} size={22} /> : <span className="h-[22px] w-[22px] shrink-0 rounded-full bg-slate-200" />}
-                    {a.label}
-                  </p>
-                  <ol className="ml-[10px] space-y-2 border-l border-slate-200 pl-[18px]">
+                  <p className="mb-1.5 text-sm font-semibold text-slate-900">{a.label}</p>
+                  <ol className="ml-[3px] space-y-2 border-l border-slate-200 pl-[18px]">
                     {blocks(r.events).map((b, j) => (b.kind === 'one'
                       ? <Entry key={j} e={b.e} />
                       : <Details key={`${j}-${b.events[0]!.at}`} events={b.events} />))}
@@ -137,8 +133,8 @@ function Entry({ e }: { e: TimelineEvent }) {
   return (
     <li className="relative">
       {m ? (
-        <span className={clsx('absolute -left-[29px] top-0 flex h-[20px] w-[20px] items-center justify-center rounded-full ring-2 ring-white', TONE[m.tone])}>
-          <m.icon className="h-3 w-3" />
+        <span className={clsx('absolute -left-[27px] top-0 flex h-[18px] w-[18px] items-center justify-center bg-white', TONE[m.tone])}>
+          <m.icon className="h-3.5 w-3.5" />
         </span>
       ) : (
         <span className="absolute -left-[22px] top-[6px] h-[7px] w-[7px] rounded-full bg-slate-300 ring-2 ring-white" />

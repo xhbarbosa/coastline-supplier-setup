@@ -177,16 +177,17 @@ export function Mapping() {
       continueHint={todo ? `${todo} left to settle` : undefined}
     >
       {/* sticky progress: the whole page in one line */}
-      <div className="sticky top-[4.5714rem] z-20 -mb-4 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm shadow-sm">
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+      <div className="sticky top-[4rem] z-20 -mx-1 -mb-4 border-b border-slate-200 bg-slate-50/95 px-1 py-3 text-sm backdrop-blur">
+        <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1">
+          <span className="text-[1.0714rem] font-semibold text-slate-900">
+            {todo ? `${todo} left to settle` : <span className="text-emerald-700">All set. You can continue.</span>}
+          </span>
           <Progress done={!pending.length && !missingRequired.length && !extraLeft} label={pending.length ? `${pending.length} column${pending.length > 1 ? 's' : ''} to confirm` : missingRequired.length ? 'A required column is missing' : extraLeft ? `${extraLeft} more info Coastline asked for` : `${mapping.length} columns matched`} />
           <Progress done={!unresolved.length} label={blocking.length ? `${blocking.length - unresolved.length} of ${blocking.length} decisions made` : 'No decisions needed'} />
-          <span className="flex items-center gap-1.5 text-slate-500"><span className="h-2 w-2 rounded-full bg-amber-400" /> {warnings.length} defaults to check</span>
-          <span className="flex items-center gap-1.5 text-slate-500"><span className="h-2 w-2 rounded-full bg-sky-400" /> {autos.length} fixed for you</span>
-          <span className="ml-auto font-medium text-slate-800">{todo ? `${todo} to go` : <span className="text-emerald-700">All set. You can continue.</span>}</span>
+          <span className="ml-auto text-slate-500">{warnings.length} defaults applied · {autos.length} fixed for you</span>
         </div>
         {totalTodo > 0 && (
-          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100">
+          <div className="mt-2 h-1 overflow-hidden rounded-full bg-slate-200">
             <div className="h-full rounded-full bg-brand-600 transition-all" style={{ width: `${((totalTodo - todo) / totalTodo) * 100}%` }} />
           </div>
         )}
@@ -251,7 +252,7 @@ export function Mapping() {
       {(blocking.length > 0 || warnings.length > 0) && (
         <Section n={2} title="What we found" done={!unresolved.length}
           hint={<>Each one applies to the rows listed. Prefer to fix row by row? Type the value in the table below. <AiBadge label="Plain-English explanations" className="ml-1" /></>}>
-          <div className="space-y-2">
+          <div className="divide-y divide-slate-200 border-y border-slate-200 bg-white">
             {blocking.map((i) => <Finding key={i.id} issue={i} onFix={chooseFix} onInput={setInput} onSku={jump} focus={focus} />)}
             {warnings.map((i) => <Finding key={i.id} issue={i} onFix={chooseFix} onInput={setInput} onSku={jump} focus={focus} />)}
           </div>
@@ -302,11 +303,11 @@ function clearEdits(edits: CellEdits, skus: string[], col: EditableCol): CellEdi
 function Section({ n, title, hint, action, done, children }: { n: number; title: ReactNode; hint?: ReactNode; action?: ReactNode; done?: boolean; children: ReactNode }) {
   return (
     <section>
-      <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
+      <div className="mb-3 flex flex-wrap items-end justify-between gap-3 border-t border-slate-200 pt-4">
         <div>
-          <h2 className="flex items-center gap-2 font-semibold text-slate-900">
-            <span className={clsx('flex h-5 w-5 items-center justify-center rounded-full text-[0.7857rem]', done ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-600')}>
-              {done ? <Check className="h-3 w-3" /> : n}
+          <h2 className="flex items-baseline gap-3 text-[1.0714rem] font-semibold text-slate-900">
+            <span className="w-5 shrink-0 font-display text-[1.2rem] font-normal text-brand-600">
+              {done ? <CheckCircle2 className="h-4 w-4 translate-y-[2px] text-emerald-700" /> : n}
             </span>
             {title}
           </h2>
@@ -321,8 +322,8 @@ function Section({ n, title, hint, action, done, children }: { n: number; title:
 
 function Progress({ done, label }: { done: boolean; label: string }) {
   return (
-    <span className={clsx('flex items-center gap-1.5', done ? 'text-emerald-700' : 'font-medium text-slate-800')}>
-      {done ? <CheckCircle2 className="h-4 w-4" /> : <span className="h-2 w-2 rounded-full bg-red-500" />} {label}
+    <span className={clsx('flex items-center gap-1.5', done ? 'text-emerald-700' : 'text-red-700')}>
+      {done && <CheckCircle2 className="h-4 w-4" />} {label}
     </span>
   );
 }
@@ -352,14 +353,14 @@ function Finding({ issue: i, onFix, onInput, onSku, focus }: {
   const chosen = i.fixes.find((f) => f.id === selected);
   const Icon = tone === 'green' ? Check : isDecision ? AlertOctagon : AlertTriangle;
   return (
-    <Card id={`issue-${i.id}`} className={clsx('border-l-4 p-3.5', tone === 'red' ? 'border-l-red-500' : tone === 'green' ? 'border-l-emerald-500' : 'border-l-amber-400')}>
+    <div id={`issue-${i.id}`} className="px-4 py-4">
       <div className="flex gap-3">
         <Icon className={clsx('mt-0.5 h-4 w-4 shrink-0', tone === 'red' ? 'text-red-600' : tone === 'green' ? 'text-emerald-600' : 'text-amber-500')} />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
             <p className="font-medium text-slate-900">{i.title}</p>
-            <span className={clsx('rounded px-1.5 text-[0.7857rem] font-medium', isDecision ? 'bg-red-50 text-red-700' : 'bg-amber-50 text-amber-700')}>
-              {isDecision ? 'Needs your decision' : 'Default applied'}
+            <span className={clsx('text-[0.8571rem] font-medium', tone === 'green' ? 'text-emerald-700' : isDecision ? 'text-red-700' : 'text-amber-700')}>
+              {tone === 'green' ? 'Settled' : isDecision ? 'Needs your decision' : 'Default applied'}
             </span>
           </div>
           <p className="mt-0.5 text-sm text-slate-600">{i.detail}</p>
@@ -371,7 +372,7 @@ function Finding({ issue: i, onFix, onInput, onSku, focus }: {
             ) : i.fixes.map((f) => (
               <button key={f.id} type="button"
                 onClick={() => onFix(i, f.id, f.needsInput ? i.input ?? (f.needsInput === 'number' ? '0' : '') : undefined)}
-                className={clsx('inline-flex h-7 items-center gap-1 rounded-md px-2.5 text-xs font-medium ring-1 ring-inset transition',
+                className={clsx('inline-flex h-7 items-center gap-1 rounded-btn px-3 text-xs font-medium ring-1 ring-inset transition',
                   selected === f.id ? 'bg-brand-600 text-white ring-brand-600' : 'bg-white text-slate-700 ring-slate-300 hover:bg-slate-50')}>
                 {selected === f.id && <Check className="h-3 w-3" />} {f.label}
               </button>
@@ -391,7 +392,7 @@ function Finding({ issue: i, onFix, onInput, onSku, focus }: {
           {i.exportTip && <p className="mt-1.5 flex items-start gap-1.5 text-xs text-slate-500"><Lightbulb className="mt-px h-3.5 w-3.5 shrink-0 text-amber-500" /> Next time: {i.exportTip}</p>}
         </div>
       </div>
-    </Card>
+    </div>
   );
 }
 
@@ -479,7 +480,7 @@ function Sheet({ products, feedRows, bySku, edits, focus, onEdit }: {
                 className={clsx('border-b border-slate-100 align-top transition-colors', focus === key ? 'bg-brand-50/60' : rowTone && ROW_BG[rowTone], p.excluded && 'text-slate-400')}>
                 <td className={clsx('w-1 p-0', rowTone === 'red' ? 'bg-red-500' : rowTone === 'amber' ? 'bg-amber-400' : rowTone === 'green' ? 'bg-emerald-400' : '')} />
                 <Cell tone={cellTone('sku')} tip={tip('sku')} before={raw && (raw.v.sku ?? '').trim() !== p.sku ? raw.v.sku : undefined}>
-                  <span className="font-mono text-xs">{p.sku}</span>
+                  <span className="whitespace-nowrap font-mono text-xs">{p.sku}</span>
                 </Cell>
                 <Cell tone={cellTone('title')} tip={tip('title')} className="max-w-[15.7143rem]">
                   <span className="line-clamp-2">{p.title}</span>

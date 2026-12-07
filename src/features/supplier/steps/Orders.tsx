@@ -197,7 +197,7 @@ export function Orders() {
             <br /><span className="text-slate-600">Fulfilled without a number? Nothing comes back, so always add it.</span>
           </Callout>
         )}
-        {channel === 'email' && <Callout tone="info">Click <b>Add tracking</b> in the order email, pick the carrier and paste the number. No reply to write, nothing to format.</Callout>}
+        {channel === 'email' && <Callout tone="info">Click <b>Add tracking</b> in the order email, pick the carrier and paste the number.</Callout>}
         {channel === 'file' && (
           <Callout tone="info">
             Drop a tracking file in <code className="rounded bg-white px-1">/tracking</code>. <ProtoNote><Tech>Get Shipments</Tech></ProtoNote>

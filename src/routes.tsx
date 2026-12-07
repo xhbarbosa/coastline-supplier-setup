@@ -11,6 +11,7 @@ import { useStore } from './store/useStore';
 import { currentStep, visibleSteps } from './store/selectors';
 import { fmtDate } from './lib/time';
 import type { ReactNode } from 'react';
+import { useTheme } from './lib/theme';
 
 /** /invite/<token> → the step the supplier should be on */
 function SetupRedirect() {
@@ -39,6 +40,7 @@ function DeclinedGate({ children }: { children: ReactNode }) {
 /** What the supplier opens from the invite email: no login, the token is the key. */
 function SupplierApp() {
   const { token } = useParams();
+  useTheme('coast');
   return (
     <StoreProvider mode={{ kind: 'supplier', token: token! }}>
       <DeclinedGate>
@@ -56,6 +58,7 @@ function SupplierApp() {
 }
 
 function RetailerApp() {
+  useTheme('flx');
   return (
     <RequireAuth>
       {(session) => (

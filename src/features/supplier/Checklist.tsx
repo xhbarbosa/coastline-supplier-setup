@@ -1,6 +1,5 @@
 import clsx from 'clsx';
-import { AlertCircle, CheckCircle2, Circle, CircleDot, ListChecks } from 'lucide-react';
-import { Avatar, Tooltip } from '../../components/ui';
+import { AlertCircle, CheckCircle2, Circle, CircleDot } from 'lucide-react';
 import { progress, visibleSteps } from '../../store/selectors';
 import { GROUPS, stepMeta } from '../../store/steps';
 import type { Party, StepId, Supplier } from '../../store/types';
@@ -15,34 +14,36 @@ export function Checklist({ supplier, activeId, viewer, onSelect, only, onlyFor 
   const method = supplier.connection?.method;
   if (only) return <TeammateList supplier={supplier} only={only} activeId={activeId} onSelect={onSelect} changes={onlyFor === 'changes'} />;
   const steps = visibleSteps(supplier);
-  const firstOpen = steps.findIndex((s) => s.status !== 'done');
+  const firstOpen = steps.findIndex((s) => s.status !== 'done' && !s.handOff);
   const reachable = (i: number) => firstOpen === -1 || i <= firstOpen || steps[i]!.status !== 'todo' || supplier.stage === 'submitted' || supplier.stage === 'live';
   const pr = progress(supplier);
   const sent = supplier.stage === 'submitted' || supplier.stage === 'live';
 
   return (
-    <nav className="space-y-3.5" aria-label="Setup steps">
+    <nav className="space-y-4" aria-label="Setup steps">
       {sent ? (
-        <div className="flex items-center gap-1.5 text-sm font-medium text-emerald-700">
+        <p className="flex items-center gap-1.5 text-sm font-medium text-emerald-700">
           <CheckCircle2 className="h-4 w-4" /> {supplier.stage === 'live' ? 'Live on Coastline' : 'Sent to Coastline'}
-        </div>
+        </p>
       ) : (
-        <div className="flex items-center gap-1.5 text-sm text-slate-500">
-          <ListChecks className="h-4 w-4" />
-          {pr.done < pr.total ? <>{pr.done} of {pr.total} steps done</> : <>All steps done</>}
+        <div>
+          <p className="text-sm text-slate-600">
+            {pr.done < pr.total ? <><span className="font-semibold text-slate-900">{pr.done} of {pr.total}</span> steps done</> : <span className="font-semibold text-slate-900">All steps done</span>}
+          </p>
+          <div className="mt-2 h-1 overflow-hidden rounded-full bg-slate-200">
+            <div className="h-full rounded-full bg-brand-600 transition-all" style={{ width: `${Math.round((pr.done / Math.max(1, pr.total)) * 100)}%` }} />
+          </div>
         </div>
       )}
-      {GROUPS.map((g, gi) => {
+      {GROUPS.map((g) => {
         const inGroup = steps.filter((s) => s.group === g.id);
-        const allDone = inGroup.length > 0 && inGroup.every((s) => s.status === 'done');
+        // a group label only when it holds more than one step, so "Orders & tracking" isn't said twice
+        const labelled = inGroup.length !== 1;
         return (
           <div key={g.id}>
-            <p className={clsx('mb-1 flex items-center gap-2 text-[0.7rem] font-semibold uppercase tracking-wide', allDone ? 'text-emerald-700' : 'text-slate-400')}>
-              <span className={clsx('flex h-5 w-5 items-center justify-center rounded-full text-[0.7857rem]', allDone ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600')}>{gi + 1}</span>
-              {g.title}
-            </p>
+            {labelled && <p className="mb-1 px-2 text-[0.8rem] font-medium text-slate-500">{g.title}</p>}
             {inGroup.length === 0 ? (
-              <p className="ml-7 text-xs text-slate-400">{g.id === 'products' ? 'Depends on how you connect' : 'Handled with your team'}</p>
+              <p className="px-2 text-[0.8rem] text-slate-400">{g.id === 'products' ? 'Depends on how you connect' : 'Handled with your team'}</p>
             ) : (
               <ul className="space-y-0.5">
                 {inGroup.map((s) => {
@@ -56,17 +57,19 @@ export function Checklist({ supplier, activeId, viewer, onSelect, only, onlyFor 
                       <button
                         type="button" disabled={!can} onClick={() => onSelect(s.id)}
                         className={clsx(
-                          'flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-[0.86rem] transition-colors',
-                          active ? 'bg-brand-50 font-medium text-brand-800' : can ? 'text-slate-700 hover:bg-slate-100' : 'cursor-default text-slate-400',
+                          'flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left text-[0.9rem] leading-snug transition-colors',
+                          active ? 'bg-white font-medium text-slate-900 ring-1 ring-slate-200' : can ? 'text-slate-700 hover:bg-white' : 'cursor-default text-slate-400',
                         )}
                       >
                         <StatusIcon status={s.status} active={active} />
-                        <span className="min-w-0 flex-1 truncate">{meta.title}</span>
-                        {s.handOff && (
-                          <Tooltip text={s.status === 'done' ? `${s.owner.name} did this` : handedToOther ? `${s.owner.name} is working on this` : `Sent to ${s.owner.name}`}>
-                            <Avatar name={s.owner.name} size={20} />
-                          </Tooltip>
-                        )}
+                        <span className="min-w-0 flex-1">
+                          {meta.title}
+                          {s.handOff && (
+                            <span className="block text-[0.8rem] font-normal text-slate-500">
+                              {s.status === 'done' ? `Done by ${s.owner.name.split(' ')[0]}` : handedToOther ? `With ${s.owner.name.split(' ')[0]}` : `Sent to ${s.owner.name.split(' ')[0]}`}
+                            </span>
+                          )}
+                        </span>
                       </button>
                     </li>
                   );
@@ -88,22 +91,21 @@ function TeammateList({ supplier, only, activeId, onSelect, changes }: {
   const left = steps.filter((s) => s.status !== 'done').length;
   return (
     <nav className="space-y-3.5" aria-label="Your steps">
-      <div className="flex items-center gap-1.5 text-sm text-slate-500">
-        <ListChecks className="h-4 w-4" />
+      <div className="text-sm text-slate-600">
         {left > 0 ? <>{steps.length - left} of {steps.length} done</> : changes ? <>All done</> : <>All sent back</>}
       </div>
       <div>
-        <p className="mb-1 text-[0.7rem] font-semibold uppercase tracking-wide text-slate-400">{changes ? 'Coastline asked to change' : 'Sent to you'}</p>
+        <p className="mb-1 px-2 text-[0.8rem] font-medium text-slate-500">{changes ? 'Coastline asked to change' : 'Sent to you'}</p>
         <ul className="space-y-0.5">
           {steps.map((s) => {
             const active = s.id === activeId;
             return (
               <li key={s.id}>
                 <button type="button" onClick={() => onSelect(s.id)}
-                  className={clsx('flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-[0.86rem] transition-colors',
-                    active ? 'bg-brand-50 font-medium text-brand-800' : 'text-slate-700 hover:bg-slate-100')}>
+                  className={clsx('flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left text-[0.9rem] leading-snug transition-colors',
+                    active ? 'bg-white font-medium text-slate-900 ring-1 ring-slate-200' : 'text-slate-700 hover:bg-white')}>
                   <StatusIcon status={s.status} active={active} />
-                  <span className="min-w-0 flex-1 truncate">{stepMeta(s.id, method).title}</span>
+                  <span className="min-w-0 flex-1">{stepMeta(s.id, method).title}</span>
                 </button>
               </li>
             );
@@ -118,8 +120,9 @@ function TeammateList({ supplier, only, activeId, onSelect, changes }: {
 }
 
 function StatusIcon({ status, active }: { status: string; active: boolean }) {
-  if (status === 'done') return <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />;
-  if (status === 'needs_changes') return <AlertCircle className="h-4 w-4 shrink-0 text-amber-600" />;
-  if (active || status === 'in_progress') return <CircleDot className="h-4 w-4 shrink-0 text-brand-600" />;
-  return <Circle className="h-4 w-4 shrink-0 text-slate-300" />;
+  const cls = 'mt-[0.1rem] h-4 w-4 shrink-0';
+  if (status === 'done') return <CheckCircle2 className={clsx(cls, 'text-emerald-700')} />;
+  if (status === 'needs_changes') return <AlertCircle className={clsx(cls, 'text-amber-600')} />;
+  if (active || status === 'in_progress') return <CircleDot className={clsx(cls, 'text-brand-600')} />;
+  return <Circle className={clsx(cls, 'text-slate-300')} />;
 }

@@ -238,7 +238,7 @@ function Spec({ label, children }: { label: string; children: React.ReactNode })
 function Next({ n, children }: { n: number; children: React.ReactNode }) {
   return (
     <li className="flex gap-3">
-      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-semibold text-slate-600">{n}</span>
+      <span className="w-4 shrink-0 font-display text-[1.05rem] leading-tight text-brand-600">{n}</span>
       <span className="pt-0.5">{children}</span>
     </li>
   );

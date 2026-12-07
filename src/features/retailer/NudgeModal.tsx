@@ -82,20 +82,20 @@ export function NudgeModal({ supplier, onClose }: { supplier: Supplier | null; o
       await flush(); // the server reads the nudge from the database
     } catch {
       setSending(false);
-      toast("We couldn't save the nudge. Check your connection and try again.", 'info');
+      toast("We couldn't save the reminder. Check your connection and try again.", 'info');
       return;
     }
     const r = await emailNotify(supplier.inviteToken, 'nudge');
     setSending(false);
     const who = recipients.length === 1 ? (firstName(recipients[0] as Row) || recipients[0]!.email) : `${recipients.length} people`;
-    toast(notifyToast({ ...r, to: recipients.length === 1 ? r.to : undefined }, who, 'Nudge'), r.sent ? undefined : 'info');
+    toast(notifyToast({ ...r, to: recipients.length === 1 ? r.to : undefined }, who, 'Reminder'), r.sent ? undefined : 'info');
     onClose();
   };
 
   return (
     <Modal
-      open onClose={onClose} title={`Nudge ${supplier.name}`} width={600}
-      footer={<><Button variant="ghost" onClick={onClose}>Cancel</Button><Button onClick={send} loading={sending} disabled={touched && !valid}>Send nudge</Button></>}
+      open onClose={onClose} title={`Send ${supplier.name} a reminder`} width={600}
+      footer={<><Button variant="ghost" onClick={onClose}>Cancel</Button><Button onClick={send} loading={sending} disabled={touched && !valid}>Send reminder</Button></>}
     >
       <div className="space-y-4">
         <div>
@@ -142,9 +142,9 @@ export function NudgeModal({ supplier, onClose }: { supplier: Supplier | null; o
         </div>
         <Field label="Subject"><Input value={subject} onChange={(e) => setSubject(e.target.value)} invalid={touched && !subject.trim()} /></Field>
         <Field label="Message"><Textarea rows={8} value={body} onChange={(e) => setBody(e.target.value)} /></Field>
-        <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm">
+        <div className="rounded-lg bg-slate-50 p-3 text-sm">
           <p className="text-xs text-slate-500">The email ends with a button that opens the exact step:</p>
-          <span className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-medium text-white">
+          <span className="mt-2 inline-flex items-center gap-1.5 rounded-md bg-[#1E3A4C] px-3 py-1.5 text-sm font-medium text-white">
             {msg.cta} <ArrowRight className="h-3.5 w-3.5" />
           </span>
         </div>

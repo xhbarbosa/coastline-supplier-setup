@@ -81,7 +81,7 @@ export function Questions() {
           <div className="space-y-3">
             {Object.entries(byProduct).map(([product, vs]) => (
               <div key={product}>
-                <p className="mb-1 text-xs font-medium uppercase tracking-wide text-slate-400">{product} · {vs.length}</p>
+                <p className="mb-1 text-xs font-medium text-slate-500">{product} · {vs.length}</p>
                 <div className="grid gap-1 md:grid-cols-2">
                   {vs.map((v) => (
                     <Checkbox key={v.key} disabled={!mtoOn} checked={mtoOn && mto.has(v.key)}

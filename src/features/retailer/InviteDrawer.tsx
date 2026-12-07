@@ -147,34 +147,32 @@ export function InviteDrawer({ open, onClose }: { open: boolean; onClose: () => 
             <div>
               <p className="text-sm font-medium text-slate-700">Required product info</p>
               <p className="mb-2 text-xs text-slate-500">The setup won't let them finish without these.</p>
-              <div className="flex flex-col items-start gap-1.5">
+              <div className="flex flex-col items-start gap-0.5">
                 {FIELD_CHOICES.map((f) => {
                   const on = req.requiredFields.includes(f);
                   const locked = LOCKED.includes(f);
                   return (
                     <button key={f} type="button" onClick={() => toggleField(f)} disabled={locked} aria-pressed={on}
                       title={locked ? 'Always required: without it Coastline cannot list or order the product' : FIELD[f].help}
-                      className={clsx('inline-flex items-center gap-2 rounded-full border px-3 py-1 text-sm',
-                        on ? 'border-brand-600 bg-brand-50 text-brand-800' : 'border-slate-300 bg-white text-slate-600 hover:bg-slate-50',
-                        locked && 'cursor-default')}>
-                      {locked ? <Lock className="h-3 w-3" /> : on ? <Check className="h-3 w-3" /> : <Plus className="h-3 w-3 text-slate-400" />}
+                      className={clsx('inline-flex items-center gap-2.5 py-1 text-left text-sm', on ? 'text-slate-900' : 'text-slate-600 hover:text-slate-900', locked && 'cursor-default')}>
+                      <Box on={on} muted={locked} />
                       {FIELD[f].label}
-                      {locked && <span className="text-xs text-brand-700/70">always required</span>}
+                      {locked && <span className="text-xs text-slate-400">Always required</span>}
                     </button>
                   );
                 })}
                 {custom.map((name) => (
-                  <span key={name} className="inline-flex items-center gap-2 rounded-full border border-brand-600 bg-brand-50 px-3 py-1 text-sm text-brand-800">
-                    <Check className="h-3 w-3" /> {name}
-                    <span className="text-xs text-brand-700/70">added by you</span>
+                  <span key={name} className="inline-flex items-center gap-2.5 py-1 text-sm text-slate-900">
+                    <Box on /> {name}
+                    <span className="text-xs text-slate-400">Added by you</span>
                     <button type="button" aria-label={`Remove ${name}`} onClick={() => setReq({ customFields: custom.filter((x) => x !== name) })}
-                      className="-mr-1 rounded-full p-0.5 text-brand-700 hover:bg-brand-100"><X className="h-3 w-3" /></button>
+                      className="rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"><X className="h-3.5 w-3.5" /></button>
                   </span>
                 ))}
                 {adding === undefined ? (
                   <button type="button" onClick={() => setAdding('')}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-dashed border-slate-300 px-3 py-1 text-sm text-slate-600 hover:border-brand-600 hover:text-brand-700">
-                    <Plus className="h-3 w-3" /> Add other info
+                    className="mt-1 inline-flex items-center gap-1.5 py-1 text-sm font-medium text-brand-600 hover:text-brand-700">
+                    <Plus className="h-3.5 w-3.5" /> Add other info
                   </button>
                 ) : (
                   <span className="flex items-center gap-2">
@@ -234,7 +232,7 @@ export function InviteDrawer({ open, onClose }: { open: boolean; onClose: () => 
         <div className="bg-slate-50 p-6">
           <div className="sticky top-0 space-y-3">
             <div className="flex items-center justify-between">
-              <p className="text-xs font-medium uppercase tracking-wide text-slate-400">Supplier's email preview</p>
+              <p className="text-sm font-medium text-slate-500">The email they get</p>
             </div>
             <EmailPreview d={d} />
           </div>
@@ -308,7 +306,7 @@ function EmailPreview({ d }: { d: Draft }) {
   const first = d.contactName.trim().split(' ')[0] || 'there';
   const company = d.company.trim() || 'your company';
   return (
-    <div className="overflow-hidden rounded-xl border border-slate-200 bg-white text-sm shadow-sm">
+    <div className="overflow-hidden rounded-lg border border-slate-200 bg-white text-sm">
       <div className="space-y-1 border-b border-slate-100 px-4 py-3 text-xs text-slate-500">
         <p><span className="inline-block w-14">From</span><span className="text-slate-700">{DANA.name} at Coastline Living</span></p>
         <p><span className="inline-block w-14">To</span><span className="text-slate-700">{d.email.trim() || 'contact@supplier.com'}</span></p>
@@ -323,7 +321,7 @@ function EmailPreview({ d }: { d: Draft }) {
             {needs(d.requirements).map((n) => <li key={n}>{n}</li>)}
           </ul>
         </div>
-        <span className="inline-flex items-center gap-1.5 rounded-lg bg-brand-600 px-4 py-2 font-medium text-white">Start your setup</span>
+        <span className="inline-flex items-center gap-1.5 rounded-md bg-[#1E3A4C] px-4 py-2 font-medium text-white">Start your setup</span>
         <p className="text-xs text-slate-500">You can stop and come back; we save as you go. No passwords by email, ever.</p>
         <p>Thanks!<br />{DANA.name}, {DANA.title}</p>
       </div>
@@ -336,4 +334,14 @@ function EmailPreview({ d }: { d: Draft }) {
 function sentence(xs: string[]): string {
   const t = xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}` : xs[0] ?? '';
   return t.charAt(0).toUpperCase() + t.slice(1);
+}
+
+/** A checkbox look for the field list (the row itself is the button). */
+function Box({ on, muted }: { on?: boolean; muted?: boolean }) {
+  return (
+    <span className={clsx('flex h-4 w-4 shrink-0 items-center justify-center rounded-[0.2rem] border',
+      on ? (muted ? 'border-slate-400 bg-slate-400 text-white' : 'border-brand-600 bg-brand-600 text-white') : 'border-slate-400 bg-white')}>
+      {on && <Check className="h-3 w-3" strokeWidth={3} />}
+    </span>
+  );
 }
