@@ -4,7 +4,7 @@ import { useState, type ReactNode } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import { MethodLabel } from '../../components/domain/methodIcon';
 import {
-  Avatar, Button, Callout, Card, Checkbox, Field, Modal, OwnerChip, ProductPreviewCard, Select, StatusPill, Tech, Textarea, Tooltip, useToast,
+  Avatar, Button, Callout, Card, Checkbox, Field, Modal, OwnerChip, ProductPreviewCard, Select, SENDING_MS, SendingScreen, StatusPill, Tech, Textarea, Tooltip, useToast,
 } from '../../components/ui';
 import { emailNotify, notifyToast } from '../../lib/notify';
 import { isResolved } from '../../lib/rules';
@@ -28,6 +28,9 @@ export function SupplierDetail() {
   const toast = useToast();
   const [asking, setAsking] = useState(false);
   const [approving, setApproving] = useState(false);
+  // going live: the page empties to "Going live…", then comes back live with the news on top
+  const [phase, setPhase] = useState<'idle' | 'going' | 'live'>('idle');
+  const [liveNote, setLiveNote] = useState('');
   const [declining, setDeclining] = useState(false);
   if (!s) return <Navigate to="/coastline" replace />;
 
@@ -37,25 +40,39 @@ export function SupplierDetail() {
   const declined = s.stage === 'declined';
   const isEdi = s.connection?.method === 'edi';
   const blockedByEdi = isEdi && !ediTestPassed(s);
+  const first = s.primary.name.split(' ')[0]!;
   const approve = async () => {
     if (approving) return;
     setApproving(true);
+    window.scrollTo({ top: 0 });
+    setPhase('going');
+    const started = Date.now();
+    const pause = () => new Promise((ok) => setTimeout(ok, Math.max(0, SENDING_MS - (Date.now() - started))));
     dispatch({ type: 'APPROVE', id: s.id });
-    const live = isEdi ? `${s.name} is live. Flxpoint now sends real orders (850) by EDI.` : `${s.name} is live. Products start syncing on the next scheduled run.`;
+    const live = isEdi ? 'Flxpoint now sends them real orders (850) by EDI.' : 'Products start syncing on the next scheduled run.';
     try {
       await flush(); // the server reads the supplier from the database
     } catch {
+      await pause();
       setApproving(false);
-      toast(`${live} We couldn't save it yet, so no email went out. Check your connection.`, 'info');
+      setPhase('live');
+      setLiveNote(live);
+      toast("We couldn't save it yet, so no email went out. Check your connection.", 'info');
       return;
     }
     const r = await emailNotify(s.inviteToken, 'live');
+    await pause();
     setApproving(false);
-    const first = s.primary.name.split(' ')[0]!;
-    toast(`${live} ${r.sent ? `We emailed ${first}${r.to ? ` (${r.to})` : ''}.`
+    setPhase('live');
+    setLiveNote(`${live} ${r.sent ? `We emailed ${first}${r.to ? ` (${r.to})` : ''} with what happens next.`
       : r.reason === 'email_not_configured' ? `Email isn't set up on this server, so ${first} wasn't emailed.`
-        : `The email to ${first} didn't go out.`}`, r.sent ? undefined : 'info');
+        : `The email to ${first} didn't go out.`}`);
   };
+
+  if (phase === 'going') {
+    return <div className="pb-10"><SendingScreen title={`Going live with ${s.name}…`} sub={`Turning on the sync and letting ${first} know.`} /></div>;
+  }
+  const justLive = phase === 'live' && s.stage === 'live';
 
   return (
     <div className="pb-10">
@@ -63,7 +80,7 @@ export function SupplierDetail() {
         <ArrowLeft className="h-4 w-4" /> Suppliers
       </Link>
 
-      <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
+      <div className={clsx('mb-6 flex flex-wrap items-start justify-between gap-4', justLive && 'reveal-pop')}>
         <div className="flex items-center gap-4">
           <Avatar name={s.name} color={s.color} size={48} square />
           <div>
@@ -103,6 +120,16 @@ export function SupplierDetail() {
         </div>
       </div>
 
+      <div className={clsx(justLive && 'reveal-rise')}>
+      {justLive && (
+        <div className="mb-5 flex items-center gap-4 rounded-xl border border-emerald-200 bg-emerald-50 px-5 py-4">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-700"><Rocket className="h-5 w-5" /></span>
+          <div>
+            <p className="text-lg font-semibold text-emerald-900">{s.name} is live</p>
+            <p className="text-sm text-emerald-900">{liveNote}</p>
+          </div>
+        </div>
+      )}
       {declined && s.declined && (
         <Callout tone="error" className="mb-5" title={`You declined ${s.name} on ${fmtDate(s.declined.at)}.`}>
           <p>Their setup link is closed and they get no more nudges. Nothing was deleted, so you can reopen it.</p>
@@ -149,6 +176,7 @@ export function SupplierDetail() {
           <h2 className="mb-4 font-semibold text-slate-900">Timeline</h2>
           <Timeline events={s.timeline} />
         </Card>
+      </div>
       </div>
 
       {asking && <RequestChanges s={s} onClose={() => setAsking(false)} />}

@@ -1,7 +1,9 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { useLocation } from 'react-router-dom';
+import { fmtDate } from '../../../lib/time';
 import clsx from 'clsx';
-import { Check, CheckCircle2, Eye, Loader2, PartyPopper, Pencil, Send } from 'lucide-react';
-import { Button, Card, ProductPreviewCard, ProductThumb } from '../../../components/ui';
+import { Check, CheckCircle2, Eye, PartyPopper, Pencil, Send } from 'lucide-react';
+import { Button, Card, ProductPreviewCard, ProductThumb, SENDING_MS, SendingScreen } from '../../../components/ui';
 import { FIELD } from '../../../data/flxFields';
 import { fmtMoney } from '../../../lib/csv/normalize';
 import { LOCATIONS } from '../../../data/saltmarshShopify';
@@ -39,7 +41,7 @@ export function Review() {
     const t = setTimeout(() => {
       dispatch({ type: 'SUBMIT', id: supplier.id, who: viewer.name, minutes: minutesInFlow });
       setPhase('sent');
-    }, 1400);
+    }, SENDING_MS);
     return () => clearTimeout(t);
   }, [phase]); // eslint-disable-line react-hooks/exhaustive-deps
   // while Coastline's change request is open, only the reopened steps can be opened from here
@@ -58,23 +60,16 @@ export function Review() {
   ].filter(Boolean).join(' · ') || 'No rules';
   const placeholder = isPlaceholderMethod(m);
   const submittedAt = [...supplier.timeline].reverse().find((e) => e.text.startsWith('Sent the setup to Coastline'))?.at;
-  const sentAt = submittedAt ? new Date(submittedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : undefined;
+  const sentAt = submittedAt ? fmtDate(submittedAt) : undefined;
 
   const send = () => {
     window.scrollTo({ top: 0 });
     setPhase('sending');
   };
-  const reveal = phase === 'sent';
+  // also right after "Send changes to Coastline" on another step
+  const reveal = phase === 'sent' || !!(useLocation().state as { justSent?: boolean } | null)?.justSent;
 
-  if (phase === 'sending') {
-    return (
-      <div className="flex min-h-[28rem] max-w-[62rem] flex-col items-center justify-center text-center">
-        <Loader2 className="h-10 w-10 animate-spin text-brand-600" />
-        <p className="mt-5 text-[1.5714rem] font-semibold text-slate-900">Sending to Coastline Living…</p>
-        <p className="mt-1.5 text-slate-500">This only takes a moment.</p>
-      </div>
-    );
-  }
+  if (phase === 'sending') return <SendingScreen title="Sending to Coastline Living…" />;
 
   return (
     <StepFrame

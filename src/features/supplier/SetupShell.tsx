@@ -1,7 +1,8 @@
+import clsx from 'clsx';
 import { CheckCircle2, Cloud, PartyPopper, Pencil, Send, UserCheck } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Navigate, useNavigate, useParams } from 'react-router-dom';
-import { Avatar, Button, Callout } from '../../components/ui';
+import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Avatar, Button, Callout, SENDING_MS, SendingScreen } from '../../components/ui';
 import { changeStepIds, visibleSteps } from '../../store/selectors';
 import { stepMeta } from '../../store/steps';
 import type { Party, StepId } from '../../store/types';
@@ -27,6 +28,9 @@ export function SetupShell() {
   const [handOffOpen, setHandOffOpen] = useState(false);
   // after sending to Coastline, the invited person sees each step read-only until they choose to edit it
   const [editing, setEditing] = useState<StepId>();
+  // a short "Sending…" moment before the last send (a teammate's, or changes after sending to Coastline)
+  const [sendingTitle, setSendingTitle] = useState<string>();
+  const justSent = !!(useLocation().state as { justSent?: boolean } | null)?.justSent;
   // supplier mode holds exactly one supplier: the one this invite link belongs to
   const supplier = state.suppliers[0];
 
@@ -140,7 +144,7 @@ export function SetupShell() {
   if (!step) {
     const titles = shared!.map((s) => stepMeta(s.id, supplier.connection?.method).title);
     return layout(
-      <div className="max-w-[45.7143rem] rounded-xl border border-emerald-200 bg-white p-8 text-center">
+      <div className={clsx('max-w-[45.7143rem] rounded-xl border border-emerald-200 bg-white p-8 text-center', justSent && 'reveal-pop')}>
         <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 text-emerald-600"><PartyPopper className="h-6 w-6" /></span>
         <h1 className="mt-4 text-[1.5714rem] font-semibold text-slate-900">Thanks, {viewer.name.split(' ')[0]}. That's everything {delegator} needed from you.</h1>
         <p className="mt-2 text-slate-600">We let {delegator} know that <b>{titles.join(', ')}</b> {titles.length > 1 ? 'are' : 'is'} done. They'll take the rest of the setup from here. You can close this page.</p>
@@ -163,23 +167,36 @@ export function SetupShell() {
       if (prev) goTo(prev);
     },
     complete: (text) => {
-      dispatch({ type: 'COMPLETE_STEP', id: supplier.id, stepId: step.id, who: viewer.name, text });
+      const done = () => dispatch({ type: 'COMPLETE_STEP', id: supplier.id, stepId: step.id, who: viewer.name, text });
+      // the last send gets a short "Sending…" moment, then the result rises in
+      const sendThen = (title: string, finish: () => void) => {
+        window.scrollTo({ top: 0 });
+        setSendingTitle(title);
+        setTimeout(() => { finish(); setSendingTitle(undefined); }, SENDING_MS);
+      };
       if (shared) {
         const after = shared.slice(shared.indexOf(step) + 1).find((s) => s.status !== 'done')
           ?? shared.find((s) => s !== step && s.status !== 'done');
-        if (after) { goTo(after.id); return; }
-        dispatch({ type: 'UPDATE_SUPPLIER', id: supplier.id, patch: {}, event: { who: viewer.name, text: `Sent "${meta.title}" back to ${delegator}` } });
-        nav(base);
-        return;
-      }
-      if (fixing) {
-        const rest = fixing.slice(fixing.indexOf(step.id) + 1);
-        goTo(rest.find((id) => id !== 'review' && supplier.steps.find((s) => s.id === id)?.status !== 'done') ?? 'review');
+        if (after) { done(); goTo(after.id); return; }
+        sendThen(`Sending to ${delegator}…`, () => {
+          done();
+          dispatch({ type: 'UPDATE_SUPPLIER', id: supplier.id, patch: {}, event: { who: viewer.name, text: `Sent "${meta.title}" back to ${delegator}` } });
+          nav(base, { state: { justSent: true } });
+        });
         return;
       }
       if (sent) {
-        dispatch({ type: 'UPDATE_SUPPLIER', id: supplier.id, patch: {}, event: { who: viewer.name, text: `Changed "${meta.title}" after sending it to Coastline` } });
-        goTo('review');
+        sendThen('Sending your changes to Coastline Living…', () => {
+          done();
+          dispatch({ type: 'UPDATE_SUPPLIER', id: supplier.id, patch: {}, event: { who: viewer.name, text: `Changed "${meta.title}" after sending it to Coastline` } });
+          nav(`${base}/review`, { state: { justSent: true } });
+        });
+        return;
+      }
+      done();
+      if (fixing) {
+        const rest = fixing.slice(fixing.indexOf(step.id) + 1);
+        goTo(rest.find((id) => id !== 'review' && supplier.steps.find((s) => s.id === id)?.status !== 'done') ?? 'review');
         return;
       }
       // the method step can change the visible list, so recompute from the method chosen
@@ -197,6 +214,8 @@ export function SetupShell() {
   const changeReq = supplier.changeRequest && changeStepIds(supplier.changeRequest).includes(step.id) && step.status === 'needs_changes' ? supplier.changeRequest : undefined;
   // the person invited, looking at a step they sent to someone (TAKE_BACK clears handOff)
   const sentToSomeone = !teammate && step.handOff;
+
+  if (sendingTitle) return layout(<SendingScreen title={sendingTitle} />);
 
   return (
     <SetupContext.Provider value={ctx}>

@@ -1,10 +1,24 @@
 import clsx from 'clsx';
-import { AlertTriangle, CheckCircle2, ChevronDown, Info, Lock, Sparkles, X } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ChevronDown, Info, Loader2, Lock, Sparkles, X } from 'lucide-react';
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { useProtoNotes } from '../../demo/protoNotes';
 import { Tooltip } from './basics';
 
 // ---------- Callout ----------
+/** The short pause after a send or a go-live: the page empties to one line, then the result rises in (index.css .reveal-*). */
+export function SendingScreen({ title, sub = 'This only takes a moment.' }: { title: ReactNode; sub?: ReactNode }) {
+  return (
+    <div className="flex min-h-[28rem] max-w-[62rem] flex-col items-center justify-center text-center" role="status" aria-live="polite">
+      <Loader2 className="h-10 w-10 animate-spin text-brand-600" />
+      <p className="mt-5 text-[1.5714rem] font-semibold text-slate-900">{title}</p>
+      <p className="mt-1.5 text-slate-500">{sub}</p>
+    </div>
+  );
+}
+
+/** How long the sending screen stays, so it reads as a moment and not a flicker. */
+export const SENDING_MS = 1400;
+
 export function Callout({ tone = 'info', title, children, action, className }: {
   tone?: 'info' | 'warn' | 'success' | 'error'; title?: ReactNode; children?: ReactNode; action?: ReactNode; className?: string;
 }) {
