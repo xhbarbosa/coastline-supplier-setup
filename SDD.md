@@ -639,7 +639,7 @@ Continue needs: no pending column, no missing required field, no unresolved bloc
 
 **shipping**
 - Carriers (chips: USPS, UPS, FedEx, DHL, Other).
-- Ship days (Mon–Fri toggles).
+- Ship days (Mon–Sun toggles, saved in week order; Sat/Sun added Dec 7). A saved answer with no rule ticked reopens with **No rules** ticked.
 - Handling time (select 1–5 business days; no minimum from the reseller, who sees it at approval).
 - "Items that ship in their own box" (pre-filled from notes: reed diffusers).
 - **Selling rules** (plain words), pre-filled from the price-list footer with an AiBadge "Found in your price list":
@@ -654,7 +654,7 @@ Continue needs: no pending column, no missing required field, no unresolved bloc
 - A summary card per group with Edit links.
 - "Your time in this setup: N min" (big).
 - Checkbox "I confirm this is correct".
-- **Send to Coastline Living** → success page: "Sent! Dana will review it, usually within a day. We'll email you when you're live. Nothing else needed from you." Stage submitted.
+- **Send to Coastline Living** → stage submitted, and this page becomes the "Sent to Coastline Living" view described in §8.8 (what was sent, with View → Edit sent information).
 
 **Placeholders (connect step for API / EDI / Mixed)**
 - **API:**
