@@ -213,7 +213,7 @@ export interface Business { paymentTerms?: 'net30' | 'net15' | 'prepaid'; w9Uplo
 export interface TimelineEvent { at: number; who: string; text: string }
 export interface Nudge { at: number; auto: boolean; to: Party; stepId: StepId; message: string }
 
-export type Stage = 'invited' | 'in_progress' | 'submitted' | 'changes_requested' | 'live';
+export type Stage = 'invited' | 'in_progress' | 'submitted' | 'changes_requested' | 'live' | 'declined';
 export interface Supplier {
   id: SupplierId; name: string; initials: string; color: string;
   persona: 'small_brand' | 'mid_distributor' | 'large_distributor';
@@ -490,6 +490,8 @@ Generated from the catalog + notes:
 - Row click → R3. Nudged rows show "Nudged automatically · today" under the idle value.
 - Auto-nudge settings line above the table: "Auto-nudge after [2] idle days ☑". It's editable.
 - **Nudge modal:** To (ball owner), subject "Quick nudge: your Coastline Living setup", body pre-filled with the step name, what's left ("about 6 minutes"), and a deep link "Continue where you left off → Fix issues". Send → toast "Nudge sent to Marcus (simulated)", timeline entry.
+  - *Dec 7: the nudge is a real email.* Send saves the nudge (with Dana's edited text, subject and button label), then `api/notify.ts` (kind `nudge`, reseller auth, row read under RLS) emails it through Resend to the ball owner; the button opens their step (a teammate gets their `/t/<shareId>` link). Toast: "Nudge emailed to Marcus (email)". Without Resend env it says nothing was sent. The auto-nudge setting is saved but not run (needs a server cron; noted in README "What I left out").
+- *Dec 7:* **Declined** suppliers stay on the board, at the bottom, faded: progress reads "Declined <date>", idle and issues "–", action View.
 - Acceptance: after `+2 days`, Ridgeline shows idle 3 days + "Nudged automatically", and Summit gets one too. Bluefin needs the manual nudge, because it was already over the threshold at seed time. Auto-nudge fires only on TICK, so the demo can show the manual one first.
 
 **R2 Invite drawer (`/coastline/invite`)**
@@ -513,6 +515,8 @@ Generated from the catalog + notes:
   4. **Open warnings.**
   5. **Timeline** (newest first).
 - Approve → stage live, toast "Saltmarsh Candle Co. is live. Products start syncing on the next scheduled run."
+- *Dec 7:* **Request changes** also emails the step's owner (`api/notify.ts`, kind `changes`): "One change for your Coastline Living setup: <step>", Dana's note quoted, a button that opens the step.
+- *Dec 7:* **Decline** (ghost button in the header, any stage before live): modal "Decline <name>?" explaining that the link closes and nudges stop, a checkbox "Email <first> (<email>)" (on by default) with an editable polite message → stage `declined`, `Supplier.declined = { at, message, prevStage }`, timeline entry, email (kind `decline`, no link). The detail page shows a red callout with the message and **Reopen setup** (back to `prevStage`, link works again). The supplier's link, and any teammate link, shows only "This setup is closed" with Dana's contact. Live suppliers can't be declined here: stopping a live source is done in Flxpoint.
 
 ### 8.5 Supplier steps
 Estimated minutes shown in the checklist are in brackets.

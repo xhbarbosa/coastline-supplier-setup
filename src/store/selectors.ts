@@ -12,9 +12,9 @@ export function currentStep(s: Supplier): StepState | undefined {
   return visibleSteps(s).find((x) => x.status !== 'done');
 }
 
-/** SDD §5.2: owner of the first non-done step; retailer when submitted; none when live. */
+/** SDD §5.2: owner of the first non-done step; retailer when submitted; none when live or declined. */
 export function ballWith(s: Supplier): Party | null {
-  if (s.stage === 'live') return null;
+  if (s.stage === 'live' || s.stage === 'declined') return null;
   if (s.stage === 'submitted') return DANA;
   return currentStep(s)?.owner ?? DANA;
 }

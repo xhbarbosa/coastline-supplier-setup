@@ -11,12 +11,12 @@ The reseller signs in (demo account: `dana@coastline-example.com` / `coastline-d
 There are no demo controls on screen: every page looks like the real product. To see a supplier's side, open a supplier on the board and click **Open their setup (demo)**, or use the link from the invite email.
 
 1. **Sign in and invite**: click **Invite supplier**, use your own email as the contact, and send. Open the email on another device: the link goes straight into the setup, and the board shows each step as it's done.
-2. **The board**: the "Who has the ball" column shows who has to act next. Bluefin has been idle 6 days, so click **Nudge**.
+2. **The board**: the "Who has the ball" column shows who has to act next. Bluefin has been idle 6 days, so click **Nudge** (a real email to whoever has the ball, with a button that opens their step).
 3. **As a supplier, with a spreadsheet**: on "Where do your products live today?" pick **In a spreadsheet** and upload `sample-files/ridgeline-distribution_inventory-feed_ftp.csv` (or any CSV of yours). On **Review your products** confirm the 2 unsure columns, settle the red findings (buttons or type the value in the spreadsheet), then send yourself a real test order by email and click **Add tracking** in it, and submit.
 4. **As a supplier, on Shopify** (Saltmarsh): install the app (mocked), fix 3 missing SKUs, upload the emailed price list, answer the made-to-order and bundle questions, run a test order, then submit.
 5. **From their server (SFTP)**: there is no real server in the demo. **Fill in demo server** fills the simulated server's details; change the password or folder to see the plain-English failures and their one-click fixes.
 6. **After sending**: the supplier's Review becomes "Sent to Coastline Living" with what they sent. Every step is read-only with **Edit sent information**; editing shows "not sent yet" until **Send changes to Coastline**, and Coastline's timeline records the change. Steps sent to a teammate end for the teammate once they send them back; the person invited stays in control.
-7. **Back on Coastline**: open the supplier and click **Approve & go live**, or **Request changes** to reopen a single step.
+7. **Back on Coastline**: open the supplier and click **Approve & go live**, or **Request changes** to reopen a single step (the supplier gets an email with your note). **Decline** closes a supplier you no longer want: their link stops working, they get your message by email, and you can reopen it later.
 8. **Summit (EDI)**: test the 846 (0 of 5 items would import), click **Fix it for me** (5 of 5), and see the restock date that the 846 can't carry. Then, back on Coastline, open Summit: **Send test order** (a real 850 to Summit's ISA ID, read from its 846), **Simulate Summit's answers** (the 856 comes back without a tracking number), simulate the corrected 856, and **Approve & go live**, which stays locked until every answer checks out.
 
 ## The problem
@@ -42,7 +42,7 @@ Today, connecting one supplier takes 2 days to 3 weeks. The sample email thread 
 | EDI | Large distributor (Summit) | Specs + a real 846 validator and fixer; on the retailer side, a test order (real 850) whose answers (997, 855, 856, 810) are simulated and checked for real before go-live |
 | API | Distributor with developers (Bluefin) | Specs, the 4 calls to build, send to developer |
 | Mixed | Anyone | Pick a channel and an owner per job; each person gets only their part |
-| Retailer console | Coastline (Dana) | Invite with requirements (including which business documents: payment terms, W-9, returns policy) and a live preview; board with ball owner, idle days, nudges (manual and automatic); detail page with approve / request changes, and for EDI suppliers a test order that must pass before going live |
+| Retailer console | Coastline (Dana) | Invite with requirements (including which business documents: payment terms, W-9, returns policy) and a live preview; board with ball owner, idle days and nudges (real emails); detail page with approve / request changes / decline (all emailed to the supplier), and for EDI suppliers a test order that must pass before going live |
 
 ## How each problem from the email thread is removed
 
@@ -125,7 +125,8 @@ Checked against Flxpoint's help center, EDI Help Center and API docs:
 - **Real EDI answers.** The partner's 997, 855, 856 and 810 are generated (the first round leaves the tracking number out of the 856, to show a failure); the checks on them run for real against the 850. Uploading real reply files (for example made in Flxpector) is not built.
 - **Exact FTP order/tracking templates.** Flxpoint provides them per account, so they are previews, not claimed specs.
 - **Pricing rules, sales channels, order routing.** These are configured after the source is live, per the brief.
-- **Real emails beyond the invite.** The invite, test orders and "Send to a teammate" are sent for real (Resend). Nudges are still previews marked "simulated".
+- **Automatic nudges.** The invite, test orders, "Send to a teammate", nudges, change requests and declines are all real emails (Resend). The auto-nudge setting on the board is saved, but nothing runs it: that needs a scheduled job on the server (e.g. a daily cron that emails whoever has the ball after N idle days), which a prototype with no backend jobs doesn't have. The manual **Nudge** shows the same email.
+- **Disconnecting a live supplier.** **Decline** is offered until a supplier goes live. Stopping a source that is already live (its inventory syncing, orders routing to it) is done in Flxpoint itself, after onboarding, so it isn't part of this app.
 - **Truly scoped teammate links.** The teammate's link (`/invite/<token>/t/<id>`) shows only the steps they were sent, and stops working when the supplier takes the steps back or after 7 days. But it is a scoped screen, not a scoped credential: it still carries the supplier's invite token, so someone who edits the URL could open the whole setup. In production each hand-off would get its own token in the database, limited to its steps and expiring on its own.
 - **A "Your team" step.** An early version asked the supplier who handles products, orders, shipping and billing right after the welcome. I removed it: the reseller already invites the person who handles products, and an established supplier already knows who does what, so asking up front only added minutes. The real need, a colleague doing one part, is covered by "Send this step to a teammate" on every step, and the one contact Coastline needs (where orders go) is asked in the Orders step.
 - **Real reseller accounts.** One demo reseller account, with its credentials on the login screen. Sign-up, password reset and team members are not built.
@@ -134,7 +135,7 @@ Checked against Flxpoint's help center, EDI Help Center and API docs:
 - **The API inventory endpoint path.** Described, not named, because it wasn't confirmed in the docs.
 - **Mobile polish and multi-language.** Desktop first; not needed to prove the concept.
 - **LLM calls.** Rule-based; the places a model would sit are listed in "Where AI would sit" above and carry an "AI suggestion" badge in the UI.
-- **Demo controls.** An earlier version had a dark demo bar (switch persona, skip days to trigger auto-nudges, reset). I removed it so every screen reads as the real product; nudges are shown with the manual **Nudge** button, and auto-nudges follow the real clock.
+- **Demo controls.** An earlier version had a dark demo bar (switch persona, skip days to trigger auto-nudges, reset). I removed it so every screen reads as the real product; nudges are shown with the manual **Nudge** button.
 
 ## Run locally
 

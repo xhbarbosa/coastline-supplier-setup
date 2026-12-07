@@ -1,11 +1,12 @@
 import clsx from 'clsx';
-import { AlertTriangle, ArrowLeft, CheckCircle2, Circle, ExternalLink, MessageSquareWarning, Rocket } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Ban, CheckCircle2, Circle, ExternalLink, MessageSquareWarning, RotateCcw, Rocket } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import { MethodLabel } from '../../components/domain/methodIcon';
 import {
-  Avatar, Button, Callout, Card, Field, Modal, OwnerChip, ProductPreviewCard, Select, StatusPill, Tech, Textarea, useToast,
+  Avatar, Button, Callout, Card, Checkbox, Field, Modal, OwnerChip, ProductPreviewCard, Select, StatusPill, Tech, Textarea, useToast,
 } from '../../components/ui';
+import { emailNotify, notifyToast } from '../../lib/notify';
 import { isResolved } from '../../lib/rules';
 import { productStats } from '../../lib/shopify/flow';
 import { fmtDate, fmtDateTime } from '../../lib/time';
@@ -25,10 +26,12 @@ export function SupplierDetail() {
   const { dispatch } = useStore();
   const toast = useToast();
   const [asking, setAsking] = useState(false);
+  const [declining, setDeclining] = useState(false);
   if (!s) return <Navigate to="/coastline" replace />;
 
   const ball = ballWith(s);
   const submitted = s.stage === 'submitted';
+  const declined = s.stage === 'declined';
   const isEdi = s.connection?.method === 'edi';
   const blockedByEdi = isEdi && !ediTestPassed(s);
   const approve = () => {
@@ -59,6 +62,9 @@ export function SupplierDetail() {
           </div>
         </div>
         <div className="flex items-center gap-2">
+          {!declined && s.stage !== 'live' && (
+            <Button variant="ghost" className="text-slate-500 hover:text-red-700" onClick={() => setDeclining(true)}><Ban className="h-4 w-4" /> Decline</Button>
+          )}
           <a href={`/invite/${s.inviteToken}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded px-2 py-1 text-xs text-slate-400 hover:text-slate-700" title="Demo shortcut: see what the supplier sees">
             <ExternalLink className="h-3.5 w-3.5" /> Open their setup (demo)
           </a>
@@ -71,6 +77,15 @@ export function SupplierDetail() {
         </div>
       </div>
 
+      {declined && s.declined && (
+        <Callout tone="error" className="mb-5" title={`You declined ${s.name} on ${fmtDate(s.declined.at)}.`}>
+          <p>Their setup link is closed and they get no more nudges. Nothing was deleted, so you can reopen it.</p>
+          <p className="mt-2 whitespace-pre-line border-l-2 border-slate-300 pl-3 text-slate-600">{s.declined.message}</p>
+          <Button size="sm" variant="secondary" className="mt-3" onClick={() => { dispatch({ type: 'REOPEN', id: s.id }); toast(`${s.name}'s setup is open again.`); }}>
+            <RotateCcw className="h-3.5 w-3.5" /> Reopen setup
+          </Button>
+        </Callout>
+      )}
       {submitted && (
         <Callout tone="info" className="mb-5" title={`${s.primary.name.split(' ')[0]} sent this for review${s.minutesInFlow != null ? ` after ${s.minutesInFlow} minute${s.minutesInFlow === 1 ? '' : 's'} in the setup` : ''}.`}>
           {isEdi
@@ -106,6 +121,7 @@ export function SupplierDetail() {
       </div>
 
       {asking && <RequestChanges s={s} onClose={() => setAsking(false)} />}
+      {declining && <DeclineModal s={s} onClose={() => setDeclining(false)} />}
     </div>
   );
 }
@@ -272,21 +288,33 @@ function Warnings({ s }: { s: Supplier }) {
 }
 
 function RequestChanges({ s, onClose }: { s: Supplier; onClose: () => void }) {
-  const { dispatch } = useStore();
+  const { dispatch, flush } = useStore();
+  const [sending, setSending] = useState(false);
   const toast = useToast();
   const steps = visibleSteps(s).filter((x) => !['welcome', 'method', 'review'].includes(x.id));
   const [stepId, setStepId] = useState<StepId>(steps.find((x) => x.id === 'shipping')?.id ?? steps[0]!.id);
   const [msg, setMsg] = useState('');
   const owner = s.steps.find((x) => x.id === stepId)?.owner ?? s.primary;
-  const send = () => {
+  const send = async () => {
+    if (sending) return;
+    setSending(true);
     dispatch({ type: 'REQUEST_CHANGES', id: s.id, stepId, message: msg.trim() });
-    toast(`Sent to ${owner.name.split(' ')[0]}. Only "${stepMeta(stepId, s.connection?.method).title}" reopens.`);
+    try {
+      await flush(); // the server reads the request from the database
+    } catch {
+      setSending(false);
+      toast("We couldn't save the request. Check your connection and try again.", 'info');
+      return;
+    }
+    const r = await emailNotify(s.inviteToken, 'changes');
+    setSending(false);
+    toast(`${notifyToast(r, owner.name.split(' ')[0]!, 'Change request')} Only "${stepMeta(stepId, s.connection?.method).title}" reopens.`, r.sent ? undefined : 'info');
     onClose();
   };
   return (
     <Modal
       open onClose={onClose} title="Request changes" width={520}
-      footer={<><Button variant="ghost" onClick={onClose}>Cancel</Button><Button onClick={send} disabled={!msg.trim()}>Send to {owner.name.split(' ')[0]}</Button></>}
+      footer={<><Button variant="ghost" onClick={onClose}>Cancel</Button><Button onClick={send} loading={sending} disabled={!msg.trim()}>Send to {owner.name.split(' ')[0]}</Button></>}
     >
       <div className="space-y-4">
         <Field label="Which step?" hint="Only this step reopens. Everything else stays done.">
@@ -300,6 +328,66 @@ function RequestChanges({ s, onClose }: { s: Supplier; onClose: () => void }) {
         <p className="text-xs text-slate-500">
           {owner.name} gets an email that opens this step, with your note on top.
         </p>
+      </div>
+    </Modal>
+  );
+}
+
+function declineMessage(s: Supplier) {
+  const first = s.primary.name.trim().split(' ')[0] || 'there';
+  return `Hi ${first},
+
+Thank you for the time you put into the Coastline Living supplier setup. We've decided not to move forward with ${s.name} for now, so I've closed the setup link.
+
+If anything changes on our side, I'll reach out.
+
+Dana Ruiz, Coastline Living`;
+}
+
+function DeclineModal({ s, onClose }: { s: Supplier; onClose: () => void }) {
+  const { dispatch, flush } = useStore();
+  const toast = useToast();
+  const [msg, setMsg] = useState(() => declineMessage(s));
+  const [tell, setTell] = useState(true);
+  const [sending, setSending] = useState(false);
+  const first = s.primary.name.split(' ')[0]!;
+  const send = async () => {
+    if (sending) return;
+    setSending(true);
+    dispatch({ type: 'DECLINE', id: s.id, message: msg.trim() });
+    if (!tell) {
+      setSending(false);
+      toast(`${s.name} declined. Their setup link is closed.`);
+      onClose();
+      return;
+    }
+    try {
+      await flush();
+    } catch {
+      setSending(false);
+      toast("We couldn't save this. Check your connection and try again.", 'info');
+      return;
+    }
+    const r = await emailNotify(s.inviteToken, 'decline');
+    setSending(false);
+    toast(`${s.name} declined. ${notifyToast(r, first, 'Message')}`, r.sent ? undefined : 'info');
+    onClose();
+  };
+  return (
+    <Modal
+      open onClose={onClose} title={`Decline ${s.name}?`} width={560}
+      footer={<><Button variant="ghost" onClick={onClose}>Cancel</Button><Button variant="danger" onClick={send} loading={sending} disabled={tell && !msg.trim()}>Decline supplier</Button></>}
+    >
+      <div className="space-y-4 text-sm">
+        <p className="text-slate-600">
+          Their setup link stops working and they get no more nudges. Nothing is deleted: you can reopen the setup from this page later.
+        </p>
+        <Checkbox checked={tell} onChange={setTell} label={<span>Email {first} ({s.primary.email})</span>} />
+        {tell && (
+          <Field label="Message">
+            <Textarea rows={9} value={msg} onChange={(e) => setMsg(e.target.value)} />
+          </Field>
+        )}
       </div>
     </Modal>
   );

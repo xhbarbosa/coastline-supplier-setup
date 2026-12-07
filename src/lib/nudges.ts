@@ -44,7 +44,8 @@ export function makeNudge(s: Supplier, now: number, auto: boolean, message?: str
   const to = ballWith(s);
   const step = currentStep(s);
   if (!to || !step) return null;
-  return { at: now, auto, to, stepId: step.id, message: message ?? nudgeMessage(s).body };
+  const m = nudgeMessage(s);
+  return { at: now, auto, to, stepId: step.id, message: message ?? m.body, subject: m.subject, cta: m.cta };
 }
 
 /** SDD §5.3: after TICK_DAYS, auto-nudge idle suppliers. */
@@ -55,7 +56,7 @@ export function runAutoNudges(state: AppState): AppState {
   return {
     ...state,
     suppliers: state.suppliers.map((s) => {
-      if (s.stage === 'live' || s.stage === 'submitted') return s;
+      if (s.stage === 'live' || s.stage === 'submitted' || s.stage === 'declined') return s;
       const to = ballWith(s);
       if (!to || to.kind === 'retailer') return s;
       if (daysIdle(s, now) < autoNudge.afterDays) return s;

@@ -66,7 +66,8 @@ export function Board({ inviteOpen = false }: { inviteOpen?: boolean }) {
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
-            {state.suppliers.map((s) => (
+            {/* declined suppliers stay listed (they can be reopened), at the bottom */}
+            {[...state.suppliers.filter((s) => s.stage !== 'declined'), ...state.suppliers.filter((s) => s.stage === 'declined')].map((s) => (
               <Row key={s.id} s={s} now={state.now} onOpen={() => nav(`/coastline/suppliers/${s.id}`)} onNudge={() => setNudgeFor(s)} />
             ))}
           </tbody>
@@ -100,6 +101,7 @@ function Row({ s, now, onOpen, onNudge }: { s: Supplier; now: number; onOpen: ()
   const warnings = warningCount(s);
   const nudge = lastNudge(s);
   const ballIsSupplierSide = ball && ball.kind !== 'retailer';
+  const closed = s.stage === 'live' || s.stage === 'declined';
   const idleMatters = ballIsSupplierSide;
   const step = currentStep(s);
   const ballNote = s.stage === 'submitted' ? 'To review and approve'
@@ -107,7 +109,7 @@ function Row({ s, now, onOpen, onNudge }: { s: Supplier; now: number; onOpen: ()
       : undefined;
 
   return (
-    <tr className="cursor-pointer hover:bg-slate-50" onClick={onOpen}>
+    <tr className={clsx('cursor-pointer hover:bg-slate-50', s.stage === 'declined' && 'opacity-60')} onClick={onOpen}>
       <td className="px-4 py-3.5">
         <div className="flex items-center gap-3">
           <Avatar name={s.name} color={s.color} size={34} square />
@@ -121,6 +123,8 @@ function Row({ s, now, onOpen, onNudge }: { s: Supplier; now: number; onOpen: ()
       <td className="w-[9.2857rem] px-3 py-3.5">
         {s.stage === 'live' ? (
           <span className="text-xs text-emerald-700">Live since {fmtDate(s.liveAt ?? now)}</span>
+        ) : s.stage === 'declined' ? (
+          <span className="text-xs text-slate-500">Declined {fmtDate(s.declined?.at ?? now)}</span>
         ) : (
           <>
             <ProgressBar value={pr.done} total={pr.total} />
@@ -137,16 +141,17 @@ function Row({ s, now, onOpen, onNudge }: { s: Supplier; now: number; onOpen: ()
           'whitespace-nowrap text-sm',
           !idleMatters ? 'text-slate-500' : idle >= 5 ? 'font-medium text-red-600' : idle >= 2 ? 'font-medium text-amber-600' : 'text-slate-600',
         )}>
-          {s.stage === 'live' ? '–' : fmtIdle(idle)}
+          {closed ? '–' : fmtIdle(idle)}
         </span>
-        {nudge && s.stage !== 'live' && (
+        {nudge && !closed && (
           <p className="mt-0.5 flex items-center gap-1 whitespace-nowrap text-xs text-slate-400">
             <BellRing className="h-3 w-3" /> {nudge.auto ? 'Nudged automatically' : 'Nudged'} · {relDay(nudge.at, now)}
           </p>
         )}
       </td>
       <td className="px-3 py-3.5">
-        {blocking > 0 ? <Badge tone="red">{blocking} blocking</Badge>
+        {s.stage === 'declined' ? <span className="text-slate-400">–</span>
+          : blocking > 0 ? <Badge tone="red">{blocking} blocking</Badge>
           : warnings > 0 ? <Badge tone="amber">{warnings} warning{warnings > 1 ? 's' : ''}</Badge>
             : <span className="text-slate-400">–</span>}
       </td>

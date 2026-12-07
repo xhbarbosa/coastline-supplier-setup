@@ -238,7 +238,7 @@ export function SetupShell() {
   );
 }
 
-function LinkMessage({ title, children }: { title: string; children: ReactNode }) {
+export function LinkMessage({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="flex min-h-screen items-center justify-center bg-slate-50 p-8">
       <div className="max-w-md rounded-xl border border-slate-200 bg-white p-8 text-center">

@@ -51,12 +51,13 @@ const STAGE: Record<Stage, { label: string; tone: Tone }> = {
   submitted: { label: 'Waiting on you', tone: 'violet' },
   changes_requested: { label: 'Changes requested', tone: 'amber' },
   live: { label: 'Live', tone: 'emerald' },
+  declined: { label: 'Declined', tone: 'neutral' },
 };
 export function StatusPill({ stage }: { stage: Stage }) {
   const s = STAGE[stage];
   return (
     <Badge tone={s.tone}>
-      <span className={clsx('h-1.5 w-1.5 rounded-full', stage === 'live' ? 'bg-emerald-500' : stage === 'submitted' ? 'bg-violet-500' : stage === 'changes_requested' ? 'bg-amber-500' : stage === 'in_progress' ? 'bg-sky-500' : 'bg-slate-400')} />
+      <span className={clsx('h-1.5 w-1.5 rounded-full', stage === 'live' ? 'bg-emerald-500' : stage === 'submitted' ? 'bg-violet-500' : stage === 'changes_requested' ? 'bg-amber-500' : stage === 'in_progress' ? 'bg-sky-500' : stage === 'declined' ? 'bg-red-400' : 'bg-slate-400')} />
       {s.label}
     </Badge>
   );

@@ -33,6 +33,8 @@ export type Action =
   | { type: 'SUBMIT'; id: string; who?: string; minutes: number }
   | { type: 'APPROVE'; id: string }
   | { type: 'REQUEST_CHANGES'; id: string; stepId: StepId; message: string }
+  | { type: 'DECLINE'; id: string; message: string }
+  | { type: 'REOPEN'; id: string }
   /** Generic supplier update used by step screens (Shopify install, FTP test, fixes, …). */
   | { type: 'UPDATE_SUPPLIER'; id: string; patch: Partial<Supplier> | ((s: Supplier) => Partial<Supplier>); event?: { who: string; text: string }; activity?: boolean };
 
@@ -203,6 +205,18 @@ export function reducer(state: AppState, a: Action): AppState {
           timeline: [...s.timeline, { at: now, who: DANA.name, text: `Requested changes on "${stepMeta(a.stepId, s.connection?.method).title}"` }],
         };
       });
+
+    case 'DECLINE':
+      return mapSupplier(state, a.id, (s) => (s.stage === 'declined' ? s : {
+        ...s, stage: 'declined', declined: { at: now, message: a.message, prevStage: s.stage },
+        timeline: [...s.timeline, { at: now, who: DANA.name, text: `Declined ${s.name}. Their setup link is closed` }],
+      }));
+
+    case 'REOPEN':
+      return mapSupplier(state, a.id, (s) => (s.stage !== 'declined' ? s : {
+        ...s, stage: s.declined?.prevStage ?? 'in_progress', declined: undefined, lastActivityAt: now,
+        timeline: [...s.timeline, { at: now, who: DANA.name, text: 'Reopened the setup. Their link works again' }],
+      }));
 
     case 'UPDATE_SUPPLIER':
       return mapSupplier(state, a.id, (s) => {

@@ -8,7 +8,7 @@ function devApi(): Plugin {
     configureServer(server) {
       server.middlewares.use('/api', async (req, res, next) => {
         const name = (req.url ?? '').split('?')[0]!.replace(/^\//, '');
-        if (!['invite', 'test-order', 'hand-off'].includes(name)) { next(); return; }
+        if (!['invite', 'test-order', 'hand-off', 'notify'].includes(name)) { next(); return; }
         try {
           const mod = (await server.ssrLoadModule(`/api/${name}.ts`)) as { POST: (r: Request) => Promise<Response> };
           if (req.method !== 'POST') { res.statusCode = 405; res.end(); return; }

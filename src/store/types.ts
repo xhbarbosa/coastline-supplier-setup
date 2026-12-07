@@ -103,7 +103,7 @@ export interface Policies { minPrice: 'none' | 'msrp' | 'custom'; blockedMarketp
 export interface Business { paymentTerms?: 'net30' | 'net15' | 'prepaid'; w9Uploaded?: boolean; w9FileName?: string; returnsPolicy?: string }
 
 export interface TimelineEvent { at: number; who: string; text: string }
-export interface Nudge { at: number; auto: boolean; to: Party; stepId: StepId; message: string }
+export interface Nudge { at: number; auto: boolean; to: Party; stepId: StepId; message: string; subject?: string; cta?: string }
 
 export interface EdiFinding {
   code: string; level: 'reject' | 'item' | 'warning' | 'pass';
@@ -125,7 +125,7 @@ export interface EdiTesting {
   passedAt?: number;
 }
 
-export type Stage ='invited' | 'in_progress' | 'submitted' | 'changes_requested' | 'live';
+export type Stage = 'invited' | 'in_progress' | 'submitted' | 'changes_requested' | 'live' | 'declined';
 export type Persona = 'small_brand' | 'mid_distributor' | 'large_distributor';
 export type ContactRole = 'catalog' | 'orders' | 'shipping' | 'billing';
 
@@ -150,6 +150,8 @@ export interface Supplier {
   };
   timeline: TimelineEvent[]; lastActivityAt: number; nudges: Nudge[];
   changeRequest?: { stepId: StepId; message: string; at: number };
+  /** the reseller decided not to work with this supplier: their link closes; `prevStage` lets them reopen it */
+  declined?: { at: number; message: string; prevStage: Stage };
   minutesInFlow?: number;
   invitedAt: number;
   liveAt?: number;
