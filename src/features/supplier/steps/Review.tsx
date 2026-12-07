@@ -1,6 +1,6 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import clsx from 'clsx';
-import { Check, CheckCircle2, Eye, PartyPopper, Pencil, Send } from 'lucide-react';
+import { Check, CheckCircle2, Eye, Loader2, PartyPopper, Pencil, Send } from 'lucide-react';
 import { Button, Card, ProductPreviewCard, ProductThumb } from '../../../components/ui';
 import { FIELD } from '../../../data/flxFields';
 import { fmtMoney } from '../../../lib/csv/normalize';
@@ -30,8 +30,21 @@ export function pickPreview(products: Product[]): Product[] {
 }
 
 export function Review() {
-  const { supplier, viewer, dispatch, goTo, minutesInFlow } = useSetup();
+  const { supplier, viewer, dispatch, goTo: open, minutesInFlow, fixing } = useSetup();
   const [ok, setOk] = useState(false);
+  // sending: back to the top, a short "Sending" moment, then the result rises in
+  const [phase, setPhase] = useState<'idle' | 'sending' | 'sent'>('idle');
+  useEffect(() => {
+    if (phase !== 'sending') return;
+    const t = setTimeout(() => {
+      dispatch({ type: 'SUBMIT', id: supplier.id, who: viewer.name, minutes: minutesInFlow });
+      setPhase('sent');
+    }, 1400);
+    return () => clearTimeout(t);
+  }, [phase]); // eslint-disable-line react-hooks/exhaustive-deps
+  // while Coastline's change request is open, only the reopened steps can be opened from here
+  const goTo = (id: StepId) => { if (!fixing || fixing.includes(id)) open(id); };
+  const canOpen = (id: StepId) => !fixing || fixing.includes(id);
   const m = supplier.connection?.method;
   const conn = supplier.connection;
   const submitted = supplier.stage === 'submitted' || supplier.stage === 'live';
@@ -48,8 +61,20 @@ export function Review() {
   const sentAt = submittedAt ? new Date(submittedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : undefined;
 
   const send = () => {
-    dispatch({ type: 'SUBMIT', id: supplier.id, who: viewer.name, minutes: minutesInFlow });
+    window.scrollTo({ top: 0 });
+    setPhase('sending');
   };
+  const reveal = phase === 'sent';
+
+  if (phase === 'sending') {
+    return (
+      <div className="flex min-h-[28rem] max-w-[62rem] flex-col items-center justify-center text-center">
+        <Loader2 className="h-10 w-10 animate-spin text-brand-600" />
+        <p className="mt-5 text-[1.5714rem] font-semibold text-slate-900">Sending to Coastline Living…</p>
+        <p className="mt-1.5 text-slate-500">This only takes a moment.</p>
+      </div>
+    );
+  }
 
   return (
     <StepFrame
@@ -64,7 +89,7 @@ export function Review() {
       hideHandOff
       hideFooter={submitted}
       header={submitted ? (
-        <div className="flex items-center gap-5">
+        <div className={clsx('flex items-center gap-5', reveal && 'reveal-pop')}>
           <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-700"><PartyPopper className="h-8 w-8" /></span>
           <div>
             <h1 className="text-[2.1429rem] font-semibold leading-tight text-slate-900">{supplier.stage === 'live' ? "You're live with Coastline Living" : 'Sent to Coastline Living'}</h1>
@@ -77,6 +102,7 @@ export function Review() {
         </div>
       ) : undefined}
     >
+      <div className={clsx('space-y-8', reveal && 'reveal-stagger')}>
       {submitted && (
         <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-5 py-4">
           <h2 className="flex items-center gap-2 text-lg font-semibold text-emerald-900"><CheckCircle2 className="h-5 w-5 text-emerald-600" /> What you sent</h2>
@@ -85,7 +111,7 @@ export function Review() {
       )}
 
       <div className="space-y-3">
-        <Summary title="Connect" step="connect" onEdit={goTo} sent={submitted}>
+        <Summary title="Connect" step="connect" onEdit={goTo} sent={submitted} canOpen={canOpen}>
           <Line label="Connected by">{m ? METHOD_LABEL[m] : '–'}</Line>
           {m === 'mixed' && conn?.mixed && (
             <Line label="Parts">
@@ -103,7 +129,7 @@ export function Review() {
         </Summary>
 
         {!placeholder && (
-          <Summary title="Products & prices" step={m === 'shopify' ? 'price' : isFileMethod(m) ? 'mapping' : 'connect'} onEdit={goTo} sent={submitted}>
+          <Summary title="Products & prices" step={m === 'shopify' ? 'price' : isFileMethod(m) ? 'mapping' : 'connect'} onEdit={goTo} sent={submitted} canOpen={canOpen}>
             <Line label="Products">{supplier.seedSummary ? `${supplier.seedSummary.products} products` : <>
               {stats.listed} of {stats.total} will be on Coastline
               {(stats.madeToOrder || stats.bundles) ? ` (incl. ${[stats.madeToOrder && `${stats.madeToOrder} made to order`, stats.bundles && `${stats.bundles} gift sets`].filter(Boolean).join(', ')})` : ''}
@@ -129,14 +155,14 @@ export function Review() {
         )}
 
         {!placeholder && (
-          <Summary title="Orders & tracking" step="orders" onEdit={goTo} sent={submitted}>
+          <Summary title="Orders & tracking" step="orders" onEdit={goTo} sent={submitted} canOpen={canOpen}>
             <Line label="Orders">{conn?.orders ? CHANNEL_LABEL[conn.orders] : '–'}{conn?.ordersEmail ? ` (${conn.ordersEmail})` : conn?.ordersWebhook ? ` (${conn.ordersWebhook})` : ''}</Line>
             <Line label="Test order">{conn?.testOrder?.status === 'passed' ? <span className="inline-flex items-center gap-1 text-emerald-700"><CheckCircle2 className="h-4 w-4" /> Passed</span> : 'Not run'}</Line>
           </Summary>
         )}
 
         {!placeholder && (
-          <Summary title="Shipping & rules" step="shipping" onEdit={goTo} sent={submitted}>
+          <Summary title="Shipping & rules" step="shipping" onEdit={goTo} sent={submitted} canOpen={canOpen}>
             <Line label="Shipping">{supplier.shipping ? `${supplier.shipping.carriers.join(', ')} · ships ${supplier.shipping.shipDays.join(', ')} · ${supplier.shipping.handlingDays}-day handling` : '–'}</Line>
             {supplier.shipping?.separateSkus.length ? <Line label="Own box">{supplier.shipping.separateSkus.join(', ')}</Line> : null}
             <Line label="Selling rules">{rules}</Line>
@@ -152,6 +178,8 @@ export function Review() {
           </div>
         </section>
       )}
+
+      </div>
 
       {!submitted && <label className={clsx('flex cursor-pointer items-center gap-4 rounded-xl border-2 p-5 transition-colors', ok ? 'border-brand-600 bg-brand-50' : 'border-slate-300 bg-white hover:border-brand-400')}>
         <input type="checkbox" className="sr-only" checked={ok} onChange={(e) => setOk(e.target.checked)} />
@@ -217,12 +245,12 @@ function ProductTable({ products }: { products: Product[] }) {
   );
 }
 
-function Summary({ title, step, onEdit, sent, children }: { title: string; step: StepId; onEdit: (s: StepId) => void; sent?: boolean; children: ReactNode }) {
+function Summary({ title, step, onEdit, sent, canOpen, children }: { title: string; step: StepId; onEdit: (s: StepId) => void; sent?: boolean; canOpen: (s: StepId) => boolean; children: ReactNode }) {
   return (
     <Card className="p-4">
       <div className="mb-2 flex items-center justify-between">
         <h3 className="text-lg font-semibold text-slate-900">{title}</h3>
-        <button type="button" onClick={() => onEdit(step)} className="inline-flex items-center gap-1 text-sm font-medium text-brand-700 hover:text-brand-800">{sent ? <><Eye className="h-3.5 w-3.5" /> View</> : <><Pencil className="h-3.5 w-3.5" /> Edit</>}</button>
+        {canOpen(step) && <button type="button" onClick={() => onEdit(step)} className="inline-flex items-center gap-1 text-sm font-medium text-brand-700 hover:text-brand-800">{sent ? <><Eye className="h-3.5 w-3.5" /> View</> : <><Pencil className="h-3.5 w-3.5" /> Edit</>}</button>}
       </div>
       <dl className="space-y-1.5 text-[0.95rem]">{children}</dl>
     </Card>

@@ -22,6 +22,8 @@ export interface SetupCtx {
   /** a sent step, read-only until they choose "Edit sent information" */
   locked?: boolean;
   unlock?: () => void;
+  /** Coastline asked for changes: the invited person sees only these steps (the reopened ones, then Review) */
+  fixing?: StepId[];
 }
 
 export const SetupContext = createContext<SetupCtx | null>(null);

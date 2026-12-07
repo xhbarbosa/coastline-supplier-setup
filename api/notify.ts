@@ -90,7 +90,14 @@ export async function POST(request: Request): Promise<Response> {
         ...(u?.email && EMAIL_RE.test(u.email) ? { reply_to: u.email } : {}),
         subject: mail.subject,
         html: html(mail, origin),
-        text: [mail.body, ...(mail.link && mail.cta ? ['', `${mail.cta}: ${mail.link}`] : []), '', 'Coastline Living Supplier Setup · Powered by Flxpoint'].join('\n'),
+        text: [
+          mail.body,
+          ...(mail.items?.length ? ['', ...mail.items.map((x) => `- ${x}`)] : []),
+          ...(mail.after ? ['', mail.after] : []),
+          ...(mail.note?.trim() ? ['', `"${mail.note.trim()}"`] : []),
+          ...(mail.link && mail.cta ? ['', `${mail.cta}: ${mail.link}`] : []),
+          '', 'Coastline Living Supplier Setup · Powered by Flxpoint',
+        ].join('\n'),
       }),
     });
     if (!send.ok) {
@@ -101,7 +108,8 @@ export async function POST(request: Request): Promise<Response> {
   return json({ sent: true, to: toList, link: mails[0]!.link });
 }
 
-interface Mail { to: Party[]; subject: string; body: string; cta?: string; link?: string; note?: string }
+/** body, then an optional bulleted list and a paragraph after it, then the quoted note and the button */
+interface Mail { to: Party[]; subject: string; body: string; items?: string[]; after?: string; cta?: string; link?: string; note?: string }
 
 function stepTitle(s: SupplierRow, id: string) {
   return id === 'connect' ? CONNECT[s.connection?.method ?? ''] ?? 'Connect' : TITLE[id] ?? id;
@@ -138,14 +146,14 @@ function compose(kind: Kind, s: SupplierRow, token: string, origin: string): Mai
     const names = to.map((p) => p.name.trim().split(' ')[0]).filter(Boolean);
     const hi = names.length ? names.join(' and ') : 'there';
     const one = ids.length === 1;
-    const list = titles.map((x) => `"${x}"`);
-    const where = one ? list[0] : `${list.slice(0, -1).join(', ')} and ${list.at(-1)}`;
     return [{
       to,
       subject: one ? `One change for your Coastline Living setup: ${titles[0]}` : `${ids.length} changes for your Coastline Living setup`,
       body: `Hi ${hi},
 
-Thanks for sending ${s.name}'s setup. I need ${one ? 'one change' : 'a few changes'} before we go live, on ${where}. Only ${one ? 'that step' : 'those steps'} reopened; everything else stays as you sent it.`,
+Thanks for sending ${s.name}'s setup. I need ${one ? 'one change' : 'a few changes'} before we go live:`,
+      items: titles,
+      after: `Only ${one ? 'that step is' : 'those steps are'} reopened. Everything else stays as you sent it.`,
       note: c.message, cta: one ? `Open ${titles[0]}` : `Open ${titles[0]} (first of ${ids.length})`,
       link: stepLink(s, token, origin, ids[0]!, owners[0]!),
     }];
@@ -204,6 +212,8 @@ function html(m: Mail, origin: string) {
       </td></tr>
       <tr><td style="padding:28px;font-size:15px;line-height:1.55">
         ${paras}
+        ${m.items?.length ? `<ul style="margin:0 0 14px;padding-left:22px">${m.items.map((x) => `<li style="margin:0 0 4px;font-weight:600;color:#0f172a">${esc(x)}</li>`).join('')}</ul>` : ''}
+        ${m.after ? `<p style="margin:0 0 14px">${esc(m.after)}</p>` : ''}
         ${m.note?.trim() ? `<p style="margin:0 0 14px;padding-left:12px;border-left:2px solid #cbd5e1;font-style:italic;color:#475569">"${esc(m.note.trim())}"</p>` : ''}
         ${m.link && m.cta ? `<p style="margin:22px 0 0"><a href="${esc(m.link)}" style="display:inline-block;background:#0D9488;color:#ffffff;text-decoration:none;font-weight:600;padding:12px 20px;border-radius:8px">${esc(m.cta)}</a></p>` : ''}
       </td></tr>

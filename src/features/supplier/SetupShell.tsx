@@ -86,6 +86,15 @@ export function SetupShell() {
     return <Navigate to={`/invite/${token}`} replace />;
   }
 
+  // Coastline asked for changes: like a teammate's link, only the reopened steps (then Review) are open
+  const reopened = !shareId && supplier.stage === 'changes_requested' && supplier.changeRequest
+    ? changeStepIds(supplier.changeRequest) : undefined;
+  const fixing = reopened ? [...steps.filter((s) => reopened.includes(s.id)).map((s) => s.id), 'review' as StepId] : undefined;
+  if (fixing && step && !fixing.includes(step.id)) {
+    const open = fixing.find((id) => steps.find((s) => s.id === id)?.status !== 'done') ?? 'review';
+    return <Navigate to={`${base}/${open}`} replace />;
+  }
+
   const delegator = (handOff?.by ?? supplier.primary.name).split(' ')[0]!;
   const teammate = shared ? { shareId: shareId!, steps: shared.map((s) => s.id), from: delegator } : undefined;
   const activeMs = supplier.steps.reduce((a, s) => a + s.activeMs, 0);
@@ -116,7 +125,7 @@ export function SetupShell() {
       <div className="mx-auto flex max-w-[100rem] gap-8 px-6 py-8">
         <aside className="w-[14.5rem] shrink-0">
           <div className="sticky top-[6.2857rem]">
-            <Checklist supplier={supplier} activeId={step?.id} viewer={viewer} onSelect={goTo} only={teammate?.steps} />
+            <Checklist supplier={supplier} activeId={step?.id} viewer={viewer} onSelect={goTo} only={teammate?.steps ?? fixing} onlyFor={fixing ? 'changes' : 'teammate'} />
           </div>
         </aside>
         <main className="min-w-0 flex-1">{main}</main>
@@ -146,9 +155,9 @@ export function SetupShell() {
     supplier, step, viewer, now: state.now, dispatch, minutesInFlow,
     goTo,
     goBack: () => {
-      const list = shared ?? steps;
-      const prev = list[list.indexOf(step) - 1];
-      if (prev) goTo(prev.id);
+      const list = shared?.map((s) => s.id) ?? fixing ?? steps.map((s) => s.id);
+      const prev = list[list.indexOf(step.id) - 1];
+      if (prev) goTo(prev);
     },
     complete: (text) => {
       dispatch({ type: 'COMPLETE_STEP', id: supplier.id, stepId: step.id, who: viewer.name, text });
@@ -158,6 +167,11 @@ export function SetupShell() {
         if (after) { goTo(after.id); return; }
         dispatch({ type: 'UPDATE_SUPPLIER', id: supplier.id, patch: {}, event: { who: viewer.name, text: `Sent "${meta.title}" back to ${delegator}` } });
         nav(base);
+        return;
+      }
+      if (fixing) {
+        const rest = fixing.slice(fixing.indexOf(step.id) + 1);
+        goTo(rest.find((id) => id !== 'review' && supplier.steps.find((s) => s.id === id)?.status !== 'done') ?? 'review');
         return;
       }
       if (sent) {
@@ -174,6 +188,7 @@ export function SetupShell() {
     sent,
     locked,
     unlock: () => setEditing(step.id),
+    fixing,
   };
 
   const changeReq = supplier.changeRequest && changeStepIds(supplier.changeRequest).includes(step.id) && step.status === 'needs_changes' ? supplier.changeRequest : undefined;

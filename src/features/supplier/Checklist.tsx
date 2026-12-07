@@ -5,13 +5,15 @@ import { progress, visibleSteps } from '../../store/selectors';
 import { GROUPS, stepMeta } from '../../store/steps';
 import type { Party, StepId, Supplier } from '../../store/types';
 
-export function Checklist({ supplier, activeId, viewer, onSelect, only }: {
+export function Checklist({ supplier, activeId, viewer, onSelect, only, onlyFor }: {
   supplier: Supplier; activeId?: StepId; viewer: Party; onSelect: (id: StepId) => void;
   /** a teammate's view: just the steps they were sent, in setup order */
   only?: StepId[];
+  /** "changes": only the steps Coastline reopened, plus Review & submit */
+  onlyFor?: 'teammate' | 'changes';
 }) {
   const method = supplier.connection?.method;
-  if (only) return <TeammateList supplier={supplier} only={only} activeId={activeId} onSelect={onSelect} />;
+  if (only) return <TeammateList supplier={supplier} only={only} activeId={activeId} onSelect={onSelect} changes={onlyFor === 'changes'} />;
   const steps = visibleSteps(supplier);
   const firstOpen = steps.findIndex((s) => s.status !== 'done');
   const reachable = (i: number) => firstOpen === -1 || i <= firstOpen || steps[i]!.status !== 'todo' || supplier.stage === 'submitted' || supplier.stage === 'live';
@@ -78,8 +80,8 @@ export function Checklist({ supplier, activeId, viewer, onSelect, only }: {
   );
 }
 
-function TeammateList({ supplier, only, activeId, onSelect }: {
-  supplier: Supplier; only: StepId[]; activeId?: StepId; onSelect: (id: StepId) => void;
+function TeammateList({ supplier, only, activeId, onSelect, changes }: {
+  supplier: Supplier; only: StepId[]; activeId?: StepId; onSelect: (id: StepId) => void; changes?: boolean;
 }) {
   const method = supplier.connection?.method;
   const steps = only.map((id) => supplier.steps.find((s) => s.id === id)!).filter(Boolean);
@@ -88,10 +90,10 @@ function TeammateList({ supplier, only, activeId, onSelect }: {
     <nav className="space-y-3.5" aria-label="Your steps">
       <div className="flex items-center gap-1.5 text-sm text-slate-500">
         <ListChecks className="h-4 w-4" />
-        {left > 0 ? <>{steps.length - left} of {steps.length} done</> : <>All sent back</>}
+        {left > 0 ? <>{steps.length - left} of {steps.length} done</> : changes ? <>All done</> : <>All sent back</>}
       </div>
       <div>
-        <p className="mb-1 text-[0.7rem] font-semibold uppercase tracking-wide text-slate-400">Sent to you</p>
+        <p className="mb-1 text-[0.7rem] font-semibold uppercase tracking-wide text-slate-400">{changes ? 'Coastline asked to change' : 'Sent to you'}</p>
         <ul className="space-y-0.5">
           {steps.map((s) => {
             const active = s.id === activeId;
@@ -108,7 +110,9 @@ function TeammateList({ supplier, only, activeId, onSelect }: {
           })}
         </ul>
       </div>
-      <p className="text-xs leading-relaxed text-slate-400">The rest of the setup stays with {(steps[0]?.handOff?.by ?? supplier.primary.name).split(' ')[0]}.</p>
+      <p className="text-xs leading-relaxed text-slate-400">
+        {changes ? 'Everything else stays as you sent it.' : <>The rest of the setup stays with {(steps[0]?.handOff?.by ?? supplier.primary.name).split(' ')[0]}.</>}
+      </p>
     </nav>
   );
 }
