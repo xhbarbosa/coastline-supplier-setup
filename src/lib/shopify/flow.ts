@@ -30,7 +30,7 @@ export interface ShopifyFlow {
   madeToOrder?: string[];
   leadDays: number;
   bundles?: Record<string, BundlePart[]>;
-  /** gift sets the supplier chose not to sell on the reseller's store */
+  /** gift sets the supplier chose not to sell on the retailer's store */
   bundlesOff?: string[];
   personalization: 'exclude' | 'list';
   questionsConfirmed?: boolean;

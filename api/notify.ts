@@ -1,14 +1,14 @@
 /**
- * POST /api/notify  { token, kind }   (Authorization: Bearer <reseller's Supabase session token>)
+ * POST /api/notify  { token, kind }   (Authorization: Bearer <retailer's Supabase session token>)
  *
- * Emails what the reseller just did on a supplier, through Resend:
+ * Emails what the retailer just did on a supplier, through Resend:
  * - kind "nudge":   the last nudge saved on the supplier: to whoever has the ball, or to the people Dana picked
  *                    (all on one email, at most 5), with the subject and text she edited;
  * - kind "changes": the change request (one email to the owners of the reopened steps, with Dana's note);
  * - kind "outside_fix": Coastline asked for a fix outside the setup (a Shopify store, an API integration); no link, nothing reopens;
  * - kind "decline": the decline message (to the invited person; no link, the setup is closed);
  * - kind "live":    Coastline approved the setup and the supplier is live (to the invited person).
- * Like /api/invite, only a signed-in reseller can call it, for a supplier they own (the row is read with the
+ * Like /api/invite, only a signed-in retailer can call it, for a supplier they own (the row is read with the
  * caller's own token, so row-level security decides), and the recipient and text come from that saved row,
  * never from the request. The client saves first (flush), then calls this.
  * Without RESEND_API_KEY / EMAIL_FROM it does not fail: it says the email was not sent so the demo goes on.

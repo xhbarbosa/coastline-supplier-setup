@@ -15,9 +15,9 @@ export type FlxField =
 
 export interface Requirements {
   requiredFields: FlxField[];
-  /** extra product info the reseller typed in the invite (e.g. "Country of origin"); the supplier must answer each one */
+  /** extra product info the retailer typed in the invite (e.g. "Country of origin"); the supplier must answer each one */
   customFields?: string[];
-  /** no longer asked in the invite (the supplier states their own and the reseller judges at approval); kept for older data */
+  /** no longer asked in the invite (the supplier states their own and the retailer judges at approval); kept for older data */
   minUpdateFrequency?: 'hourly' | 'every4h' | 'daily';
   maxHandlingDays?: number;
   trackingRequired: boolean;
@@ -107,7 +107,7 @@ export interface Nudge {
   at: number; auto: boolean;
   /** who has the ball (the default recipient) */
   to: Party;
-  /** who it was actually emailed to, when the reseller changed or added people; missing = just `to` */
+  /** who it was actually emailed to, when the retailer changed or added people; missing = just `to` */
   recipients?: Person[];
   stepId: StepId; message: string; subject?: string; cta?: string;
 }
@@ -152,7 +152,7 @@ export interface Supplier {
     lastResult?: Edi846Result; restockDates?: Record<string, string>;
     /** the partner's interchange ID, "ZZ:SUMMITNATL", read from their 846 */
     isaId?: string;
-    /** reseller-side EDI testing before go-live */
+    /** retailer-side EDI testing before go-live */
     testing?: EdiTesting;
   };
   timeline: TimelineEvent[]; lastActivityAt: number; nudges: Nudge[];
@@ -162,7 +162,7 @@ export interface Supplier {
   outsideFix?: { message: string; at: number };
   /** the change request the supplier answered by sending the setup again (kept until Coastline acts again) */
   answeredChange?: { stepIds: StepId[]; message: string; at: number; answeredAt: number };
-  /** the reseller decided not to work with this supplier: their link closes; `prevStage` lets them reopen it */
+  /** the retailer decided not to work with this supplier: their link closes; `prevStage` lets them reopen it */
   declined?: { at: number; message: string; prevStage: Stage };
   minutesInFlow?: number;
   invitedAt: number;
@@ -177,7 +177,7 @@ export interface Supplier {
   fileSource?: { name: string; text: string; from: 'server' | 'hosted' | 'upload' };
   /** File path: values the supplier typed straight into the Fix issues table, by SKU (upper case) */
   cellEdits?: CellEdits;
-  /** answers to the reseller's custom fields: a column of their file, or one value for every product */
+  /** answers to the retailer's custom fields: a column of their file, or one value for every product */
   extraInfo?: Record<string, ExtraAnswer>;
 }
 

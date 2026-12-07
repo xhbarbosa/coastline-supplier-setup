@@ -6,8 +6,8 @@
 html { font-size: clamp(14px, calc(6px + 0.55vw), 20px); }
 
 /* Two brands, one system (tailwind.config.js reads these).
-   Reseller console = Flxpoint: Funnel Display/Sans, action blue, navy ink, cool greys.
-   Supplier setup  = Coastline Living (the reseller's brand): deep sea, sand, a serif for titles. */
+   Retailer console = Flxpoint: Funnel Display/Sans, action blue, navy ink, cool greys.
+   Supplier setup  = Coastline Living (the retailer's brand): deep sea, sand, a serif for titles. */
 :root, html.theme-flx {
   --font-sans: 'Funnel Sans'; --font-display: 'Funnel Display';
   --radius-btn: 9999px;

@@ -8,7 +8,7 @@ import { DANA } from '../../store/seed';
 import type { EdiTesting, Supplier } from '../../store/types';
 import { useStore } from '../../store/useStore';
 
-/** The reseller's last check before an EDI supplier goes live (EDI Help Center, going-live). */
+/** The retailer's last check before an EDI supplier goes live (EDI Help Center, going-live). */
 export function ediTestPassed(s: Supplier) {
   return !!s.edi?.testing?.passedAt;
 }

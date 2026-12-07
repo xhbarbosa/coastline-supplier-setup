@@ -66,7 +66,7 @@ export function ProductThumb({ p, className }: { p: Pick<Product, 'title' | 'opt
 }
 
 // ---------- ProductPreviewCard ----------
-/** audience 'supplier' swaps COST / MSRP / MAP for plain words; the reseller keeps the trade terms. */
+/** audience 'supplier' swaps COST / MSRP / MAP for plain words; the retailer keeps the trade terms. */
 export function ProductPreviewCard({ p, highlight, compact, audience = 'retailer' }: { p: Product; highlight?: 'problem' | 'ok'; compact?: boolean; audience?: 'retailer' | 'supplier' }) {
   const sup = audience === 'supplier';
   const opts = Object.entries(p.options).filter(([, v]) => v);

@@ -2,3 +2,11 @@ node_modules
 dist
 .vercel
 *.local
+
+# Working notes kept out of the public repo
+CLAUDE.md
+PLAN.md
+PRIMEIRO-PROMPT.md
+AI Implementation Specialist Exercise.txt
+video-script.md
+tsconfig.tsbuildinfo

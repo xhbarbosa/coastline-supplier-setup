@@ -3,7 +3,7 @@ import { elt, parseX12, X12Error, type Segment, type X12 } from './x12';
 
 /**
  * EDI testing before go-live (EDI Help Center, going-live): Flxpoint sends test 850s on the
- * reseller's behalf (ISA15 = T); the partner answers each with 997, 855, 856 and 810, and
+ * retailer's behalf (ISA15 = T); the partner answers each with 997, 855, 856 and 810, and
  * their ISA05/06 and GS02 must mirror the 850 character for character.
  * The prototype builds a real 850, simulates the partner's replies (the first round has one
  * planted mistake), and checks the replies for real against the 850.

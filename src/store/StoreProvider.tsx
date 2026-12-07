@@ -7,7 +7,7 @@ import { supabase } from '../lib/supabase';
 
 /**
  * State lives in Supabase so an invite link works on any device:
- * - reseller mode: the signed-in reseller's workspace + suppliers (row-level security: own rows only)
+ * - retailer mode: the signed-in retailer's workspace + suppliers (row-level security: own rows only)
  * - supplier mode: one supplier, read and saved through the invite token (no login)
  * The reducer stays the single source of truth in the browser; this provider loads it,
  * saves what changed (debounced) and polls for the other side's changes.

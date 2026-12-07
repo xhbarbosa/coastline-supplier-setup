@@ -1,8 +1,8 @@
 /**
- * POST /api/invite  { token }   (Authorization: Bearer <reseller's Supabase session token>)
+ * POST /api/invite  { token }   (Authorization: Bearer <retailer's Supabase session token>)
  *
  * Emails the supplier their private setup link through Resend.
- * - Only a signed-in reseller can call it, and only for a supplier they own: the supplier row is read
+ * - Only a signed-in retailer can call it, and only for a supplier they own: the supplier row is read
  *   with the caller's own token, so row-level security decides. The recipient and content come from
  *   that row, never from the request, so this can't be used to email arbitrary people or text.
  * - Without RESEND_API_KEY / EMAIL_FROM it does not fail: it returns the link so the demo can go on.
@@ -31,7 +31,7 @@ interface SupplierRow {
   primary: { name: string; email: string };
 }
 interface WorkspaceRow { retailer?: { user?: { name?: string; title?: string } } }
-/** the reseller user who sends the invite (Dana in the demo workspace) */
+/** the retailer user who sends the invite (Dana in the demo workspace) */
 interface Sender { name: string; title: string }
 
 const json = (body: unknown, status = 200) =>

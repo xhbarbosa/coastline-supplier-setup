@@ -4,13 +4,13 @@ import { Input, Select } from '../../components/ui';
 import type { ExtraAnswer, Supplier } from '../../store/types';
 import { useSetup } from './SetupContext';
 
-/** The reseller's own extra fields (typed in the invite) that this supplier hasn't answered yet. */
+/** The retailer's own extra fields (typed in the invite) that this supplier hasn't answered yet. */
 export function missingExtra(s: Supplier): string[] {
   return (s.requirements.customFields ?? []).filter((f) => !answered(s.extraInfo?.[f]));
 }
 const answered = (a?: ExtraAnswer) => !!(a?.column || a?.value?.trim());
 
-/** Plain summary of one answer, for Review and the reseller's detail page. */
+/** Plain summary of one answer, for Review and the retailer's detail page. */
 export function describeExtra(a?: ExtraAnswer): string {
   if (a?.column) return `from the "${a.column}" column`;
   if (a?.value?.trim()) return `"${a.value.trim()}" for every product`;

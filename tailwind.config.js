@@ -1,5 +1,5 @@
 /** @type {import('tailwindcss').Config} */
-// Two brands, one system: the reseller console wears Flxpoint's identity, the supplier setup wears Coastline Living's.
+// Two brands, one system: the retailer console wears Flxpoint's identity, the supplier setup wears Coastline Living's.
 // Colors and fonts are CSS variables set per surface in src/index.css (html.theme-flx / html.theme-coast).
 const v = (name) => `rgb(var(--${name}) / <alpha-value>)`;
 const scale = (prefix, steps) => Object.fromEntries(steps.map((s) => [s, v(`${prefix}-${s}`)]));
