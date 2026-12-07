@@ -1,6 +1,6 @@
 # Supplier Onboarding Prototype (Flxpoint take-home)
 
-> **Status (Dec 7, 2026): the build is complete.** All SDD §10 phases (0–7) are done, committed and deployed. Do not restart the build: we are now iterating on changes Gabriel asks for.
+> **Status (Dec 7, 2026): the build, the testing and the UX redesign are all done, committed (`b1c3979`), pushed and live.** Do not restart the build or the redesign. **The next session is the walkthrough video** (script + recording, 5 to 10 minutes): start from "Next session: the video" in the Session log below.
 > - Live: https://coastline-supplier-setup.vercel.app (Vercel project `coastline-supplier-setup`; every push to `master` on the private GitHub repo `xhbarbosa/coastline-supplier-setup` redeploys production).
 > - `SDD.md` is still the spec of record and `README.md` describes what exists; keep both true when changing behavior.
 > - Run: `npm run dev` (Node is in `C:\Program Files\nodejs`; in Bash prepend it to PATH). `npm test` (24 tests) and `npm run build` must pass before pushing.
@@ -11,7 +11,38 @@
 
 ## Session log
 
-### Dec 7, 2026, sixth session: UX review and redesign (uncommitted until Gabriel says commit)
+### Next session: the video (Gabriel's plan)
+Everything in the app is done; Gabriel considers the flows and the look final. The new session writes the **video script** and helps record. Don't change the app unless he asks.
+- Deliverables (brief §0): the live link + a 5 to 10 minute walkthrough of the user flows. Evaluator cares about UX of streamlined workflows, product thinking, and **what was left out and why** (README "What I left out and why" is the source for that part).
+- Story: the "before" is `sample-files/saltmarsh-candle-co_email-thread.txt` (9 emails, 17 days, still not live). The table "How each problem from the email thread is removed" in README maps each friction to a screen.
+- Plan he stated: log in (demo login above) to a board with the **4 background suppliers**: Tidewater is waiting on you, Mossbank is live, Bluefin is invited and idle about 7 days, so use **Send a reminder** on it, and Fernhollow has changes requested. Then invite three suppliers live:
+  - **Saltmarsh** on Shopify.
+  - **Ridgeline** on SFTP with **Fill in demo server**, orders by email (real email + Add tracking page).
+  - **Summit** on EDI with "Use Summit's sample file", then the EDI test card on the reseller side.
+  - Then approve and go live.
+  - "What is real vs mocked per path" (further down in this log) says what to call simulated.
+- Points to say:
+  - In production an LLM would do the matching and read the notes. The prototype uses rules on the real files, and every guess has a confirm/fix control (README "Where AI would sit").
+  - The supplier's EDI team gets the error and resends.
+  - "Two brands, one system": Dana works in Flxpoint's look, and the supplier sees Coastline's brand "Powered by Flxpoint".
+  - Credentials never travel by email (README "Security notes").
+- Before recording:
+  - Reload every open app tab.
+  - The board must show only the 4 suppliers. Checked on Dec 7 after the ZZ cleanup: Bluefin, Fernhollow, Mossbank, Tidewater.
+  - Invites only send a real email in production, not locally.
+- Open, Gabriel's call:
+  - Whether to keep `design-samples/` (untracked).
+  - Ignore `tsconfig.tsbuildinfo` (untracked build file).
+  - When to drop the Supabase `backup` schema.
+
+### Dec 7, 2026, sixth session: UX review and redesign (commit `b1c3979`, pushed and live)
+Also in this session:
+- **Review & submit:** sections ruled, light "I confirm" block.
+- **Shipping:** chips without "+".
+- **Invite:** required fields as a checklist.
+- **Login and tracking page:** restyled.
+- README has a new "Look and feel" section.
+- SDD §8.2 documents the theme, and §8.5 the URL rule.
 Gabriel approved "two brands, one system" from two static samples (`design-samples/`, decide with him whether to keep them):
 - **Console + login** use Flxpoint's look; **supplier side + tracking page + emails** use Coastline's brand with "Powered by FLXPOINT". Theme = CSS variables in `src/index.css`, `useTheme` in `src/lib/theme.ts` (class on `<html>`). Tailwind `brand-*`/`slate-*` read the variables.
   - Flxpoint look: Funnel fonts, #3D5DE0, pill buttons.
@@ -25,9 +56,7 @@ Gabriel approved "two brands, one system" from two static samples (`design-sampl
 - AI labels (Suggestion, Plain-English explanations) were kept on purpose.
 - Gabriel's own `npm run dev` must be restarted to pick up the new tailwind config.
 
-### Next session: UX review (Gabriel's plan), then the video
-Both sides are tested and Gabriel considers the flows done. Next he opens a new session for a **UX review** of all screens (the old "visual redesign" item: he finds the UI "looks made by AI"; he loved the send animation, so motion done sparingly is welcome). Only after that, a separate session for the **video script** and recording. Don't start the script in the UX session unless he asks.
-Things worth knowing before the UX review:
+### Before the UX review (fifth session's handoff, now done; notes still true)
 - EDI test card copy made honest (Dec 7): "In a live test, <name>'s EDI team fixes this and resends the corrected 856 for the same order. This prototype doesn't message them, so simulate their reply." In the video, say the supplier's EDI team gets the error and resends.
 - Board state now (reset Dec 7 with Gabriel's OK, only the 4 fictional suppliers): Tidewater = submitted (waiting on you), Mossbank = live, Bluefin = invited (API, idle about 7 days, no nudges), Fernhollow = changes requested. Gabriel's Ridgeline, Saltmarsh and Summit were deleted; he invites them live in the video. Workspace `order` trimmed to the 4.
 - A `backup` schema in Supabase holds `suppliers_before_clock_shift` / `workspaces_before_clock_shift` (copies from before the date shift below). Not exposed to the API. Drop when Gabriel says.
