@@ -2,7 +2,8 @@
  * POST /api/notify  { token, kind }   (Authorization: Bearer <reseller's Supabase session token>)
  *
  * Emails what the reseller just did on a supplier, through Resend:
- * - kind "nudge":   the last nudge saved on the supplier (to whoever has the ball, with the text Dana edited);
+ * - kind "nudge":   the last nudge saved on the supplier: to whoever has the ball, or to the people Dana picked
+ *                    (all on one email, at most 5), with the subject and text she edited;
  * - kind "changes": the change request (to the owner of the reopened step, with Dana's note);
  * - kind "decline": the decline message (to the invited person; no link, the setup is closed).
  * Like /api/invite, only a signed-in reseller can call it, for a supplier they own (the row is read with the
@@ -34,7 +35,7 @@ interface Party { name: string; email: string; kind?: string }
 interface Step { id: string; owner?: Party; handOff?: { to: Party; shareId?: string } }
 interface SupplierRow {
   name: string; primary: Party; steps: Step[]; connection?: { method?: string };
-  nudges?: { at: number; to: Party; stepId: string; message: string; subject?: string; cta?: string }[];
+  nudges?: { at: number; to: Party; recipients?: Party[]; stepId: string; message: string; subject?: string; cta?: string }[];
   changeRequest?: { stepId: string; message: string };
   declined?: { message: string };
 }
@@ -62,39 +63,43 @@ export async function POST(request: Request): Promise<Response> {
   if (!s) return json({ error: 'Supplier not found.' }, 404);
 
   const origin = process.env.APP_URL ?? new URL(request.url).origin;
-  const mail = compose(kind, s, token, origin);
-  if (!mail) return json({ error: 'Nothing to send.' }, 404);
-  if (!EMAIL_RE.test(mail.to.email.trim())) return json({ error: 'The recipient has no valid email.' }, 400);
+  const mails = compose(kind, s, token, origin);
+  if (!mails.length) return json({ error: 'Nothing to send.' }, 404);
+  const emails = (m: Mail) => m.to.map((p) => p.email.trim());
+  if (mails.some((m) => !m.to.length || emails(m).some((e) => !EMAIL_RE.test(e)))) return json({ error: 'A recipient has no valid email.' }, 400);
+  const toList = mails.flatMap(emails).join(', ');
 
   const apiKey = process.env.RESEND_API_KEY;
   const from = process.env.EMAIL_FROM;
-  if (!apiKey || !from) return json({ sent: false, reason: 'email_not_configured', to: mail.to.email, link: mail.link });
+  if (!apiKey || !from) return json({ sent: false, reason: 'email_not_configured', to: toList, link: mails[0]!.link });
 
   const ws = await fetch(`${SUPABASE_URL}/rest/v1/workspaces?select=data`, { headers: { apikey: SUPABASE_KEY, Authorization: auth } });
   const u = ws.ok ? ((await ws.json()) as { data: WorkspaceRow }[])[0]?.data.retailer?.user : undefined;
   const sender = (u?.name ?? 'Dana Ruiz').replace(/[<>"]/g, '');
   const fromAddr = from.match(/<([^>]+)>/)?.[1] ?? from.trim();
 
-  const send = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${apiKey}`, 'content-type': 'application/json' },
-    body: JSON.stringify({
-      from: `${sender} at Coastline Living <${fromAddr}>`,
-      to: [mail.to.email.trim()],
-      ...(u?.email && EMAIL_RE.test(u.email) ? { reply_to: u.email } : {}),
-      subject: mail.subject,
-      html: html(mail, origin),
-      text: [mail.body, ...(mail.link && mail.cta ? ['', `${mail.cta}: ${mail.link}`] : []), '', 'Coastline Living Supplier Setup · Powered by Flxpoint'].join('\n'),
-    }),
-  });
-  if (!send.ok) {
-    console.error('Resend error', send.status, await send.text());
-    return json({ sent: false, reason: 'send_failed', to: mail.to.email, link: mail.link }, 502);
+  for (const mail of mails) {
+    const send = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${apiKey}`, 'content-type': 'application/json' },
+      body: JSON.stringify({
+        from: `${sender} at Coastline Living <${fromAddr}>`,
+        to: emails(mail),
+        ...(u?.email && EMAIL_RE.test(u.email) ? { reply_to: u.email } : {}),
+        subject: mail.subject,
+        html: html(mail, origin),
+        text: [mail.body, ...(mail.link && mail.cta ? ['', `${mail.cta}: ${mail.link}`] : []), '', 'Coastline Living Supplier Setup · Powered by Flxpoint'].join('\n'),
+      }),
+    });
+    if (!send.ok) {
+      console.error('Resend error', send.status, await send.text());
+      return json({ sent: false, reason: 'send_failed', to: toList, link: mail.link }, 502);
+    }
   }
-  return json({ sent: true, to: mail.to.email, link: mail.link });
+  return json({ sent: true, to: toList, link: mails[0]!.link });
 }
 
-interface Mail { to: Party; subject: string; body: string; cta?: string; link?: string; note?: string }
+interface Mail { to: Party[]; subject: string; body: string; cta?: string; link?: string; note?: string }
 
 function stepTitle(s: SupplierRow, id: string) {
   return id === 'connect' ? CONNECT[s.connection?.method ?? ''] ?? 'Connect' : TITLE[id] ?? id;
@@ -108,31 +113,35 @@ function stepLink(s: SupplierRow, token: string, origin: string, stepId: string,
   return `${origin}/invite/${token}/${stepId}`;
 }
 
-function compose(kind: Kind, s: SupplierRow, token: string, origin: string): Mail | null {
+const MAX_RECIPIENTS = 5;
+
+function compose(kind: Kind, s: SupplierRow, token: string, origin: string): Mail[] {
   if (kind === 'nudge') {
     const n = s.nudges?.at(-1);
-    if (!n) return null;
-    return {
-      to: n.to, subject: n.subject ?? 'Quick nudge: your Coastline Living setup', body: n.message,
+    if (!n) return [];
+    const people = (n.recipients?.length ? n.recipients : [n.to]).slice(0, MAX_RECIPIENTS);
+    // one email to everyone; the button opens the step as the person with the ball sees it
+    return [{
+      to: people, subject: n.subject ?? 'Quick nudge: your Coastline Living setup', body: n.message,
       cta: n.cta ?? `Continue where you left off: ${stepTitle(s, n.stepId)}`, link: stepLink(s, token, origin, n.stepId, n.to),
-    };
+    }];
   }
   if (kind === 'changes') {
     const c = s.changeRequest;
-    if (!c) return null;
+    if (!c) return [];
     const st = s.steps.find((x) => x.id === c.stepId);
     const to = st?.owner ?? s.primary;
     const title = stepTitle(s, c.stepId);
     const first = to.name.trim().split(' ')[0] || 'there';
-    return {
-      to, subject: `One change for your Coastline Living setup: ${title}`,
+    return [{
+      to: [to], subject: `One change for your Coastline Living setup: ${title}`,
       body: `Hi ${first},\n\nThanks for sending ${s.name}'s setup. I need one change before we go live, on "${title}". Only that step reopened; everything else stays as you sent it.`,
       note: c.message, cta: `Open ${title}`, link: stepLink(s, token, origin, c.stepId, to),
-    };
+    }];
   }
   const d = s.declined;
-  if (!d) return null;
-  return { to: s.primary, subject: 'About your Coastline Living supplier setup', body: d.message };
+  if (!d) return [];
+  return [{ to: [s.primary], subject: 'About your Coastline Living supplier setup', body: d.message }];
 }
 
 function html(m: Mail, origin: string) {

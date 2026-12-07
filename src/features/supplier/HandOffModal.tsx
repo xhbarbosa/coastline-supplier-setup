@@ -55,7 +55,6 @@ export function HandOffModal({ open, onClose, supplier, stepId, viewer, suggeste
 
   // keep the order of the setup, whatever order they were ticked in
   const chosen = sendable.filter((s) => picked.includes(s.id));
-  const minutes = Math.max(1, chosen.reduce((a, s) => a + stepMeta(s.id, method).est, 0));
   const titles = chosen.map((s) => stepMeta(s.id, method).title);
 
   const send = async () => {
@@ -142,7 +141,7 @@ export function HandOffModal({ open, onClose, supplier, stepId, viewer, suggeste
           <p className="mb-2 text-xs font-medium uppercase tracking-wide text-slate-400">Email preview</p>
           {chosen.length ? (<>
             <p className="text-slate-700">
-              {viewer.name.split(' ')[0]} asked you to finish {chosen.length === 1 ? 'one step' : `${chosen.length} steps`} of {supplier.name.split(' ')[0]}'s Coastline Living setup. About {minutes} minutes.
+              {viewer.name.split(' ')[0]} asked you to finish {chosen.length === 1 ? 'one step' : `${chosen.length} steps`} of {supplier.name.split(' ')[0]}'s Coastline Living setup.
             </p>
             <ul className="mt-1 list-disc pl-5 font-medium text-slate-800">{titles.map((t) => <li key={t}>{t}</li>)}</ul>
           </>) : <p className="text-slate-400">Pick at least one step.</p>}

@@ -42,7 +42,7 @@ Today, connecting one supplier takes 2 days to 3 weeks. The sample email thread 
 | EDI | Large distributor (Summit) | Specs + a real 846 validator and fixer; on the retailer side, a test order (real 850) whose answers (997, 855, 856, 810) are simulated and checked for real before go-live |
 | API | Distributor with developers (Bluefin) | Specs, the 4 calls to build, send to developer |
 | Mixed | Anyone | Pick a channel and an owner per job; each person gets only their part |
-| Retailer console | Coastline (Dana) | Invite with requirements (including which business documents: payment terms, W-9, returns policy) and a live preview; board with ball owner, idle days and nudges (real emails); detail page with approve / request changes / decline (all emailed to the supplier), and for EDI suppliers a test order that must pass before going live |
+| Retailer console | Coastline (Dana) | Invite with requirements (including which business documents: payment terms, W-9, returns policy) and a live preview; board with ball owner, idle days and nudges (real emails, recipients and subject editable, several people on one email); detail page with approve / request changes / decline (all emailed to the supplier), and for EDI suppliers a test order that must pass before going live |
 
 ## How each problem from the email thread is removed
 
@@ -125,6 +125,7 @@ Checked against Flxpoint's help center, EDI Help Center and API docs:
 - **Real EDI answers.** The partner's 997, 855, 856 and 810 are generated (the first round leaves the tracking number out of the 856, to show a failure); the checks on them run for real against the 850. Uploading real reply files (for example made in Flxpector) is not built.
 - **Exact FTP order/tracking templates.** Flxpoint provides them per account, so they are previews, not claimed specs.
 - **Pricing rules, sales channels, order routing.** These are configured after the source is live, per the brief.
+- **Time estimates.** Earlier versions told the supplier how long things take ("About 15 minutes" in the invite, "About 9 min left" and minutes per step in the checklist, "It takes about 5 minutes" in nudges and teammate emails). I removed all of them: they were our guesses, not measured, and they are wrong for exactly the suppliers who need the most help (an API or EDI build takes days, not minutes). The checklist now shows "N of M steps done". The measured time a supplier actually spent in the setup is kept, because that is the success metric.
 - **Automatic nudges.** The invite, test orders, "Send to a teammate", nudges, change requests and declines are all real emails (Resend). The auto-nudge setting on the board is saved, but nothing runs it: that needs a scheduled job on the server (e.g. a daily cron that emails whoever has the ball after N idle days), which a prototype with no backend jobs doesn't have. The manual **Nudge** shows the same email.
 - **Disconnecting a live supplier.** **Decline** is offered until a supplier goes live. Stopping a source that is already live (its inventory syncing, orders routing to it) is done in Flxpoint itself, after onboarding, so it isn't part of this app.
 - **Truly scoped teammate links.** The teammate's link (`/invite/<token>/t/<id>`) shows only the steps they were sent, and stops working when the supplier takes the steps back or after 7 days. But it is a scoped screen, not a scoped credential: it still carries the supplier's invite token, so someone who edits the URL could open the whole setup. In production each hand-off would get its own token in the database, limited to its steps and expiring on its own.
@@ -142,9 +143,9 @@ Checked against Flxpoint's help center, EDI Help Center and API docs:
 ```bash
 npm install
 cp .env.example .env.local   # add RESEND_API_KEY and EMAIL_FROM to send real emails
-npm run dev      # http://localhost:5173 (also serves /api/invite, /api/test-order, /api/hand-off)
+npm run dev      # http://localhost:5173 (also serves /api/invite, /api/test-order, /api/hand-off, /api/notify)
 npm test         # Saltmarsh, Ridgeline and Summit parsing/validation tests
 npm run build
 ```
 
-Stack: Vite, React, TypeScript, Tailwind, Supabase (auth + Postgres), Vercel functions that email through Resend: `api/invite.ts` (the invite), `api/test-order.ts` (the test order) and `api/hand-off.ts` (steps sent to a teammate; recipient and steps are read from the saved row, never from the request). The reseller reads and writes only its own rows (row-level security); the supplier side reads and saves its one setup through two token-checked database functions. Without `RESEND_API_KEY`/`EMAIL_FROM` the invite is still created and the app shows the link to share by hand. The sample files are in `sample-files/` (copied to `public/samples/`). All companies and people are fictional.
+Stack: Vite, React, TypeScript, Tailwind, Supabase (auth + Postgres), Vercel functions that email through Resend: `api/invite.ts` (the invite), `api/test-order.ts` (the test order) and `api/hand-off.ts` (steps sent to a teammate; recipient and steps are read from the saved row, never from the request) and `api/notify.ts` (nudges, change requests and declines, also read from the saved row). The reseller reads and writes only its own rows (row-level security); the supplier side reads and saves its one setup through two token-checked database functions. Without `RESEND_API_KEY`/`EMAIL_FROM` the invite is still created and the app shows the link to share by hand. The sample files are in `sample-files/` (copied to `public/samples/`). All companies and people are fictional.

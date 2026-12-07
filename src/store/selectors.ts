@@ -1,7 +1,7 @@
 import { daysBetween } from '../lib/time';
 import { DANA } from './seed';
-import { stepMeta, visibleStepIds } from './steps';
-import type { AppState, Method, Party, Persona, StepState, Supplier } from './types';
+import { visibleStepIds } from './steps';
+import type { AppState, Party, StepState, Supplier } from './types';
 
 export function visibleSteps(s: Supplier): StepState[] {
   const ids = visibleStepIds(s.connection?.method);
@@ -34,17 +34,6 @@ export function blockingCount(s: Supplier): number {
 export function warningCount(s: Supplier): number {
   const fromIssues = s.issues.filter((i) => i.severity === 'warning' && !i.chosenFixId).length;
   return fromIssues + (s.seedSummary?.warnings.length ?? 0);
-}
-
-/** Before a method is picked, estimate with the persona's likely path so the number doesn't jump up later. */
-const LIKELY_METHOD: Record<Persona, Method> = { small_brand: 'shopify', mid_distributor: 'ftp_theirs', large_distributor: 'edi' };
-
-export function minutesLeft(s: Supplier): number {
-  const m = s.connection?.method ?? (s.persona ? LIKELY_METHOD[s.persona] : 'shopify');
-  return visibleStepIds(m)
-    .map((id) => s.steps.find((x) => x.id === id))
-    .filter((x): x is StepState => !!x && x.status !== 'done')
-    .reduce((sum, x) => sum + stepMeta(x.id, m).est, 0);
 }
 
 export function lastNudge(s: Supplier) {

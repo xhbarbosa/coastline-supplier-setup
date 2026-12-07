@@ -1,6 +1,6 @@
 import type { BusinessItem, GroupId, Method, Requirements, StepId } from './types';
 
-export interface StepMeta { id: StepId; group: GroupId; title: string; est: number }
+export interface StepMeta { id: StepId; group: GroupId; title: string }
 
 export const GROUPS: { id: GroupId; title: string }[] = [
   { id: 'connect', title: 'Connect' },
@@ -17,27 +17,27 @@ export const STEP_ORDER: StepId[] = [
 ];
 
 const BASE: Record<StepId, Omit<StepMeta, 'id'>> = {
-  welcome: { group: 'connect', title: 'Welcome', est: 1 },
-  method: { group: 'connect', title: 'Where do your products live today?', est: 1 },
-  connect: { group: 'connect', title: 'Connect', est: 3 },
-  skuCheck: { group: 'connect', title: 'Check your products', est: 1 },
-  price: { group: 'products', title: 'Your price to Coastline', est: 2 },
-  questions: { group: 'products', title: 'A few questions about your products', est: 2 },
+  welcome: { group: 'connect', title: 'Welcome' },
+  method: { group: 'connect', title: 'Where do your products live today?' },
+  connect: { group: 'connect', title: 'Connect' },
+  skuCheck: { group: 'connect', title: 'Check your products' },
+  price: { group: 'products', title: 'Your price to Coastline' },
+  questions: { group: 'products', title: 'A few questions about your products' },
   // Dec 6: Match columns + Fix issues + Stock rules merged into one spreadsheet-style screen
-  mapping: { group: 'products', title: 'Review your products', est: 5 },
-  orders: { group: 'orders', title: 'Orders & tracking', est: 2 },
-  shipping: { group: 'shipping', title: 'Shipping & selling rules', est: 2 },
-  review: { group: 'review', title: 'Review & submit', est: 1 },
+  mapping: { group: 'products', title: 'Review your products' },
+  orders: { group: 'orders', title: 'Orders & tracking' },
+  shipping: { group: 'shipping', title: 'Shipping & selling rules' },
+  review: { group: 'review', title: 'Review & submit' },
 };
 
-const CONNECT_TITLE: Partial<Record<Method, { title: string; est: number }>> = {
-  shopify: { title: 'Connect your store', est: 2 },
-  ftp_theirs: { title: 'Connect your file', est: 4 },
-  ftp_hosted: { title: 'Connect your file', est: 4 },
-  upload: { title: 'Connect your file', est: 3 },
-  edi: { title: 'Set up EDI', est: 4 },
-  api: { title: 'Set up the API', est: 2 },
-  mixed: { title: 'Set up a mix', est: 3 },
+const CONNECT_TITLE: Partial<Record<Method, { title: string }>> = {
+  shopify: { title: 'Connect your store' },
+  ftp_theirs: { title: 'Connect your file' },
+  ftp_hosted: { title: 'Connect your file' },
+  upload: { title: 'Connect your file' },
+  edi: { title: 'Set up EDI' },
+  api: { title: 'Set up the API' },
+  mixed: { title: 'Set up a mix' },
 };
 
 export function stepMeta(id: StepId, method?: Method): StepMeta {

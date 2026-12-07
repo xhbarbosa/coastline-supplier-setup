@@ -134,7 +134,7 @@ function inviteEmail(s: SupplierRow, link: string, sender: Sender) {
     '',
     `Start your setup: ${link}`,
     '',
-    'About 15 minutes. You can stop and come back; we save as you go. No passwords by email, ever.',
+    'You can stop and come back; we save as you go. No passwords by email, ever.',
     '',
     'Thanks!',
     `${sender.name}, ${sender.title}`,
@@ -162,7 +162,7 @@ function inviteEmail(s: SupplierRow, link: string, sender: Sender) {
           <p style="margin:22px 0 10px">
             <a href="${esc(link)}" style="display:inline-block;background:#0D9488;color:#ffffff;text-decoration:none;font-weight:600;padding:12px 20px;border-radius:8px">Start your setup</a>
           </p>
-          ${p('About 15 minutes. You can stop and come back; we save as you go. No passwords by email, ever.', 'font-size:13px;color:#64748b')}
+          ${p('You can stop and come back; we save as you go. No passwords by email, ever.', 'font-size:13px;color:#64748b')}
           ${p(`Thanks!<br>${esc(sender.name)}, ${esc(sender.title)}`, 'margin:0')}
         </td></tr>
         <tr><td style="padding:14px 28px;border-top:1px solid #e2e8f0;font-size:12px;color:#94a3b8;line-height:1.5">

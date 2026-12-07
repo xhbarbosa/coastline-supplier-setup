@@ -49,7 +49,7 @@ export function ConnectShopify() {
   return (
     <StepFrame
       title="Connect your store"
-      subtitle="Install the Flxpoint app in your Shopify store. It takes about a minute, and nobody has to copy keys."
+      subtitle="Install the Flxpoint app in your Shopify store. Nobody has to copy keys."
       onContinue={() => complete(`Chose the "${LOCATIONS.find((l) => l.id === location)?.name}" location for stock`)}
       continueDisabled={!installed || !location}
       continueHint={!installed ? 'Install the app first' : !location ? 'Pick a location' : undefined}

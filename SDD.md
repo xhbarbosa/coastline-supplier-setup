@@ -241,7 +241,7 @@ export interface AppState {
 - `progress(s)` = done steps / visible steps.
 - `blockingCount(s)` = issues with severity `blocking` and no fix chosen.
 - `visibleSteps(method)` (§8.5): Shopify hides `mapping` (Review your products). FTP/upload hides `skuCheck`/`price`/`questions`. API/EDI/Mixed shows `welcome`/`method`/`connect`/`review` only.
-- `minutesLeft(s)` = sum of the estimate minutes (§8.5) of the remaining visible steps.
+- ~~`minutesLeft(s)`~~ removed Dec 7 with every time estimate (see §8.5 note): the checklist shows "N of M steps done" instead.
 
 ### 5.3 Actions (reducer)
 `RESET` · `TICK_DAYS(n)` · `SEND_INVITE(draft)` · `START_STEP` · `COMPLETE_STEP` · `HAND_OFF(stepId, to, note)` · `TAKE_BACK(stepId)` · `SET_METHOD` · `SHOPIFY_INSTALL` · `SHOPIFY_SET_LOCATION` · `SHOPIFY_RECHECK_SKUS` · `FTP_UPDATE` · `FTP_TEST` · `LOAD_SAMPLE(rows)` · `SET_MAPPING` · `CHOOSE_FIX(issueId, fixId, input?)` · `APPLY_PRICE_LIST(result)` · `ANSWER_QUESTION` · `SET_ORDERS_CHANNEL` · `RUN_TEST_ORDER` · `SET_SHIPPING` · `SET_POLICIES` · `SET_BUSINESS` · `SUBMIT` · `APPROVE` · `REQUEST_CHANGES(stepId, msg)` · `NUDGE(supplierId, auto)` · `EDI_VALIDATED(result)` · `ADD_ACTIVE_MS(stepId, ms)` · `SET_AUTONUDGE`.
@@ -251,7 +251,7 @@ Every supplier action updates `lastActivityAt = now` and appends a timeline even
 `TICK_DAYS` advances `now`, then runs `nudges.ts`. For each supplier not in `live`/`submitted` with `daysIdle ≥ autoNudge.afterDays`, and no nudge in the last 2 days, add an auto nudge to the ball owner with a deep link to that step.
 
 ### 5.4 Time in flow
-`SetupShell` measures **real active time**: an interval adds elapsed ms to the current step while the tab is visible and the last input was under 60 s ago. Show "Time in this setup: N min" (rounded up, min 1). At submit, freeze `minutesInFlow`. The checklist shows estimates ("about 3 min") per step.
+`SetupShell` measures **real active time**: an interval adds elapsed ms to the current step while the tab is visible and the last input was under 60 s ago. Show "Time in this setup: N min" (rounded up, min 1). At submit, freeze `minutesInFlow`. *Dec 7: no estimates anywhere* (checklist, Welcome, invite email and drawer, teammate email, nudges, Shopify connect, SKU check, login page): they were our guesses, and an API or EDI build can take days. Only the measured time stays.
 
 ---
 
@@ -490,6 +490,7 @@ Generated from the catalog + notes:
 - Row click → R3. Nudged rows show "Nudged automatically · today" under the idle value.
 - Auto-nudge settings line above the table: "Auto-nudge after [2] idle days ☑". It's editable.
 - **Nudge modal:** To (ball owner), subject "Quick nudge: your Coastline Living setup", body pre-filled with the step name, what's left ("about 6 minutes"), and a deep link "Continue where you left off → Fix issues". Send → toast "Nudge sent to Marcus (simulated)", timeline entry.
+  - *Dec 7: recipients are editable.* "To" lists the ball owner as name + email rows Dana can change, remove or add to ("+ Someone else", plus one-click chips for people Coastline already knows on that supplier's side), up to 5. Subject is editable too. **One email goes to everyone** (all in To), and "Hi Zed," follows the names ("Hi Zed and Theo,") as long as Dana hasn't rewritten that line. Stored as `Nudge.recipients` and `Nudge.subject`; the server reads them from the saved row.
   - *Dec 7: the nudge is a real email.* Send saves the nudge (with Dana's edited text, subject and button label), then `api/notify.ts` (kind `nudge`, reseller auth, row read under RLS) emails it through Resend to the ball owner; the button opens their step (a teammate gets their `/t/<shareId>` link). Toast: "Nudge emailed to Marcus (email)". Without Resend env it says nothing was sent. The auto-nudge setting is saved but not run (needs a server cron; noted in README "What I left out").
 - *Dec 7:* **Declined** suppliers stay on the board, at the bottom, faded: progress reads "Declined <date>", idle and issues "–", action View.
 - Acceptance: after `+2 days`, Ridgeline shows idle 3 days + "Nudged automatically", and Summit gets one too. Bluefin needs the manual nudge, because it was already over the threshold at seed time. Auto-nudge fires only on TICK, so the demo can show the manual one first.
@@ -543,7 +544,7 @@ For API/EDI/Mixed: welcome, method, connect (the placeholder page), review ("Sen
 - Dana's note in a quote card.
 - "What you'll do" (5 groups with icons).
 - "Have handy: your Shopify login (if you use Shopify) and your wholesale price list."
-- "About 15 minutes · You can stop anytime, we save as you go."
+- "You can stop anytime, we save as you go." (*Dec 7:* "About 15 minutes" removed; see §5.4.)
 - CTA **Let's start**.
 - Small: "Why are we asking? Coastline uses Flxpoint to keep your stock in sync, send you orders and get tracking back."
 

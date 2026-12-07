@@ -1,6 +1,5 @@
 import { ArrowRight, ClipboardCheck, Clock, Package, Plug, Quote, Ruler, Truck } from 'lucide-react';
 import { Button, Card } from '../../../components/ui';
-import { minutesLeft } from '../../../store/selectors';
 import { DANA } from '../../../store/seed';
 import { useSetup } from '../SetupContext';
 import { StepFrame } from '../StepFrame';
@@ -38,7 +37,7 @@ export function Welcome() {
       <div className="flex flex-wrap items-center gap-4">
         <Button onClick={() => complete()} className="h-11 px-6 text-[1.0714rem]">Let's start <ArrowRight className="h-4 w-4" /></Button>
         <span className="flex items-center gap-1.5 text-sm text-slate-600">
-          <Clock className="h-4 w-4 text-slate-400" /> About {minutesLeft(supplier)} minutes. You can stop anytime, we save as you go.
+          <Clock className="h-4 w-4 text-slate-400" /> You can stop anytime, we save as you go.
         </span>
       </div>
 

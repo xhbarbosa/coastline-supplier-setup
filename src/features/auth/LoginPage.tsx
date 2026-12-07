@@ -7,7 +7,7 @@ import { CoastlineMark } from '../retailer/RetailerShell';
 import { useSession } from './session';
 
 const POINTS = [
-  'Invite a supplier in under a minute, with your requirements built in',
+  'Invite a supplier with your requirements built in',
   'See who has the ball on every supplier, and nudge with one click',
   'Review the mapped catalog and approve when it is ready to go live',
 ];

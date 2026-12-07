@@ -103,7 +103,14 @@ export interface Policies { minPrice: 'none' | 'msrp' | 'custom'; blockedMarketp
 export interface Business { paymentTerms?: 'net30' | 'net15' | 'prepaid'; w9Uploaded?: boolean; w9FileName?: string; returnsPolicy?: string }
 
 export interface TimelineEvent { at: number; who: string; text: string }
-export interface Nudge { at: number; auto: boolean; to: Party; stepId: StepId; message: string; subject?: string; cta?: string }
+export interface Nudge {
+  at: number; auto: boolean;
+  /** who has the ball (the default recipient) */
+  to: Party;
+  /** who it was actually emailed to, when the reseller changed or added people; missing = just `to` */
+  recipients?: Person[];
+  stepId: StepId; message: string; subject?: string; cta?: string;
+}
 
 export interface EdiFinding {
   code: string; level: 'reject' | 'item' | 'warning' | 'pass';

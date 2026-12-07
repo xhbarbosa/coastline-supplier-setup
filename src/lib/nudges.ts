@@ -1,28 +1,25 @@
 import { DAY } from './time';
-import { ballWith, currentStep, daysIdle, lastNudge, minutesLeft } from '../store/selectors';
+import { ballWith, currentStep, daysIdle, lastNudge } from '../store/selectors';
 import { stepMeta } from '../store/steps';
-import type { AppState, Nudge, Supplier } from '../store/types';
+import type { AppState, Nudge, Person, Supplier } from '../store/types';
 
 export function nudgeMessage(s: Supplier): { subject: string; body: string; stepTitle: string; link: string; cta: string } {
   const step = currentStep(s);
   const owner = ballWith(s);
   const stepTitle = step ? stepMeta(step.id, s.connection?.method).title : 'your setup';
-  const mins = minutesLeft(s);
   const first = owner?.name.split(' ')[0] ?? 'there';
   const origin = typeof window === 'undefined' ? '' : window.location.origin;
   const link = `${origin}/invite/${s.inviteToken ?? s.id}`;
-  const est = step ? stepMeta(step.id, s.connection?.method).est : mins;
   const started = s.steps.some((x) => x.status === 'done');
-  const left = `about ${mins} minute${mins === 1 ? '' : 's'}`;
   let middle: string;
   if (s.stage === 'changes_requested' && s.changeRequest) {
-    middle = `I asked for one change in your Coastline Living setup, on "${stepTitle}". It should only take a few minutes.`;
+    middle = `I asked for one change in your Coastline Living setup, on "${stepTitle}".`;
   } else if (step?.handOff) {
-    middle = `${s.primary.name.split(' ')[0]} sent you one step of ${s.name}'s Coastline Living setup: "${stepTitle}". It takes about ${est} minute${est === 1 ? '' : 's'}, and it's the only thing on your side.`;
+    middle = `${s.primary.name.split(' ')[0]} sent you one step of ${s.name}'s Coastline Living setup: "${stepTitle}". It's the only thing on your side.`;
   } else if (!started) {
-    middle = `Your Coastline Living supplier setup is ready when you are. It takes ${left}, and you can stop and come back any time.`;
+    middle = `Your Coastline Living supplier setup is ready when you are. You can stop and come back any time.`;
   } else {
-    middle = `Just a friendly reminder: your Coastline Living supplier setup is waiting on "${stepTitle}". There's ${left} left in total.
+    middle = `Just a friendly reminder: your Coastline Living supplier setup is waiting on "${stepTitle}".
 
 Everything you've done so far is saved, so you can pick up right where you left off.`;
   }
@@ -40,12 +37,12 @@ Dana Ruiz, Coastline Living`,
   };
 }
 
-export function makeNudge(s: Supplier, now: number, auto: boolean, message?: string): Nudge | null {
+export function makeNudge(s: Supplier, now: number, auto: boolean, message?: string, opts?: { subject?: string; recipients?: Person[] }): Nudge | null {
   const to = ballWith(s);
   const step = currentStep(s);
   if (!to || !step) return null;
   const m = nudgeMessage(s);
-  return { at: now, auto, to, stepId: step.id, message: message ?? m.body, subject: m.subject, cta: m.cta };
+  return { at: now, auto, to, recipients: opts?.recipients, stepId: step.id, message: message ?? m.body, subject: opts?.subject || m.subject, cta: m.cta };
 }
 
 /** SDD §5.3: after TICK_DAYS, auto-nudge idle suppliers. */

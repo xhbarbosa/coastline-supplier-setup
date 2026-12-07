@@ -324,7 +324,7 @@ function EmailPreview({ d }: { d: Draft }) {
           </ul>
         </div>
         <span className="inline-flex items-center gap-1.5 rounded-lg bg-brand-600 px-4 py-2 font-medium text-white">Start your setup</span>
-        <p className="text-xs text-slate-500">About 15 minutes. You can stop and come back; we save as you go. No passwords by email, ever.</p>
+        <p className="text-xs text-slate-500">You can stop and come back; we save as you go. No passwords by email, ever.</p>
         <p>Thanks!<br />{DANA.name}, {DANA.title}</p>
       </div>
       <p className="border-t border-slate-100 px-4 py-2 text-[0.7857rem] text-slate-400">Coastline Living Supplier Setup · Powered by Flxpoint</p>

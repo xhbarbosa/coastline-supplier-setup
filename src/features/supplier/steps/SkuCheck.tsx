@@ -36,7 +36,7 @@ export function SkuCheck() {
         <Callout tone="success" title={`All ${total} ready`}>Every product has a SKU, so all of them can sync.</Callout>
       ) : (
         <Callout tone={flow.skipMissingSku ? 'info' : 'warn'} title={`${ready} of ${total} products are ready. ${missing.length} have no SKU, and Flxpoint can't sync a product without one.`}>
-          {flow.skipMissingSku ? 'Skipped for now: these 3 stay off Coastline until they have a SKU. You can add them later.' : 'Add a SKU to each in Shopify, then re-check. It usually takes a minute.'}
+          {flow.skipMissingSku ? 'Skipped for now: these 3 stay off Coastline until they have a SKU. You can add them later.' : 'Add a SKU to each in Shopify, then re-check.'}
         </Callout>
       )}
 

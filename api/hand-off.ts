@@ -20,14 +20,14 @@ const SHARE_RE = /^[a-z0-9]{6,32}$/i;
 const EMAIL_RE = /^[^\s@<>"']+@[^\s@<>"']+\.[^\s@<>"']+$/;
 
 // Mirrors BASE / CONNECT_TITLE in src/store/steps.ts (kept here so the function has no app imports).
-const TITLE: Record<string, [string, number]> = {
-  method: ['Where do your products live today?', 1], skuCheck: ['Check your products', 1],
-  price: ['Your price to Coastline', 2], questions: ['A few questions about your products', 2],
-  mapping: ['Review your products', 5], orders: ['Orders & tracking', 2], shipping: ['Shipping & selling rules', 2],
+const TITLE: Record<string, string> = {
+  method: 'Where do your products live today?', skuCheck: 'Check your products',
+  price: 'Your price to Coastline', questions: 'A few questions about your products',
+  mapping: 'Review your products', orders: 'Orders & tracking', shipping: 'Shipping & selling rules',
 };
-const CONNECT: Record<string, [string, number]> = {
-  shopify: ['Connect your store', 2], ftp_theirs: ['Connect your file', 4], ftp_hosted: ['Connect your file', 4],
-  upload: ['Connect your file', 3], edi: ['Set up EDI', 4], api: ['Set up the API', 2], mixed: ['Set up a mix', 3],
+const CONNECT: Record<string, string> = {
+  shopify: 'Connect your store', ftp_theirs: 'Connect your file', ftp_hosted: 'Connect your file',
+  upload: 'Connect your file', edi: 'Set up EDI', api: 'Set up the API', mixed: 'Set up a mix',
 };
 
 interface Party { name: string; email: string }
@@ -60,8 +60,7 @@ export async function POST(request: Request): Promise<Response> {
   const to = h.to.email.trim();
   if (!EMAIL_RE.test(to)) return json({ error: 'Enter a valid email.' }, 400);
 
-  const steps = shared.map((st) => (st.id === 'connect' ? CONNECT[s.connection?.method ?? ''] ?? ['Connect', 3] : TITLE[st.id] ?? [st.id, 1]));
-  const minutes = Math.max(1, steps.reduce((a, [, m]) => a + m, 0));
+  const titles = shared.map((st) => (st.id === 'connect' ? CONNECT[s.connection?.method ?? ''] ?? 'Connect' : TITLE[st.id] ?? st.id));
   const origin = process.env.APP_URL ?? new URL(request.url).origin;
   const link = `${origin}/invite/${token}/t/${shareId}`;
 
@@ -72,7 +71,7 @@ export async function POST(request: Request): Promise<Response> {
   const sender = (h.by ?? s.primary.name).trim();
   const { subject, html, text } = handOffEmail({
     supplier: s.name, sender, first: h.to.name.trim().split(' ')[0] || 'there',
-    titles: steps.map(([t]) => t), minutes, note: h.note, link, origin,
+    titles, note: h.note, link, origin,
   });
   const fromAddr = from.match(/<([^>]+)>/)?.[1] ?? from.trim();
   const send = await fetch('https://api.resend.com/emails', {
@@ -87,14 +86,14 @@ export async function POST(request: Request): Promise<Response> {
   return json({ sent: true, to, link });
 }
 
-function handOffEmail(o: { supplier: string; sender: string; first: string; titles: string[]; minutes: number; note?: string; link: string; origin: string }) {
+function handOffEmail(o: { supplier: string; sender: string; first: string; titles: string[]; note?: string; link: string; origin: string }) {
   const senderFirst = o.sender.split(' ')[0];
   const supplierFirst = o.supplier.split(' ')[0];
   const what = o.titles.length === 1 ? 'one step' : `${o.titles.length} steps`;
   const subject = `${senderFirst} sent you ${what} of ${supplierFirst}'s Coastline Living setup`;
   const text = [
     `Hi ${o.first},`, '',
-    `${senderFirst} asked you to finish ${what} of ${supplierFirst}'s Coastline Living setup. About ${o.minutes} minutes.`,
+    `${senderFirst} asked you to finish ${what} of ${supplierFirst}'s Coastline Living setup.`,
     ...o.titles.map((t) => `- ${t}`),
     ...(o.note?.trim() ? ['', `"${o.note.trim()}"`] : []),
     '', `Open your steps: ${o.link}`, '',
@@ -112,7 +111,7 @@ function handOffEmail(o: { supplier: string; sender: string; first: string; titl
       </td></tr>
       <tr><td style="padding:28px;font-size:15px;line-height:1.55">
         <p style="margin:0 0 14px">Hi ${esc(o.first)},</p>
-        <p style="margin:0 0 10px">${esc(senderFirst)} asked you to finish ${what} of ${esc(supplierFirst)}'s Coastline Living setup. About ${o.minutes} minutes.</p>
+        <p style="margin:0 0 10px">${esc(senderFirst)} asked you to finish ${what} of ${esc(supplierFirst)}'s Coastline Living setup.</p>
         <ul style="margin:0 0 14px;padding-left:20px;color:#0f172a;font-weight:600">${o.titles.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>
         ${o.note?.trim() ? `<p style="margin:0 0 14px;padding-left:12px;border-left:2px solid #cbd5e1;font-style:italic;color:#475569">"${esc(o.note.trim())}"</p>` : ''}
         <p style="margin:22px 0 10px"><a href="${esc(o.link)}" style="display:inline-block;background:#0D9488;color:#ffffff;text-decoration:none;font-weight:600;padding:12px 20px;border-radius:8px">Open ${o.titles.length === 1 ? 'this step' : 'these steps'}</a></p>

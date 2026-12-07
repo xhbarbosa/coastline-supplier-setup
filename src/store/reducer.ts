@@ -4,7 +4,7 @@ import { DANA, makeSeed } from './seed';
 import { stepMeta, visibleStepIds, STEP_ORDER } from './steps';
 import { currentStep } from './selectors';
 import type {
-  AppState, Method, Party, Requirements, StepId, StepState, Supplier, Persona,
+  AppState, Method, Party, Person, Requirements, StepId, StepState, Supplier, Persona,
 } from './types';
 
 export interface InviteDraft {
@@ -28,7 +28,7 @@ export type Action =
   | { type: 'HAND_OFF'; id: string; stepIds: StepId[]; to: Party; note?: string; by: string; shareId: string }
   | { type: 'TAKE_BACK'; id: string; stepId: StepId; by: Party }
   | { type: 'SET_METHOD'; id: string; method: Method; who?: string }
-  | { type: 'NUDGE'; id: string; auto: boolean; message?: string }
+  | { type: 'NUDGE'; id: string; auto: boolean; message?: string; subject?: string; recipients?: Person[] }
   | { type: 'ADD_ACTIVE_MS'; id: string; stepId: StepId; ms: number }
   | { type: 'SUBMIT'; id: string; who?: string; minutes: number }
   | { type: 'APPROVE'; id: string }
@@ -168,12 +168,12 @@ export function reducer(state: AppState, a: Action): AppState {
 
     case 'NUDGE':
       return mapSupplier(state, a.id, (s) => {
-        const n = makeNudge(s, now, a.auto, a.message);
+        const n = makeNudge(s, now, a.auto, a.message, { subject: a.subject, recipients: a.recipients });
         if (!n) return s;
         return {
           ...s,
           nudges: [...s.nudges, n],
-          timeline: [...s.timeline, { at: now, who: a.auto ? 'Coastline (auto)' : DANA.name, text: `Sent a nudge to ${n.to.name} about "${stepMeta(n.stepId, s.connection?.method).title}"` }],
+          timeline: [...s.timeline, { at: now, who: a.auto ? 'Coastline (auto)' : DANA.name, text: `Sent a nudge to ${(n.recipients ?? [n.to]).map((r) => r.name || r.email).join(', ')} about "${stepMeta(n.stepId, s.connection?.method).title}"` }],
         };
       });
 
