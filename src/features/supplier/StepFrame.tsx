@@ -6,13 +6,15 @@ import { useSetup } from './SetupContext';
 /** Common step layout: title, body, and the footer (Back · Send to a teammate · Continue). */
 export function StepFrame({
   title, subtitle, children, onContinue, continueLabel = 'Continue', continueDisabled, continueHint,
-  hideFooter, hideHandOff, hideBack, aside, wide,
+  hideFooter, hideHandOff, hideBack, aside, wide, header,
 }: {
   title: ReactNode; subtitle?: ReactNode; children?: ReactNode;
   onContinue?: () => void; continueLabel?: ReactNode; continueDisabled?: boolean; continueHint?: ReactNode;
   hideFooter?: boolean; hideHandOff?: boolean; hideBack?: boolean; aside?: ReactNode;
   /** spreadsheet-style steps use the full width */
   wide?: boolean;
+  /** replaces the title and subtitle */
+  header?: ReactNode;
 }) {
   const { complete, goBack, openHandOff, step, teammate, sent, locked, unlock } = useSetup();
   // a teammate's last step hands everything back; an edit after sending goes to Coastline
@@ -24,8 +26,10 @@ export function StepFrame({
   return (
     <div className="flex gap-8">
       <div className={wide ? 'min-w-0 max-w-[90rem] flex-1' : 'min-w-0 max-w-[62rem] flex-1'}>
-        <h1 className="text-[2rem] font-semibold leading-tight text-slate-900">{title}</h1>
-        {subtitle && <p className="mt-2 text-[1.0714rem] text-slate-600">{subtitle}</p>}
+        {header ?? (<>
+          <h1 className="text-[2rem] font-semibold leading-tight text-slate-900">{title}</h1>
+          {subtitle && <p className="mt-2 text-[1.0714rem] text-slate-600">{subtitle}</p>}
+        </>)}
         {locked ? (
           // read-only: everything stays as it was sent, nothing can be ticked or typed until "Edit"
           <fieldset disabled className="mt-8 min-w-0 space-y-8">{children}</fieldset>

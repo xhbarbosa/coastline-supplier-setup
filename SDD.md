@@ -700,7 +700,7 @@ A small "Demo: try a wrong password" link fills in a bad password.
 - Dec 7: the hand-off email was a preview only ("simulated"). Gabriel tested it and nothing arrived, so it became real, with a choice of steps.
 
 ### 8.8 After sending to Coastline
-- The person the reseller invited controls the setup. After **Send to Coastline Living**, Review & submit opens with a large solid-green **Sent to Coastline Living** banner (sent date, Dana reviews within a day, nothing else needed). Below it, **What you sent**: the same summary, each section with **View** instead of Edit. No confirm box, no footer.
+- The person the reseller invited controls the setup. After **Send to Coastline Living**, Review & submit opens with a party-popper icon and a large **Sent to Coastline Living** title (sent date, Dana reviews within a day, nothing else needed). Below it, a green **What you sent** box with how to change something, then the same summary, each section with **View** instead of Edit. No confirm box, no footer.
 - Each step then opens read-only, everything as sent (nothing unticked or emptied), under a green bar "Sent to Coastline Living. This is what you sent." In place of Continue: **Edit sent information**.
 - Editing unlocks the step, the bar turns amber ("Editing, not sent yet. Coastline still has your earlier version…") and the button becomes **Send changes to Coastline**. Sending returns to the Sent screen and adds "Changed <step> after sending it to Coastline" to the timeline Dana sees. The stage stays submitted (or live).
 - The checklist header reads "Sent to Coastline" (or "Live on Coastline") instead of minutes left.

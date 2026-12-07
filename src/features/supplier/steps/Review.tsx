@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import clsx from 'clsx';
-import { Check, CheckCircle2, Eye, Pencil, Send } from 'lucide-react';
+import { Check, CheckCircle2, Eye, PartyPopper, Pencil, Send } from 'lucide-react';
 import { Button, Card, ProductPreviewCard, ProductThumb } from '../../../components/ui';
 import { FIELD } from '../../../data/flxFields';
 import { fmtMoney } from '../../../lib/csv/normalize';
@@ -51,21 +51,7 @@ export function Review() {
     dispatch({ type: 'SUBMIT', id: supplier.id, who: viewer.name, minutes: minutesInFlow });
   };
 
-  return (<>
-    {submitted && (
-      // the first thing they see: it's sent, and what happens next. What they sent follows below.
-      <div className="mb-10 flex max-w-[62rem] items-center gap-6 rounded-2xl bg-emerald-600 px-8 py-7 text-white shadow-sm">
-        <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-white/20"><CheckCircle2 className="h-9 w-9" /></span>
-        <div>
-          <p className="text-[2rem] font-semibold leading-tight">{supplier.stage === 'live' ? "You're live with Coastline Living" : 'Sent to Coastline Living'}</p>
-          <p className="mt-1.5 text-[1.0714rem] text-emerald-50">
-            {supplier.stage === 'live'
-              ? 'Coastline approved your setup. Products sync on the next scheduled run.'
-              : <>Sent{sentAt ? ` on ${sentAt}` : ''}. Dana will review it, usually within a day, and we'll email you when you're live. Nothing else needed from you.</>}
-          </p>
-        </div>
-      </div>
-    )}
+  return (
     <StepFrame
       title={submitted ? 'What you sent' : 'Review & submit'}
       subtitle={submitted
@@ -77,7 +63,26 @@ export function Review() {
       continueHint={!ok ? 'Tick "I confirm" to send' : undefined}
       hideHandOff
       hideFooter={submitted}
+      header={submitted ? (
+        <div className="flex items-center gap-5">
+          <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-700"><PartyPopper className="h-8 w-8" /></span>
+          <div>
+            <h1 className="text-[2.1429rem] font-semibold leading-tight text-slate-900">{supplier.stage === 'live' ? "You're live with Coastline Living" : 'Sent to Coastline Living'}</h1>
+            <p className="mt-1.5 text-[1.0714rem] text-slate-600">
+              {supplier.stage === 'live'
+                ? 'Coastline approved your setup. Products sync on the next scheduled run.'
+                : <>Sent{sentAt ? ` on ${sentAt}` : ''}. Dana will review it, usually within a day, and we'll email you when you're live. Nothing else needed from you.</>}
+            </p>
+          </div>
+        </div>
+      ) : undefined}
     >
+      {submitted && (
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-5 py-4">
+          <h2 className="flex items-center gap-2 text-lg font-semibold text-emerald-900"><CheckCircle2 className="h-5 w-5 text-emerald-600" /> What you sent</h2>
+          <p className="mt-1 text-sm text-emerald-900">Need to change something? Open a section with <b>View</b>, then <b>Edit sent information</b>. Coastline gets the change when you send it.</p>
+        </div>
+      )}
 
       <div className="space-y-3">
         <Summary title="Connect" step="connect" onEdit={goTo} sent={submitted}>
@@ -159,7 +164,7 @@ export function Review() {
         </span>
       </label>}
     </StepFrame>
-  </>);
+  );
 }
 
 /** "8 × needs the shopper's text for the label, 1 × discontinued" */
