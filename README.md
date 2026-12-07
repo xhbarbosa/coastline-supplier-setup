@@ -51,7 +51,7 @@ Today, connecting one supplier takes 2 days to 3 weeks. The sample email thread 
 | 2 | Price list has no SKUs | SKUs come from Shopify; the price list only supplies wholesale cost, matched by product + variant. When a guess is wrong the supplier fixes it on the same screen: prices per variant, or picks the product for a line we couldn't match |
 | 3 | Shopify key sent by email | App install inside the flow; credentials never travel by email |
 | 4 | "What's MAP?" | "Any rules on where or how low your products can be sold?" with plain options, translated to MAP |
-| 5 | Tech person away for a week | "Send this step to a teammate", scoped to one step; the retailer sees who has the ball |
+| 5 | Tech person away for a week | "Send to a teammate": the supplier ticks which steps, the teammate gets a real email and a link that shows only those steps; the retailer sees who has the ball |
 | 6 | Made-to-order items at qty 0 won't list | Zero-stock items are detected: "Are any of these made to order?" → always available, 5–7 day lead time |
 | 7 | Bundles don't match the gift sets | Bundles are detected from the notes and their components confirmed; the supplier chooses which sets Coastline may sell |
 | 8 | Shopify price is retail, not wholesale | "Which price is what you charge us?" asked during setup |
@@ -124,7 +124,8 @@ Checked against Flxpoint's help center, EDI Help Center and API docs:
 - **Real EDI answers.** The partner's 997, 855, 856 and 810 are generated (the first round leaves the tracking number out of the 856, to show a failure); the checks on them run for real against the 850. Uploading real reply files (for example made in Flxpector) is not built.
 - **Exact FTP order/tracking templates.** Flxpoint provides them per account, so they are previews, not claimed specs.
 - **Pricing rules, sales channels, order routing.** These are configured after the source is live, per the brief.
-- **Real emails beyond the invite.** The invite is sent for real (Resend). Nudges and hand-offs are still previews marked "simulated".
+- **Real emails beyond the invite.** The invite, test orders and "Send to a teammate" are sent for real (Resend). Nudges are still previews marked "simulated".
+- **Truly scoped teammate links.** The teammate's link (`/invite/<token>/t/<id>`) shows only the steps they were sent, and stops working when the supplier takes the steps back or after 7 days. But it is a scoped screen, not a scoped credential: it still carries the supplier's invite token, so someone who edits the URL could open the whole setup. In production each hand-off would get its own token in the database, limited to its steps and expiring on its own.
 - **A "Your team" step.** An early version asked the supplier who handles products, orders, shipping and billing right after the welcome. I removed it: the reseller already invites the person who handles products, and an established supplier already knows who does what, so asking up front only added minutes. The real need, a colleague doing one part, is covered by "Send this step to a teammate" on every step, and the one contact Coastline needs (where orders go) is asked in the Orders step.
 - **Real reseller accounts.** One demo reseller account, with its credentials on the login screen. Sign-up, password reset and team members are not built.
 - **Link expiry and revocation.** Invite links are long random tokens but don't expire yet; the copy describes the intended 14-day expiry.
@@ -139,9 +140,9 @@ Checked against Flxpoint's help center, EDI Help Center and API docs:
 ```bash
 npm install
 cp .env.example .env.local   # add RESEND_API_KEY and EMAIL_FROM to send real emails
-npm run dev      # http://localhost:5173 (also serves /api/invite)
+npm run dev      # http://localhost:5173 (also serves /api/invite, /api/test-order, /api/hand-off)
 npm test         # Saltmarsh, Ridgeline and Summit parsing/validation tests
 npm run build
 ```
 
-Stack: Vite, React, TypeScript, Tailwind, Supabase (auth + Postgres), one Vercel function (`api/invite.ts`) that emails the invite through Resend. The reseller reads and writes only its own rows (row-level security); the supplier side reads and saves its one setup through two token-checked database functions. Without `RESEND_API_KEY`/`EMAIL_FROM` the invite is still created and the app shows the link to share by hand. The sample files are in `sample-files/` (copied to `public/samples/`). All companies and people are fictional.
+Stack: Vite, React, TypeScript, Tailwind, Supabase (auth + Postgres), Vercel functions that email through Resend: `api/invite.ts` (the invite), `api/test-order.ts` (the test order) and `api/hand-off.ts` (steps sent to a teammate; recipient and steps are read from the saved row, never from the request). The reseller reads and writes only its own rows (row-level security); the supplier side reads and saves its one setup through two token-checked database functions. Without `RESEND_API_KEY`/`EMAIL_FROM` the invite is still created and the app shows the link to share by hand. The sample files are in `sample-files/` (copied to `public/samples/`). All companies and people are fictional.

@@ -28,6 +28,9 @@ function SupplierApp() {
       <Routes>
         <Route index element={<SetupRedirect />} />
         <Route path="track/:po" element={<TrackOrder />} />
+        {/* the link a supplier sends a teammate: only the steps they picked */}
+        <Route path="t/:shareId" element={<SetupShell />} />
+        <Route path="t/:shareId/:stepId" element={<SetupShell />} />
         <Route path=":stepId" element={<SetupShell />} />
       </Routes>
     </StoreProvider>

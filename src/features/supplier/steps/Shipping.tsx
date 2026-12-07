@@ -10,7 +10,7 @@ import { useSetup } from '../SetupContext';
 import { StepFrame } from '../StepFrame';
 
 const CARRIERS = ['USPS', 'UPS', 'FedEx', 'DHL', 'Other'];
-const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
+const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 export function Shipping() {
   const { supplier, viewer, dispatch, complete } = useSetup();
@@ -38,7 +38,9 @@ export function Shipping() {
   const [noAmazon, setNoAmazon] = useState(supplier.policies?.blockedMarketplaces.includes('Amazon') ?? false);
   const [other, setOther] = useState(!!supplier.policies?.otherRule);
   const [otherText, setOtherText] = useState(supplier.policies?.otherRule ?? '');
-  const [noRules, setNoRules] = useState(false);
+  // a saved answer with no rule ticked means "No rules" was the answer
+  const [noRules, setNoRules] = useState(!!supplier.policies && supplier.policies.minPrice !== 'msrp'
+    && !supplier.policies.blockedMarketplaces.length && !supplier.policies.otherRule);
 
   const [biz, setBiz] = useState<Business>(supplier.business ?? { paymentTerms: 'net30' });
   const bizItems = businessItemsOf(req);
@@ -102,7 +104,7 @@ export function Shipping() {
         <div>
           <p className="mb-2 text-sm font-medium text-slate-700">Days you ship <span className="font-normal text-slate-400">· pick all that apply</span></p>
           <div className="flex flex-wrap gap-2">
-            {DAYS.map((d) => <Chip key={d} on={days.includes(d)} onClick={() => setDays((x) => toggle(x, d))}>{d}</Chip>)}
+            {DAYS.map((d) => <Chip key={d} on={days.includes(d)} onClick={() => setDays((x) => DAYS.filter((k) => toggle(x, d).includes(k)))}>{d}</Chip>)}
           </div>
         </div>
         <div className="max-w-xs">

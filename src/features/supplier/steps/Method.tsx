@@ -26,7 +26,7 @@ const LABEL: Record<Choice, string> = {
 };
 
 export function Method() {
-  const { supplier, viewer, dispatch, goTo, openHandOff } = useSetup();
+  const { supplier, viewer, dispatch, complete, openHandOff, teammate } = useSetup();
   const current = supplier.connection?.method;
   const [choice, setChoice] = useState<Choice | undefined>(toChoice(current));
   // Shopify and a spreadsheet cover most suppliers, so they lead. The ways an IT or EDI team connects
@@ -38,8 +38,7 @@ export function Method() {
     if (!choice) return;
     const method = toMethod(choice, current);
     if (method !== current) dispatch({ type: 'SET_METHOD', id: supplier.id, method, who: viewer.name });
-    dispatch({ type: 'COMPLETE_STEP', id: supplier.id, stepId: 'method', who: viewer.name, text: `Chose "${LABEL[choice]}"` });
-    goTo('connect');
+    complete(`Chose "${LABEL[choice]}"`);
   };
 
   return (
@@ -65,9 +64,11 @@ export function Method() {
         <RadioCards options={other} value={choice} onChange={setChoice} columns={2} />
       </section>
 
-      <button type="button" onClick={openHandOff} className="block text-sm font-medium text-slate-500 hover:text-brand-700">
-        Not sure? Send this question to a teammate.
-      </button>
+      {!teammate && (
+        <button type="button" onClick={openHandOff} className="block text-sm font-medium text-slate-500 hover:text-brand-700">
+          Not sure? Send this question to a teammate.
+        </button>
+      )}
     </StepFrame>
   );
 }

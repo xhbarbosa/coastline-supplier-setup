@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, Send } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Pencil, Send } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Button } from '../../components/ui';
 import { useSetup } from './SetupContext';
@@ -14,28 +14,43 @@ export function StepFrame({
   /** spreadsheet-style steps use the full width */
   wide?: boolean;
 }) {
-  const { complete, goBack, openHandOff, step } = useSetup();
+  const { complete, goBack, openHandOff, step, teammate, locked, unlock } = useSetup();
+  // a teammate's last step hands everything back; a step they reopen to edit is sent again
+  const lastForTeammate = teammate && teammate.steps.at(-1) === step.id;
+  const label = teammate && continueLabel === 'Continue'
+    ? (step.status === 'done' ? `Send changes to ${teammate.from}` : lastForTeammate ? `Finish and send to ${teammate.from}` : 'Continue')
+    : continueLabel;
+  const firstForTeammate = teammate && teammate.steps[0] === step.id;
   return (
     <div className="flex gap-8">
       <div className={wide ? 'min-w-0 max-w-[90rem] flex-1' : 'min-w-0 max-w-[62rem] flex-1'}>
         <h1 className="text-[2rem] font-semibold leading-tight text-slate-900">{title}</h1>
         {subtitle && <p className="mt-2 text-[1.0714rem] text-slate-600">{subtitle}</p>}
-        <div className="mt-8 space-y-8">{children}</div>
+        {locked ? (
+          // read-only: everything stays as it was sent, nothing can be ticked or typed until "Edit"
+          <fieldset disabled className="mt-8 min-w-0 space-y-8">{children}</fieldset>
+        ) : (
+          <div className="mt-8 space-y-8">{children}</div>
+        )}
         {!hideFooter && (
           <div className="mt-10 flex items-center gap-3 border-t border-slate-200 pt-5">
-            {!hideBack && step.id !== 'welcome' && (
+            {!hideBack && step.id !== 'welcome' && !firstForTeammate && (
               <Button variant="ghost" onClick={goBack}><ArrowLeft className="h-4 w-4" /> Back</Button>
             )}
-            {!hideHandOff && (
+            {!hideHandOff && !teammate && (
               <button type="button" onClick={openHandOff} className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 hover:text-brand-700">
                 <Send className="h-3.5 w-3.5" /> Send this step to a teammate
               </button>
             )}
             <div className="ml-auto flex items-center gap-3">
-              {continueHint && <span className="text-sm text-slate-500">{continueHint}</span>}
-              <Button disabled={continueDisabled} onClick={onContinue ?? (() => complete())}>
-                {continueLabel} <ArrowRight className="h-4 w-4" />
-              </Button>
+              {locked ? (
+                <Button onClick={unlock}><Pencil className="h-4 w-4" /> Edit sent information</Button>
+              ) : (<>
+                {continueHint && <span className="text-sm text-slate-500">{continueHint}</span>}
+                <Button disabled={continueDisabled} onClick={onContinue ?? (() => complete())}>
+                  {label} <ArrowRight className="h-4 w-4" />
+                </Button>
+              </>)}
             </div>
           </div>
         )}

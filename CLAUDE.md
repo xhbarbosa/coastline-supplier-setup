@@ -11,6 +11,12 @@
 
 ## Session log
 
+### Dec 7, 2026, fourth session: Ridgeline SFTP test, real teammate hand-off (uncommitted)
+Gabriel is walking his Ridgeline (`ridgeline-distribution-kmfq`) as the supplier. Changes from his feedback:
+- Shipping: **Sat and Sun** added to ship days (saved in week order). "No rules" now comes back ticked when it was the saved answer (it reset to unticked).
+- **Send to a teammate is real** (`api/hand-off.ts`, Resend; local shows the link). The modal has **checkboxes for which steps**; the teammate link `/invite/<token>/t/<shareId>` shows only those steps. After sending them back: thank-you screen → **Look over what I sent** → steps read-only with **Edit sent information** in place of Continue → "Send changes to <name>". Taken back → "isn't active anymore"; after 7 days → expired. Scoped screen, not a scoped credential: noted in README "What I left out". `DEMO_VIEWER` removed (viewer = invited person, or the teammate on a `/t/` link).
+- Walked in the browser with a temp "ZZ Handoff Test" copy of his Ridgeline (deleted). Real email only works on production.
+
 ### Dec 7, 2026, third session: Summit / EDI test (uncommitted)
 Gabriel walked Summit (EDI) as the supplier: 846 sample → 0 of 5 → Fix it for me → 5 of 5 → Review & submit (his Summit is now `submitted`). He also uploaded an 846 he made in Flxpector and it passed. He already tested business documents with only some ticked (done).
 - Bug on "Send to our EDI team": the teammate name/email cleared a few seconds after typing. Cause: `HandOffModal` reset its fields whenever `supplier` changed, and the store replaces it on every save/poll. Fixed: reset only when the modal opens. Checked in the browser.

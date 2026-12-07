@@ -25,7 +25,7 @@ export type Action =
   | { type: 'SEND_INVITE'; draft: InviteDraft }
   | { type: 'START_STEP'; id: string; stepId: StepId }
   | { type: 'COMPLETE_STEP'; id: string; stepId: StepId; who?: string; text?: string }
-  | { type: 'HAND_OFF'; id: string; stepId: StepId; to: Party; note?: string; by: string }
+  | { type: 'HAND_OFF'; id: string; stepIds: StepId[]; to: Party; note?: string; by: string; shareId: string }
   | { type: 'TAKE_BACK'; id: string; stepId: StepId; by: Party }
   | { type: 'SET_METHOD'; id: string; method: Method; who?: string }
   | { type: 'NUDGE'; id: string; auto: boolean; message?: string }
@@ -132,12 +132,17 @@ export function reducer(state: AppState, a: Action): AppState {
     case 'HAND_OFF':
       return mapSupplier(state, a.id, (s) => {
         const to: Party = { ...a.to, kind: 'teammate' };
-        const next = setStep(s, a.stepId, (x) => ({
-          ...x, owner: to, handOff: { to, at: now, expiresAt: now + 7 * DAY, note: a.note },
-        }));
+        let next = s;
+        for (const stepId of a.stepIds) {
+          // a step sent again is open for them: it counts as done once they send it back
+          next = setStep(next, stepId, (x) => ({
+            ...x, owner: to, status: x.status === 'done' ? 'in_progress' : x.status, handOff: { to, at: now, expiresAt: now + 7 * DAY, note: a.note, shareId: a.shareId, by: a.by },
+          }));
+        }
         const teammates = s.teammates.some((t) => t.email === to.email) ? s.teammates : [...s.teammates, to];
+        const titles = a.stepIds.map((id) => `"${stepMeta(id, s.connection?.method).title}"`).join(', ');
         return {
-          ...touch({ ...next, teammates }, now, a.by, `Sent "${stepMeta(a.stepId, s.connection?.method).title}" to ${to.name}`),
+          ...touch({ ...next, teammates }, now, a.by, `Sent ${titles} to ${to.name}`),
           stage: s.stage === 'invited' ? 'in_progress' : s.stage,
         };
       });

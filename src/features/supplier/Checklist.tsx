@@ -5,11 +5,14 @@ import { minutesLeft, visibleSteps } from '../../store/selectors';
 import { GROUPS, stepMeta } from '../../store/steps';
 import type { Party, StepId, Supplier } from '../../store/types';
 
-export function Checklist({ supplier, activeId, viewer, onSelect }: {
-  supplier: Supplier; activeId: StepId; viewer: Party; onSelect: (id: StepId) => void;
+export function Checklist({ supplier, activeId, viewer, onSelect, only }: {
+  supplier: Supplier; activeId?: StepId; viewer: Party; onSelect: (id: StepId) => void;
+  /** a teammate's view: just the steps they were sent, in setup order */
+  only?: StepId[];
 }) {
-  const steps = visibleSteps(supplier);
   const method = supplier.connection?.method;
+  if (only) return <TeammateList supplier={supplier} only={only} activeId={activeId} onSelect={onSelect} />;
+  const steps = visibleSteps(supplier);
   const firstOpen = steps.findIndex((s) => s.status !== 'done');
   const reachable = (i: number) => firstOpen === -1 || i <= firstOpen || steps[i]!.status !== 'todo';
   const mins = minutesLeft(supplier);
@@ -38,7 +41,7 @@ export function Checklist({ supplier, activeId, viewer, onSelect }: {
                   const can = reachable(idx);
                   const active = s.id === activeId;
                   const meta = stepMeta(s.id, method);
-                  const handedToOther = s.handOff && s.owner.email !== viewer.email;
+                  const handedToOther = !!s.handOff && s.owner.email !== viewer.email;
                   return (
                     <li key={s.id}>
                       <button
@@ -51,7 +54,7 @@ export function Checklist({ supplier, activeId, viewer, onSelect }: {
                         <StatusIcon status={s.status} active={active} />
                         <span className="min-w-0 flex-1 truncate">{meta.title}</span>
                         {s.handOff && (
-                          <Tooltip text={handedToOther ? `${s.owner.name} is working on this` : `Sent to you by a teammate`}>
+                          <Tooltip text={s.status === 'done' ? `${s.owner.name} did this` : handedToOther ? `${s.owner.name} is working on this` : `Sent to ${s.owner.name}`}>
                             <Avatar name={s.owner.name} size={20} />
                           </Tooltip>
                         )}
@@ -65,6 +68,42 @@ export function Checklist({ supplier, activeId, viewer, onSelect }: {
           </div>
         );
       })}
+    </nav>
+  );
+}
+
+function TeammateList({ supplier, only, activeId, onSelect }: {
+  supplier: Supplier; only: StepId[]; activeId?: StepId; onSelect: (id: StepId) => void;
+}) {
+  const method = supplier.connection?.method;
+  const steps = only.map((id) => supplier.steps.find((s) => s.id === id)!).filter(Boolean);
+  const mins = steps.filter((s) => s.status !== 'done').reduce((a, s) => a + stepMeta(s.id, method).est, 0);
+  return (
+    <nav className="space-y-3.5" aria-label="Your steps">
+      <div className="flex items-center gap-1.5 text-sm text-slate-500">
+        <Clock className="h-4 w-4" />
+        {mins > 0 ? <>About {mins} min left</> : <>All sent back</>}
+      </div>
+      <div>
+        <p className="mb-1 text-[0.7rem] font-semibold uppercase tracking-wide text-slate-400">Sent to you</p>
+        <ul className="space-y-0.5">
+          {steps.map((s) => {
+            const active = s.id === activeId;
+            return (
+              <li key={s.id}>
+                <button type="button" onClick={() => onSelect(s.id)}
+                  className={clsx('flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-[0.86rem] transition-colors',
+                    active ? 'bg-brand-50 font-medium text-brand-800' : 'text-slate-700 hover:bg-slate-100')}>
+                  <StatusIcon status={s.status} active={active} />
+                  <span className="min-w-0 flex-1 truncate">{stepMeta(s.id, method).title}</span>
+                  {s.status !== 'done' && <span className="text-xs text-slate-400">{stepMeta(s.id, method).est}m</span>}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+      <p className="text-xs leading-relaxed text-slate-400">The rest of the setup stays with {(steps[0]?.handOff?.by ?? supplier.primary.name).split(' ')[0]}.</p>
     </nav>
   );
 }

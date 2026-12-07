@@ -42,7 +42,9 @@ export type StepStatus = 'locked' | 'todo' | 'in_progress' | 'done' | 'needs_cha
 export interface StepState {
   id: StepId; group: GroupId; status: StepStatus;
   owner: Party;
-  handOff?: { to: Party; at: number; expiresAt: number; note?: string };
+  /** sent to a teammate; steps sent together share one `shareId`, the key of the teammate's link
+   *  /invite/<token>/t/<shareId>, which shows only those steps */
+  handOff?: { to: Party; at: number; expiresAt: number; note?: string; shareId?: string; by?: string };
   activeMs: number;
 }
 

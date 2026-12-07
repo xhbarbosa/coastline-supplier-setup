@@ -237,9 +237,3 @@ export function makeSeed(): AppState {
   return seed;
 }
 
-/** Who is looking at the supplier setup in the demo (the demo bar's view select). */
-export const DEMO_VIEWER: Record<string, string> = {
-  saltmarsh: 'jenna@saltmarsh-example.com',
-  ridgeline: 'marcus@ridgeline-example.com',
-  summit: 'priya@summit-example.com',
-};
