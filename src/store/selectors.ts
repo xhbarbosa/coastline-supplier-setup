@@ -1,6 +1,6 @@
 import { daysBetween } from '../lib/time';
 import { DANA } from './seed';
-import { visibleStepIds } from './steps';
+import { stepMeta, visibleStepIds } from './steps';
 import type { AppState, Party, StepId, StepState, Supplier } from './types';
 
 export function visibleSteps(s: Supplier): StepState[] {
@@ -50,14 +50,30 @@ export function isBallWithSupplierSide(s: Supplier): boolean {
   return !!b && b.kind !== 'retailer';
 }
 
-export function boardSummary(state: AppState) {
-  const { suppliers, now } = state;
-  const waitingOnYou = suppliers.filter((s) => s.stage === 'submitted').length;
-  const stalled = suppliers.filter((s) => isBallWithSupplierSide(s) && daysIdle(s, now) >= 2).length;
-  const liveThisWeek = suppliers.filter((s) => s.stage === 'live' && s.liveAt && now - s.liveAt <= 7 * 86_400_000).length;
-  return { waitingOnYou, stalled, liveThisWeek };
-}
-
 export function findSupplier(state: AppState, id: string | undefined) {
   return state.suppliers.find((s) => s.id === id);
+}
+
+/**
+ * The supplier sent the setup again after Coastline asked for changes: which steps, when, and the note.
+ * Older rows have no `answeredChange`, so fall back to the timeline ("Requested changes on …" then "Sent the setup …").
+ */
+export function answeredChange(s: Supplier): { titles: string[]; message?: string; answeredAt: number; who?: string } | null {
+  if (s.stage !== 'submitted') return null;
+  let sentIdx = -1;
+  s.timeline.forEach((e, i) => { if (e.text.startsWith('Sent the setup to Coastline')) sentIdx = i; });
+  const sent = s.timeline[sentIdx];
+  if (s.answeredChange) {
+    return { titles: s.answeredChange.stepIds.map((id) => stepMeta(id, s.connection?.method).title), message: s.answeredChange.message, answeredAt: s.answeredChange.answeredAt, who: sent?.who };
+  }
+  if (!sent) return null;
+  for (let i = sentIdx - 1; i >= 0; i--) {
+    const t = s.timeline[i]!.text;
+    if (t.startsWith('Sent the setup to Coastline')) return null;
+    if (t.startsWith('Requested changes on')) {
+      const titles = [...t.matchAll(/"([^"]+)"/g)].map((m) => m[1]!);
+      return titles.length ? { titles, answeredAt: sent.at, who: sent.who } : null;
+    }
+  }
+  return null;
 }

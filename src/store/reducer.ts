@@ -183,9 +183,15 @@ export function reducer(state: AppState, a: Action): AppState {
     case 'SUBMIT':
       return mapSupplier(state, a.id, (s) => {
         const next = setStep(s, 'review', (x) => ({ ...x, status: 'done' }));
+        const cr = s.stage === 'changes_requested' ? s.changeRequest : undefined;
+        const ids = cr ? (cr.stepIds?.length ? cr.stepIds : [cr.stepId]) : [];
+        const text = cr
+          ? `Sent the setup to Coastline again, with the changes on ${ids.map((id) => `"${stepMeta(id, s.connection?.method).title}"`).join(', ')}`
+          : 'Sent the setup to Coastline for review';
         return {
-          ...touch(next, now, a.who ?? s.primary.name, 'Sent the setup to Coastline for review'),
+          ...touch(next, now, a.who ?? s.primary.name, text),
           stage: 'submitted', minutesInFlow: a.minutes, changeRequest: undefined,
+          answeredChange: cr ? { stepIds: ids, message: cr.message, at: cr.at, answeredAt: now } : undefined,
         };
       });
 
@@ -203,7 +209,7 @@ export function reducer(state: AppState, a: Action): AppState {
         const reviewReset = setStep(next, 'review', (x) => ({ ...x, status: 'todo' }));
         const titles = a.stepIds.map((id) => `"${stepMeta(id, s.connection?.method).title}"`).join(', ');
         return {
-          ...reviewReset, stage: 'changes_requested', lastActivityAt: now,
+          ...reviewReset, stage: 'changes_requested', lastActivityAt: now, answeredChange: undefined,
           changeRequest: { stepId: a.stepIds[0]!, stepIds: a.stepIds, message: a.message, at: now },
           timeline: [...s.timeline, { at: now, who: DANA.name, text: `Requested changes on ${titles}` }],
         };

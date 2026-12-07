@@ -10,7 +10,7 @@ import { emailNotify, notifyToast } from '../../lib/notify';
 import { isResolved } from '../../lib/rules';
 import { productStats } from '../../lib/shopify/flow';
 import { fmtDate, fmtDateTime } from '../../lib/time';
-import { ballWith, changeStepIds, visibleSteps } from '../../store/selectors';
+import { answeredChange, ballWith, changeStepIds, visibleSteps } from '../../store/selectors';
 import { businessItemsOf, isPlaceholderMethod, stepMeta } from '../../store/steps';
 import type { StepId, Supplier } from '../../store/types';
 import { useStore, useSupplier } from '../../store/useStore';
@@ -33,6 +33,7 @@ export function SupplierDetail() {
 
   const ball = ballWith(s);
   const submitted = s.stage === 'submitted';
+  const answered = answeredChange(s);
   const declined = s.stage === 'declined';
   const isEdi = s.connection?.method === 'edi';
   const blockedByEdi = isEdi && !ediTestPassed(s);
@@ -111,11 +112,18 @@ export function SupplierDetail() {
           </Button>
         </Callout>
       )}
-      {submitted && (
+      {answered && (
+        <Callout tone="success" className="mb-5" title={`${(answered.who ?? s.primary.name).split(' ')[0]} made the changes you asked for and sent the setup back.`}>
+          <span className="block">Sent back {fmtDateTime(answered.answeredAt)}. {answered.titles.length === 1 ? 'Reopened step' : 'Reopened steps'}: <b>{answered.titles.join(', ')}</b>.</span>
+          {answered.message && <span className="mt-1 block text-slate-600">Your note was: "{answered.message}"</span>}
+          <span className="mt-1 block">Check those parts below, then approve, or ask for changes again.</span>
+        </Callout>
+      )}
+      {submitted && !answered && (
         <Callout tone="info" className="mb-5" title={`${s.primary.name.split(' ')[0]} sent this for review${s.minutesInFlow != null ? ` after ${s.minutesInFlow} minute${s.minutesInFlow === 1 ? '' : 's'} in the setup` : ''}.`}>
           {isEdi
-            ? 'Check the 846 result and products, then run the EDI test below. Approve once every answer checks out, or send back one step with a note.'
-            : "Check what's connected and the sample products. Approve to start syncing, or send back one step with a note."}
+            ? 'Check the 846 result and products, then run the EDI test below. Approve once every answer checks out, or send back one or more steps with a note.'
+            : "Check what's connected and the sample products. Approve to start syncing, or send back one or more steps with a note."}
         </Callout>
       )}
       {s.stage === 'changes_requested' && s.changeRequest && (
