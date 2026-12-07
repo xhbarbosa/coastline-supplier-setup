@@ -2,7 +2,7 @@ import { DAY } from '../lib/time';
 import { deriveShopifyProducts } from '../lib/shopify/flow';
 import { makeNudge, runAutoNudges } from '../lib/nudges';
 import { DANA, makeSeed } from './seed';
-import { stepMeta, visibleStepIds, STEP_ORDER } from './steps';
+import { OUTSIDE_FIX, stepMeta, visibleStepIds, STEP_ORDER } from './steps';
 import { currentStep } from './selectors';
 import type {
   AppState, Method, Party, Person, Requirements, StepId, StepState, Supplier, Persona,
@@ -33,7 +33,7 @@ export type Action =
   | { type: 'ADD_ACTIVE_MS'; id: string; stepId: StepId; ms: number }
   | { type: 'SUBMIT'; id: string; who?: string; minutes: number }
   | { type: 'APPROVE'; id: string }
-  | { type: 'REQUEST_CHANGES'; id: string; stepIds: StepId[]; message: string; inShopify?: boolean }
+  | { type: 'REQUEST_CHANGES'; id: string; stepIds: StepId[]; message: string; outside?: boolean }
   | { type: 'DECLINE'; id: string; message: string }
   | { type: 'REOPEN'; id: string }
   /** Generic supplier update used by step screens (Shopify install, FTP test, fixes, …). */
@@ -191,14 +191,14 @@ export function reducer(state: AppState, a: Action): AppState {
           : 'Sent the setup to Coastline for review';
         return {
           ...touch(next, now, a.who ?? s.primary.name, text),
-          stage: 'submitted', minutesInFlow: a.minutes, changeRequest: undefined, shopifyFix: undefined,
+          stage: 'submitted', minutesInFlow: a.minutes, changeRequest: undefined, outsideFix: undefined,
           answeredChange: cr ? { stepIds: ids, message: cr.message, at: cr.at, answeredAt: now } : undefined,
         };
       });
 
     case 'APPROVE':
       return mapSupplier(state, a.id, (s) => ({
-        ...s, stage: 'live', liveAt: now, shopifyFix: undefined,
+        ...s, stage: 'live', liveAt: now, outsideFix: undefined,
         timeline: [...s.timeline, { at: now, who: DANA.name, text: `Approved. ${s.name} is live` }],
       }));
 
@@ -206,10 +206,10 @@ export function reducer(state: AppState, a: Action): AppState {
       return mapSupplier(state, a.id, (s) => {
         // only something in their Shopify store: nothing reopens, the setup stays with Coastline until it syncs
         if (!a.stepIds.length) {
-          if (!a.inShopify) return s;
+          if (!a.outside) return s;
           return {
-            ...s, lastActivityAt: now, shopifyFix: { message: a.message, at: now },
-            timeline: [...s.timeline, { at: now, who: DANA.name, text: 'Asked for a fix in their Shopify store (nothing reopened)' }],
+            ...s, lastActivityAt: now, outsideFix: { message: a.message, at: now },
+            timeline: [...s.timeline, { at: now, who: DANA.name, text: OUTSIDE_FIX[s.connection?.method ?? 'api']?.timeline ?? 'Asked for a fix on their side (nothing reopened)' }],
           };
         }
         let next = s;
@@ -218,9 +218,9 @@ export function reducer(state: AppState, a: Action): AppState {
         const titles = a.stepIds.map((id) => `"${stepMeta(id, s.connection?.method).title}"`).join(', ');
         return {
           ...reviewReset, stage: 'changes_requested', lastActivityAt: now, answeredChange: undefined,
-          changeRequest: { stepId: a.stepIds[0]!, stepIds: a.stepIds, message: a.message, at: now, inShopify: a.inShopify || undefined },
-          shopifyFix: undefined,
-          timeline: [...s.timeline, { at: now, who: DANA.name, text: `Requested changes on ${titles}${a.inShopify ? ', and a fix in their Shopify store' : ''}` }],
+          changeRequest: { stepId: a.stepIds[0]!, stepIds: a.stepIds, message: a.message, at: now, outside: a.outside || undefined },
+          outsideFix: undefined,
+          timeline: [...s.timeline, { at: now, who: DANA.name, text: `Requested changes on ${titles}${a.outside ? ', and a fix on their side' : ''}` }],
         };
       });
 

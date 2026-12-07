@@ -1,6 +1,6 @@
 import { supabase } from './supabase';
 
-export type NotifyKind = 'nudge' | 'changes' | 'shopify_fix' | 'decline' | 'live';
+export type NotifyKind = 'nudge' | 'changes' | 'outside_fix' | 'decline' | 'live';
 export interface NotifyResult { sent: boolean; to?: string; reason?: 'email_not_configured' | 'send_failed' | 'error' }
 
 /** Ask the server to email what was just saved (nudge, change request, decline, go-live). Never throws. */

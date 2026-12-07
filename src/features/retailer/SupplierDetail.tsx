@@ -11,7 +11,7 @@ import { isResolved } from '../../lib/rules';
 import { productStats } from '../../lib/shopify/flow';
 import { fmtDate, fmtDateTime } from '../../lib/time';
 import { answeredChange, ballWith, changeStepIds, visibleSteps } from '../../store/selectors';
-import { businessItemsOf, isPlaceholderMethod, stepMeta } from '../../store/steps';
+import { businessItemsOf, isPlaceholderMethod, OUTSIDE_FIX, stepMeta } from '../../store/steps';
 import type { StepId, Supplier } from '../../store/types';
 import { useStore, useSupplier } from '../../store/useStore';
 import { describeExtra } from '../supplier/ExtraInfo';
@@ -112,19 +112,19 @@ export function SupplierDetail() {
           </Button>
         </Callout>
       )}
-      {submitted && s.shopifyFix && (
-        <Callout tone="warn" className="mb-5" title={`You asked ${s.primary.name.split(' ')[0]} for a fix in their Shopify store.`}>
-          "{s.shopifyFix.message}" · {fmtDateTime(s.shopifyFix.at)}. Nothing reopened: once they change it in Shopify, it syncs here. Check the products below, then approve.
+      {submitted && s.outsideFix && (
+        <Callout tone="warn" className="mb-5" title={`You asked ${s.primary.name.split(' ')[0]} for a fix in their ${s.connection?.method === 'api' ? 'API integration' : 'Shopify store'}.`}>
+          "{s.outsideFix.message}" · {fmtDateTime(s.outsideFix.at)}. {OUTSIDE_FIX[s.connection?.method ?? 'api']?.detail}
         </Callout>
       )}
-      {answered && !s.shopifyFix && (
+      {answered && !s.outsideFix && (
         <Callout tone="success" className="mb-5" title={`${(answered.who ?? s.primary.name).split(' ')[0]} made the changes you asked for and sent the setup back.`}>
           <span className="block">Sent back {fmtDateTime(answered.answeredAt)}. {answered.titles.length === 1 ? 'Reopened step' : 'Reopened steps'}: <b>{answered.titles.join(', ')}</b>.</span>
           {answered.message && <span className="mt-1 block text-slate-600">Your note was: "{answered.message}"</span>}
           <span className="mt-1 block">Check those parts below, then approve, or ask for changes again.</span>
         </Callout>
       )}
-      {submitted && !answered && !s.shopifyFix && (
+      {submitted && !answered && !s.outsideFix && (
         <Callout tone="info" className="mb-5" title={`${s.primary.name.split(' ')[0]} sent this for review${s.minutesInFlow != null ? ` after ${s.minutesInFlow} minute${s.minutesInFlow === 1 ? '' : 's'} in the setup` : ''}.`}>
           {isEdi
             ? 'Check the 846 result and products, then run the EDI test below. Approve once every answer checks out, or send back one or more steps with a note.'
@@ -322,12 +322,14 @@ function RequestChanges({ s, onClose }: { s: Supplier; onClose: () => void }) {
   const { dispatch, flush } = useStore();
   const [sending, setSending] = useState(false);
   const toast = useToast();
-  // a Shopify supplier's products come straight from their store, which is already connected: a product fix is
-  // made in Shopify and syncs, so it reopens nothing ("Check your products" only reads the store, so it isn't a step here)
-  const shopify = s.connection?.method === 'shopify';
-  const steps = visibleSteps(s).filter((x) => !['welcome', 'method', 'review'].includes(x.id) && !(shopify && x.id === 'skuCheck'));
+  // fixes outside the setup (a Shopify store, an API integration) reopen nothing: the steps that only read them
+  // ("Check your products", "Set up the API") aren't offered, the fix is asked by email instead
+  const method = s.connection?.method;
+  const outsideFix = method ? OUTSIDE_FIX[method] : undefined;
+  const steps = visibleSteps(s).filter((x) => !['welcome', 'method', 'review'].includes(x.id)
+    && !(method === 'shopify' && x.id === 'skuCheck') && !(method === 'api' && x.id === 'connect'));
   const [picked, setPicked] = useState<StepId[]>([]);
-  const [inStore, setInStore] = useState(false);
+  const [outside, setOutside] = useState(false);
   const [msg, setMsg] = useState('');
   const title = (id: StepId) => stepMeta(id, s.connection?.method).title;
   // keep the setup's order, whatever order they were ticked in
@@ -335,13 +337,13 @@ function RequestChanges({ s, onClose }: { s: Supplier; onClose: () => void }) {
   const owners = [...new Map(chosen.map((id) => s.steps.find((x) => x.id === id)?.owner ?? s.primary).map((p) => [p.email, p])).values()];
   const names = owners.map((p) => p.name.split(' ')[0]!);
   const toWho = names.length ? names.join(' and ') : s.primary.name.split(' ')[0]!;
-  const storeOnly = inStore && !chosen.length;
-  const ready = (chosen.length > 0 || inStore) && !!msg.trim();
+  const outsideOnly = outside && !chosen.length;
+  const ready = (chosen.length > 0 || outside) && !!msg.trim();
   const toggle = (id: StepId, on: boolean) => setPicked((xs) => (on ? [...xs, id] : xs.filter((x) => x !== id)));
   const send = async () => {
     if (sending || !ready) return;
     setSending(true);
-    dispatch({ type: 'REQUEST_CHANGES', id: s.id, stepIds: chosen, message: msg.trim(), inShopify: inStore });
+    dispatch({ type: 'REQUEST_CHANGES', id: s.id, stepIds: chosen, message: msg.trim(), outside: outside });
     try {
       await flush(); // the server reads the request from the database
     } catch {
@@ -349,10 +351,10 @@ function RequestChanges({ s, onClose }: { s: Supplier; onClose: () => void }) {
       toast("We couldn't save the request. Check your connection and try again.", 'info');
       return;
     }
-    const r = await emailNotify(s.inviteToken, storeOnly ? 'shopify_fix' : 'changes');
+    const r = await emailNotify(s.inviteToken, outsideOnly ? 'outside_fix' : 'changes');
     setSending(false);
-    if (storeOnly) {
-      toast(`${notifyToast(r, toWho, 'Fix request')} Nothing reopened: it syncs from their store.`, r.sent ? undefined : 'info');
+    if (outsideOnly) {
+      toast(`${notifyToast(r, toWho, 'Fix request')} Nothing reopened.`, r.sent ? undefined : 'info');
       onClose();
       return;
     }
@@ -367,32 +369,34 @@ function RequestChanges({ s, onClose }: { s: Supplier; onClose: () => void }) {
     >
       <div className="space-y-4">
         <div>
-          {shopify && (
-            <label className={clsx('mb-4 flex cursor-pointer gap-3 rounded-lg border p-3', inStore ? 'border-brand-600 bg-brand-50' : 'border-slate-200')}>
-              <input type="checkbox" className="mt-0.5 h-4 w-4 accent-brand-600" checked={inStore} onChange={(e) => setInStore(e.target.checked)} />
+          {outsideFix && (
+            <label className={clsx('mb-4 flex cursor-pointer gap-3 rounded-lg border p-3', outside ? 'border-brand-600 bg-brand-50' : 'border-slate-200')}>
+              <input type="checkbox" className="mt-0.5 h-4 w-4 accent-brand-600" checked={outside} onChange={(e) => setOutside(e.target.checked)} />
               <span>
-                <span className="block text-sm font-medium text-slate-800">Their products in Shopify</span>
-                <span className="block text-xs text-slate-500">Titles, SKUs, stock, photos. Nothing reopens: they change it in their store and it syncs to Coastline. They just get an email with your note.</span>
+                <span className="block text-sm font-medium text-slate-800">{outsideFix.option}</span>
+                <span className="block text-xs text-slate-500">{outsideFix.caption}</span>
               </span>
             </label>
           )}
-          <p className="text-sm font-medium text-slate-700">{shopify ? 'Steps in the setup' : 'Which steps?'}</p>
-          <p className="mb-2 text-xs text-slate-500">Only the steps you tick reopen. Everything else stays done.</p>
-          <div className="space-y-1.5 rounded-lg border border-slate-200 p-3">
-            {steps.map((x) => (
-              <Checkbox key={x.id} checked={picked.includes(x.id)} onChange={(v) => toggle(x.id, v)} label={<span className="text-sm text-slate-800">{title(x.id)}</span>} />
-            ))}
-          </div>
+          {steps.length > 0 && (<>
+            <p className="text-sm font-medium text-slate-700">{outsideFix ? 'Steps in the setup' : 'Which steps?'}</p>
+            <p className="mb-2 text-xs text-slate-500">Only the steps you tick reopen. Everything else stays done.</p>
+            <div className="space-y-1.5 rounded-lg border border-slate-200 p-3">
+              {steps.map((x) => (
+                <Checkbox key={x.id} checked={picked.includes(x.id)} onChange={(v) => toggle(x.id, v)} label={<span className="text-sm text-slate-800">{title(x.id)}</span>} />
+              ))}
+            </div>
+          </>)}
         </div>
         <Field label="What should change?">
           <Textarea rows={4} value={msg} onChange={(e) => setMsg(e.target.value)} placeholder="e.g. We need orders shipped within 2 business days. Can you check your handling time?" />
         </Field>
         <p className="text-xs text-slate-500">
-          {storeOnly
+          {outsideOnly
             ? <>{s.primary.name} gets one email with your note and no link: nothing to reopen. The setup stays with you; approve once it has synced.</>
             : chosen.length
             ? <>{owners.map((p) => p.name).join(' and ')} {owners.length > 1 ? 'get' : 'gets'} one email with your note on top and a button that opens {chosen.length === 1 ? 'this step' : 'the first of these steps'}.</>
-            : shopify ? 'Tick their Shopify products, a step, or both.' : 'Tick at least one step.'}
+            : outsideFix ? (steps.length ? `Tick "${outsideFix.option}", a step, or both.` : `Tick "${outsideFix.option}".`) : 'Tick at least one step.'}
         </p>
       </div>
     </Modal>

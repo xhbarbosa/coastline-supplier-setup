@@ -8,7 +8,7 @@ import { fmtDate, fmtIdle, relDay } from '../../lib/time';
 import {
   answeredChange, ballWith, blockingCount, currentStep, daysIdle, isBallWithSupplierSide, lastNudge, warningCount,
 } from '../../store/selectors';
-import { stepMeta } from '../../store/steps';
+import { OUTSIDE_FIX, stepMeta } from '../../store/steps';
 import type { Supplier } from '../../store/types';
 import { useStore } from '../../store/useStore';
 import { InviteDrawer } from './InviteDrawer';
@@ -215,7 +215,7 @@ function Row({ s, now, onOpen, onNudge }: { s: Supplier; now: number; onOpen: ()
     const idleMatters = ballIsSupplierSide;
   const step = currentStep(s);
   const answered = answeredChange(s);
-  const ballNote = s.stage === 'submitted' && s.shopifyFix ? `Asked for a Shopify fix · ${relDay(s.shopifyFix.at, now)}`
+  const ballNote = s.stage === 'submitted' && s.outsideFix ? `${OUTSIDE_FIX[s.connection?.method ?? 'api']?.board ?? 'Asked for a fix'} · ${relDay(s.outsideFix.at, now)}`
     : answered ? 'Made your changes · review again'
     : s.stage === 'submitted' ? 'To review and approve'
     : ballIsSupplierSide && step ? `${step.handOff ? `Sent by ${s.primary.name.split(' ')[0]} · ` : 'On: '}${stepMeta(step.id, s.connection?.method).title}`

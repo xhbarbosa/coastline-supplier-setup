@@ -157,9 +157,9 @@ export interface Supplier {
   };
   timeline: TimelineEvent[]; lastActivityAt: number; nudges: Nudge[];
   /** `stepIds`: every step Coastline reopened (Dec 7: one or more); `stepId` is the first, kept for older data */
-  changeRequest?: { stepId: StepId; stepIds?: StepId[]; message: string; at: number; inShopify?: boolean };
+  changeRequest?: { stepId: StepId; stepIds?: StepId[]; message: string; at: number; outside?: boolean };
   /** a Shopify supplier asked to fix something in their store: nothing reopens, it syncs (cleared on send / approve) */
-  shopifyFix?: { message: string; at: number };
+  outsideFix?: { message: string; at: number };
   /** the change request the supplier answered by sending the setup again (kept until Coastline acts again) */
   answeredChange?: { stepIds: StepId[]; message: string; at: number; answeredAt: number };
   /** the reseller decided not to work with this supplier: their link closes; `prevStage` lets them reopen it */

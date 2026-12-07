@@ -6,7 +6,7 @@ import { FIELD } from '../../../data/flxFields';
 import { fmtMoney } from '../../../lib/csv/normalize';
 import { LOCATIONS } from '../../../data/saltmarshShopify';
 import { productStats } from '../../../lib/shopify/flow';
-import { isFileMethod, isPlaceholderMethod, METHOD_LABEL } from '../../../store/steps';
+import { isFileMethod, isPlaceholderMethod, METHOD_LABEL, OUTSIDE_FIX } from '../../../store/steps';
 import type { Product, StepId } from '../../../store/types';
 import { useSetup } from '../SetupContext';
 import { pickFilePreview } from './Mapping';
@@ -96,8 +96,8 @@ export function Review() {
             <p className="mt-1.5 text-[1.0714rem] text-slate-600">
               {supplier.stage === 'live'
                 ? 'Coastline approved your setup. Products sync on the next scheduled run.'
-                : supplier.shopifyFix
-                  ? <>Sent{sentAt ? ` on ${sentAt}` : ''}. Dana asked for one fix in your Shopify store, below. Once it syncs, she'll review it again and we'll email you when you're live.</>
+                : supplier.outsideFix
+                  ? <>Sent{sentAt ? ` on ${sentAt}` : ''}. Dana asked for one fix on your side, below. Once it's done, she'll review it again and we'll email you when you're live.</>
                   : <>Sent{sentAt ? ` on ${sentAt}` : ''}. Dana will review it, usually within a day, and we'll email you when you're live. Nothing else needed from you.</>}
             </p>
           </div>
@@ -105,11 +105,11 @@ export function Review() {
       ) : undefined}
     >
       <div className={clsx('space-y-8', reveal && 'reveal-stagger')}>
-      {supplier.stage === 'submitted' && supplier.shopifyFix && (
+      {supplier.stage === 'submitted' && supplier.outsideFix && (
         <div className="rounded-xl border border-amber-200 bg-amber-50 px-5 py-4">
-          <h2 className="text-lg font-semibold text-amber-900">Coastline asked for one fix in your Shopify store</h2>
-          <p className="mt-1 text-sm italic text-amber-900">"{supplier.shopifyFix.message}"</p>
-          <p className="mt-1 text-sm text-amber-900">Change it in Shopify. Your store is connected, so it syncs on its own: nothing to redo here.</p>
+          <h2 className="text-lg font-semibold text-amber-900">{OUTSIDE_FIX[m ?? 'api']?.supplierTitle ?? 'Coastline asked for one fix'}</h2>
+          <p className="mt-1 text-sm italic text-amber-900">"{supplier.outsideFix.message}"</p>
+          <p className="mt-1 text-sm text-amber-900">{OUTSIDE_FIX[m ?? 'api']?.supplierBody}</p>
         </div>
       )}
       {submitted && (

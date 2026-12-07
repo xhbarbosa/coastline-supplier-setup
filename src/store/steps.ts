@@ -82,3 +82,31 @@ export const METHOD_LABEL: Record<Method, string> = {
   edi: 'EDI',
   mixed: 'Mixed',
 };
+
+/**
+ * Fixes that live outside the setup: a Shopify supplier's products are in their (already connected) store, and an
+ * API supplier's integration is their own code. Asking for one reopens nothing; they get the note by email.
+ * Mirrored in api/notify.ts (OUTSIDE).
+ */
+export const OUTSIDE_FIX: Partial<Record<Method, {
+  option: string; caption: string; timeline: string; board: string; detail: string; supplierTitle: string; supplierBody: string;
+}>> = {
+  shopify: {
+    option: 'Their products in Shopify',
+    caption: 'Titles, SKUs, stock, photos. Nothing reopens: they change it in their store and it syncs to Coastline. They just get an email with your note.',
+    timeline: 'Asked for a fix in their Shopify store (nothing reopened)',
+    board: 'Asked for a Shopify fix',
+    detail: 'Nothing reopened: once they change it in Shopify, it syncs here. Check the products below, then approve.',
+    supplierTitle: 'Coastline asked for one fix in your Shopify store',
+    supplierBody: 'Change it in Shopify. Your store is connected, so it syncs on its own: nothing to redo here.',
+  },
+  api: {
+    option: 'Their API integration',
+    caption: "What their system sends to or reads from Flxpoint's API. Nothing reopens: their developer fixes it on their side. They just get an email with your note.",
+    timeline: 'Asked for a fix in their API integration (nothing reopened)',
+    board: 'Asked for an API fix',
+    detail: 'Nothing reopened: their developer fixes it on their side. Check the next sync, then approve.',
+    supplierTitle: 'Coastline asked for one fix in your API integration',
+    supplierBody: 'Fix it in your system: there is nothing to redo here. Reply to the email if anything is unclear.',
+  },
+};

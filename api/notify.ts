@@ -5,7 +5,7 @@
  * - kind "nudge":   the last nudge saved on the supplier: to whoever has the ball, or to the people Dana picked
  *                    (all on one email, at most 5), with the subject and text she edited;
  * - kind "changes": the change request (one email to the owners of the reopened steps, with Dana's note);
- * - kind "shopify_fix": Coastline asked a Shopify supplier to fix something in their store (no link: nothing reopens);
+ * - kind "outside_fix": Coastline asked for a fix outside the setup (a Shopify store, an API integration); no link, nothing reopens;
  * - kind "decline": the decline message (to the invited person; no link, the setup is closed);
  * - kind "live":    Coastline approved the setup and the supplier is live (to the invited person).
  * Like /api/invite, only a signed-in reseller can call it, for a supplier they own (the row is read with the
@@ -20,7 +20,7 @@ const SUPABASE_URL = process.env.VITE_SUPABASE_URL ?? 'https://fdrgmlulbizknbrqu
 const SUPABASE_KEY = process.env.VITE_SUPABASE_ANON_KEY ?? 'sb_publishable_KNpJRCSy-D5mjnoQ_fxuPA_U_TwGwO4';
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EMAIL_RE = /^[^\s@<>"']+@[^\s@<>"']+\.[^\s@<>"']+$/;
-type Kind = 'nudge' | 'changes' | 'shopify_fix' | 'decline' | 'live';
+type Kind = 'nudge' | 'changes' | 'outside_fix' | 'decline' | 'live';
 
 // Mirrors BASE / CONNECT_TITLE in src/store/steps.ts (kept here so the function has no app imports).
 const TITLE: Record<string, string> = {
@@ -39,8 +39,8 @@ interface SupplierRow {
   name: string; primary: Party; steps: Step[]; stage?: string;
   connection?: { method?: string; orders?: string; ordersEmail?: string; inventoryFrequency?: string };
   nudges?: { at: number; to: Party; recipients?: Party[]; stepId: string; message: string; subject?: string; cta?: string }[];
-  changeRequest?: { stepId: string; stepIds?: string[]; message: string; inShopify?: boolean };
-  shopifyFix?: { message: string };
+  changeRequest?: { stepId: string; stepIds?: string[]; message: string; outside?: boolean };
+  outsideFix?: { message: string };
   declined?: { message: string };
 }
 interface WorkspaceRow { retailer?: { user?: { name?: string; title?: string; email?: string } } }
@@ -56,7 +56,7 @@ export async function POST(request: Request): Promise<Response> {
   try { body = await request.json(); } catch { return json({ error: 'Bad request.' }, 400); }
   const { token, kind } = body;
   if (typeof token !== 'string' || !UUID_RE.test(token)) return json({ error: 'Bad request.' }, 400);
-  if (kind !== 'nudge' && kind !== 'changes' && kind !== 'shopify_fix' && kind !== 'decline' && kind !== 'live') return json({ error: 'Bad request.' }, 400);
+  if (kind !== 'nudge' && kind !== 'changes' && kind !== 'outside_fix' && kind !== 'decline' && kind !== 'live') return json({ error: 'Bad request.' }, 400);
 
   const res = await fetch(`${SUPABASE_URL}/rest/v1/suppliers?invite_token=eq.${token}&select=data`, {
     headers: { apikey: SUPABASE_KEY, Authorization: auth },
@@ -128,6 +128,21 @@ function stepLink(s: SupplierRow, token: string, origin: string, stepId: string,
 
 const MAX_RECIPIENTS = 5;
 
+// Mirrors OUTSIDE_FIX in src/store/steps.ts: fixes that live outside the setup reopen nothing.
+const OUTSIDE: Record<string, { where: string; after: string; bullet: string }> = {
+  shopify: {
+    where: 'Shopify store',
+    after: "Just change it in Shopify. Your store is already connected, so it syncs to Coastline on its own: there's nothing to redo in the setup. Reply to this email if anything is unclear.",
+    bullet: 'Your products in Shopify: change them in your store, they sync to Coastline on their own',
+  },
+  api: {
+    where: 'API integration',
+    after: "This one is on your side: your setup with us stays as it is, so there's nothing to redo there. Reply to this email if anything is unclear or your developer has questions.",
+    bullet: 'Your API integration: fix it on your side',
+  },
+};
+const outsideOf = (s: SupplierRow) => OUTSIDE[s.connection?.method ?? ''] ?? { where: 'system', after: 'Reply to this email if anything is unclear.', bullet: 'A fix on your side' };
+
 function compose(kind: Kind, s: SupplierRow, token: string, origin: string): Mail[] {
   if (kind === 'nudge') {
     const n = s.nudges?.at(-1);
@@ -148,7 +163,7 @@ function compose(kind: Kind, s: SupplierRow, token: string, origin: string): Mai
     const titles = ids.map((id) => stepTitle(s, id));
     const names = to.map((p) => p.name.trim().split(' ')[0]).filter(Boolean);
     const hi = names.length ? names.join(' and ') : 'there';
-    const total = ids.length + (c.inShopify ? 1 : 0);
+    const total = ids.length + (c.outside ? 1 : 0);
     const one = total === 1;
     return [{
       to,
@@ -156,26 +171,26 @@ function compose(kind: Kind, s: SupplierRow, token: string, origin: string): Mai
       body: `Hi ${hi},
 
 Thanks for sending ${s.name}'s setup. I need ${one ? 'one change' : 'a few changes'} before we go live:`,
-      items: c.inShopify ? [...titles, 'Your products in Shopify: change them in your store, they sync to Coastline on their own'] : titles,
+      items: c.outside ? [...titles, outsideOf(s).bullet] : titles,
       after: `Only ${ids.length === 1 ? 'that step is' : 'those steps are'} reopened. Everything else stays as you sent it.`,
       note: c.message, cta: ids.length === 1 ? `Open ${titles[0]}` : `Open ${titles[0]} (first of ${ids.length})`,
       link: stepLink(s, token, origin, ids[0]!, owners[0]!),
     }];
   }
 
-  if (kind === 'shopify_fix') {
-    const f = s.shopifyFix;
+  if (kind === 'outside_fix') {
+    const f = s.outsideFix;
     if (!f) return [];
     const hi = s.primary.name.trim().split(' ')[0] || 'there';
-    // their store is already connected, so there is nothing to open: they fix it in Shopify and it syncs
+    // the fix lives outside the setup (their store, their code): nothing to open, so no button
+    const o = outsideOf(s);
     return [{
       to: [s.primary],
-      subject: 'One fix in your Shopify store before we go live',
+      subject: `One fix in your ${o.where} before we go live`,
       body: `Hi ${hi},
 
-Thanks for sending ${s.name}'s setup. Before we go live, I need one thing changed in your Shopify store:`,
-      note: f.message, noteFirst: true,
-      after: "Just change it in Shopify. Your store is already connected, so it syncs to Coastline on its own: there's nothing to redo in the setup. Reply to this email if anything is unclear.",
+Thanks for sending ${s.name}'s setup. Before we go live, I need one thing changed in your ${o.where}:`,
+      note: f.message, noteFirst: true, after: o.after,
     }];
   }
 
